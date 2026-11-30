@@ -1,5 +1,5 @@
 [Unit]
-Description=Microduck 配网守护（连不上 WiFi 就开热点）
+Description=Microduck Distribution network guard (unable to connect WiFi Just turn on the hot spot)
 After=NetworkManager.service microduck-firstboot.service
 Wants=NetworkManager.service
 [Service]

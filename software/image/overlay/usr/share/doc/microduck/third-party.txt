@@ -1,0 +1,104 @@
+Microduck forked image - third-party software license
+
+This file lists the third-party components distributed with our programs in the image. System Base (Armbian/Debian
+Package) license is in /usr/share/doc/<Package name>/copyright, not repeated here.
+
+1. ONNX Runtime 1.28.0(Microsoft)
+-----------------------------------
+Location: /opt/robot/feetech-ft5-r5/onnxruntime/. MIT License, forwarded as is, unmodified.
+Its own third-party notice is in ThirdPartyNotices.txt in the same directory.
+
+2. Python package for Microduck Studio
+----------------------------------
+Location: /home/radxa/studio-dev/deps/. All are original wheel decompressions on pypi.org without modification;
+See deps/VERSIONS.txt for versions and sha256, and the full text of the license in each package. *In the .dist-info directory
+(There is no full text of the license in pyserial's dist-info, which is attached at the end of this file).
+
+  anyio 4.8.0              MIT
+  click 8.1.8              BSD-3-Clause
+  h11 0.14.0               MIT
+  idna 3.10                BSD-3-Clause
+  pyserial 3.5             BSD-3-Clause
+  sniffio 1.3.1 MIT or Apache-2.0 (choose one)
+  starlette 0.46.1         BSD-3-Clause
+  typing_extensions 4.12.2 PSF-2.0
+  uvicorn 0.32.0           BSD-3-Clause
+  wsproto 1.2.0            MIT
+
+3. Front-end library used by Microduck Studio
+------------------------------
+Location: /home/radxa/studio-dev/web/vendor/, the full text of the license is in web/vendor/licenses/.
+
+  Preact                   MIT
+  htm 3.1.1                Apache-2.0
+  three.js 0.160.0         MIT
+
+4. 3D duck model in Microduck Studio
+------------------------------------
+Location: /home/radxa/studio-dev/web/model/ (see NOTICE.md in the same directory for source description). grid from
+Pollen Robotics official Microduck CAD, converted from the simulation model of the apirrone/microduck_rl repository,
+Only the appearance remains. Consistent with the microduck-replica repository's handling of upstream 3D models, under CC BY-NC-SA 4.0
+(Attribution, Non-Commercial, ShareAlike) Processing.
+
+5. Rust library statically linked in the main program
+-----------------------------
+The Rust program (official runtime and our robotd, padd, mediad) under /opt/robot/ is statically linked
+Open source libraries on crates.io, mainly MIT/Apache-2.0 dual license; the complete list corresponds to the source code
+Cargo.lock prevails.
+
+Attached: The full text of the MIT license for ONNX Runtime
+
+MIT License
+
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Attached: Full text of pyserial license (BSD-3-Clause)
+-------------------------------------
+Copyright (c) 2001-2020 Chris Liechti <cliechti@gmx.net>
+All Rights Reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above
+    copyright notice, this list of conditions and the following
+    disclaimer in the documentation and/or other materials provided
+    with the distribution.
+
+  * Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived
+    from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

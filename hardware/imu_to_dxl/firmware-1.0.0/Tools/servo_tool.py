@@ -24,7 +24,7 @@ try:
     import serial
     from serial.tools import list_ports
 except ImportError:
-    sys.exit("pyserial 未安装: pip install pyserial")
+    sys.exit("pyserial Not installed: pip install pyserial")
 
 # STS/SCS register map (decimal addresses, matches the firmware ft table)
 REG_ID = 5
@@ -110,8 +110,8 @@ def pick_port(name):
         return name
     if len(ports) == 1:
         return ports[0]
-    sys.exit(f"检测到多个串口 {ports}，请用 --port 指定总线口（通常是 COM6；"
-             f"COM5 是 DAP-LINK 调试口）")
+    sys.exit(f"Multiple serial ports detected {ports}, Please use --port Specifies the bus port (usually COM6; "
+             f"COM5 Yes DAP-LINK Debug port)")
 
 
 def u16s(v):
@@ -120,12 +120,12 @@ def u16s(v):
 
 def cmd_scan(a):
     bus = Bus(pick_port(a.port))
-    print(f"扫描 1..253 @ 1 Mbps ...")
+    print(f"Scan 1..253 @ 1 Mbps ...")
     found = []
     for id_ in range(1, 254):
         if bus.ping(id_):
             ver = bus.read(id_, 0, 5)
-            tag = "  <- MD-IMU 板（本项目）" if id_ == IMU_ID else ""
+            tag = "  <- MD-IMU Board (this project)" if id_ == IMU_ID else ""
             if ver:
                 if id_ == IMU_ID:
                     model = ver[3] | (ver[4] << 8)
@@ -134,12 +134,12 @@ def cmd_scan(a):
                     model = ver[0] | (ver[1] << 8)
                     fw = ver[2]
                 print(f"  ID {id_:3d}  model=0x{model:04X} fw={fw}"
-                      f"  表头={ver.hex(' ')}{tag}")
+                      f"  Header={ver.hex(' ')}{tag}")
             else:
-                print(f"  ID {id_:3d}  (ping 应答, 读版本失败){tag}")
+                print(f"  ID {id_:3d}  (ping Answer, Failed to read version){tag}")
             found.append(id_)
     bus.close()
-    print(f"共 {len(found)} 个: {found}")
+    print(f"Total {len(found)} Only the servo with number 0001: can completely receive this command and return the response message.: {found}")
 
 
 def decode_status(b):
@@ -160,7 +160,7 @@ def cmd_read(a):
         while True:
             b = bus.read(a.id, REG_POS, 15)
             if b is None:
-                print(f"ID {a.id} 无应答")
+                print(f"ID {a.id} No response")
                 if not a.watch:
                     break
             else:
@@ -183,13 +183,13 @@ def cmd_test(a):
     try:
         mode = bus.read(a.id, REG_MODE, 1)
         if mode is None:
-            sys.exit(f"ID {a.id} 无应答")
+            sys.exit(f"ID {a.id} No response")
         if mode[0] != 0 and not a.force:
-            sys.exit(f"舵机 mode={mode[0]}（位置模式需为 0），"
-                     f"加 --force 强行继续")
-        print(f"舵机将转动: {a.lo}({a.lo/POS_PER_DEG:.0f}°) <-> "
-              f"{a.hi}({a.hi/POS_PER_DEG:.0f}°), 速度 {a.speed}, "
-              f"{a.loops} 个来回, Ctrl+C 随时停止")
+            sys.exit(f"servo mode={mode[0]}(The location mode needs to be 0), "
+                     f"Add --force Forced to continue")
+        print(f"The servo will turn: {a.lo}({a.lo/POS_PER_DEG:.0f}°) <-> "
+              f"{a.hi}({a.hi/POS_PER_DEG:.0f}°), Speed {a.speed}, "
+              f"{a.loops} round trip, Ctrl+C Stop at any time")
         bus.write(a.id, REG_TORQUE_EN, (1,))
         bus.write(a.id, REG_ACC, (a.acc,))
         bus.write(a.id, REG_GOAL_SPEED, u16s(a.speed & 0x7FFF))
@@ -201,41 +201,41 @@ def cmd_test(a):
                     while time.time() - t0 < 8.0:
                         b = bus.read(a.id, REG_POS, 11)
                         if b is None:
-                            print("  无应答!")
+                            print("  No response!")
                             break
                         s = decode_status(b)
                         err = abs(s["pos"] - target)
-                        print(f"  目标={target:4d} pos={s['pos']:4d} "
+                        print(f"  Target={target:4d} pos={s['pos']:4d} "
                               f"({s['deg']:5.1f}°) err={err:4d} "
                               f"moving={s['moving']}")
                         if err < 20 and not s["moving"]:
                             break
                         time.sleep(0.05)
                     else:
-                        print("  到位超时")
+                        print("  Timeout in place")
         finally:
             bus.write(a.id, REG_TORQUE_EN, (0,))
-            print("扭矩已关闭")
+            print("Torque is off")
     finally:
         bus.close()
 
 
 def cmd_write(a):
     if a.id == IMU_ID:
-        print("注意: IMU 板(ID 200)固件中 ID/波特率固定，相关写操作会被忽略；"
-              "仅 84(marker)/240(重初始化) 等少量寄存器可写。")
+        print("Attention: IMU Board(ID 200)Firmware in progress ID/The baud rate is fixed and related write operations will be ignored.; "
+              "only 84(marker)/240(Reinitialization) Wait until a small number of registers can be written.")
     bus = Bus(pick_port(a.port))
     data = [int(x, 0) for x in a.data]
     ok = bus.write(a.id, a.addr, data)
-    print("OK" if ok else "无应答/失败")
+    print("OK" if ok else "No response/Failed")
     bus.close()
 
 
 def main():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--port", default="COM6",
-                        help="总线串口（默认 COM6；COM5 是 DAP-LINK 调试口）")
-    p = argparse.ArgumentParser(description="Feetech 舵机工具（FT-SCS, 1 Mbps）",
+                        help="Bus serial port (default COM6; COM5 Yes DAP-LINK Debug port)")
+    p = argparse.ArgumentParser(description="Feetech Steering gear tool(FT-SCS, 1 Mbps)",
                                 parents=[common])
     sub = p.add_subparsers(dest="cmd", required=True)
 

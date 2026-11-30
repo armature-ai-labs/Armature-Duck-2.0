@@ -1,4 +1,4 @@
-# 镜像里要开机自启的单元（路径相对镜像根目录，或只写单元名）。
+# The unit in the image that needs to be started automatically at boot (the path is relative to the image root directory, or just write the unit name).
 ssh.service
 microduck-firstboot.service
 microduck-netcheck.service

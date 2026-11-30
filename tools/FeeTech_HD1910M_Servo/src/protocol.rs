@@ -1,140 +1,140 @@
-//! protocol.rs —— FT-SCS 自定义串口协议（飞特舵机私有协议）
+//! protocol.rs —— FT-SCS Customized serial port protocol (Feetech servo private protocol)
 //!
-//! 【协议帧格式 —— 主机下发包】
+//! [Protocol frame format —— Host sends package]
 //! ```text
-//!   字节序号:   0     1     2      3         4          5..N+4    N+5
-//!   内容:     0xFF  0xFF   ID   Length   Instruction   参数...   Checksum
+//!   byte sequence number:   0     1     2      3         4          5..N+4    N+5
+//!   Content:     0xFF  0xFF   ID   Length   Instruction   Parameters...   Checksum
 //! ```
-//!   - 帧头：固定的两个 0xFF，用来让接收方找到一帧的起点；
-//!   - ID：目标舵机站号 0~253，0xFE(254) 是广播地址（所有舵机都收但不应答）；
-//!   - Length = 参数个数 N + 2（指令字节 1 个 + 校验字节 1 个）；
-//!   - Checksum = 对 ID + Length + Instruction + 所有参数 求和，
-//!     取反(~)后只保留低 8 位。接收方重新算一遍，不一致就丢弃。
+//!   - Frame header: fixed two 0xFF, Used to allow the receiver to find the starting point of a frame;
+//!   - ID: Target servo station number 0~253, 0xFE(254) is the broadcast address (all servos receive but do not respond));
+//!   - Length = Number of parameters N + 2(Command byte 1 Only the servo with number 0001: can completely receive this command and return the response message. + Check byte 1 Only the servo with number 0001: can completely receive this command and return the response message.);
+//!   - Checksum = Yes ID + Length + Instruction + All parameters Sum,
+//!     Negation(~)Only keep low after 8 Bit. The receiver will recalculate it and discard it if it is inconsistent..
 //!
-//! 【舵机应答包】格式几乎一样，只是第 4 个字节从“指令”换成了“错误状态字”：
+//! [The format of the servo response packet is almost the same, except that the 4 Bytes are changed from ”command” to ”error status word””:
 //! ```text
-//!   0xFF  0xFF   ID   Length   Error   参数...   Checksum
+//!   0xFF  0xFF   ID   Length   Error   Parameters...   Checksum
 //! ```
 //!
-//! 【Rust 知识点：为什么这一层不碰串口？】
-//! 这一层只做“字节数组 <-> 结构体”的纯数据转换，不知道串口的存在。
-//! 好处是：可以脱离硬件做单元测试（见文件底部的 #[cfg(test)] 模块），
-//! 这是“分层设计”的典型做法。
+//! [Rust Knowledge point: Why does this layer not touch the serial port??]
+//! This layer only does ”byte array <-> Pure data conversion of ”structure”, without knowing the existence of the serial port.
+//! The advantage is: you can do unit testing without hardware (see the bottom of the file #[cfg(test)] Module),
+//! This is a typical approach to ”layered design”.
 
 use crate::error::{Result, ServoError};
 
-/// 帧头：FT-SCS 协议固定用两个 0xFF 作为一帧的开始标志。
+/// Frame header: FT-SCS The protocol uses two fixed 0xFF As the start mark of a frame.
 pub const HEADER: [u8; 2] = [0xFF, 0xFF];
 
-/// 广播 ID：总线上所有舵机都会执行，但都不返回应答包。
-/// 常用于同步写多个舵机。扫描时千万不要用它来判断舵机是否存在。
+/// Broadcast ID: All servos on the bus will be executed, but no response packet will be returned..
+/// Commonly used to write multiple servos simultaneously. Never use it to determine whether the servo is present when scanning.
 pub const BROADCAST_ID: u8 = 0xFE;
 
-/// 协议指令集（内存表文档第 7、19 行提到的指令都在这里）。
+/// Protocol Instruction Set (memory table document page 7, 19 The instructions mentioned in the line are all here).
 ///
-/// 【Rust 知识点：#[repr(u8)]】
-/// 默认情况下 Rust 枚举的内存布局是不对外保证的；加上 #[repr(u8)]
-/// 就强制每个成员用 1 个字节表示，值就是我们指定的数字，
-/// 这样 `Instruction::Ping as u8` 就能安全地得到协议字节 0x01。
+/// [Rust Knowledge points: #[repr(u8)]]
+/// By default Rust The memory layout of the enumeration is not guaranteed; plus #[repr(u8)]
+/// Just force every member to use 1 Represented by bytes, the value is the number we specified,
+/// like this `Instruction::Ping as u8` You can safely get the protocol bytes 0x01.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Instruction {
-    /// 0x01 查询舵机是否在线（握手），正常工作舵机应回应答包
+    /// 0x01 Check whether the servo is online (handshake), and the servo responds to the response packet when it is working normally.
     Ping = 0x01,
-    /// 0x02 读内存表：参数 = [起始地址, 读取字节数]
+    /// 0x02 Read memory table: parameters = [starting address, Number of bytes read]
     Read = 0x02,
-    /// 0x03 写内存表：参数 = [起始地址, 数据...]，立即生效
+    /// 0x03 Write memory table: parameters = [starting address, Data...], Effective immediately
     Write = 0x03,
-    /// 0x04 异步写（REG WRITE）：参数同写指令，但先“记下来”不执行，
-    /// 等收到 ACTION 指令才统一执行（用于多舵机同步动作）
+    /// 0x04 Asynchronous writing(REG WRITE): The parameters are the same as the write command, but ”write them down” first and not execute them.,
+    /// Waiting for receipt ACTION The instructions are executed uniformly (used for synchronized action of multiple servos))
     RegWrite = 0x04,
-    /// 0x05 触发执行之前 REG WRITE 缓存的内容
+    /// 0x05 Before triggering execution REG WRITE Cached content
     Action = 0x05,
-    /// 0x06 恢复出厂设置（EPROM 全部回到默认值）
+    /// 0x06 Restore factory settings(EPROM Return all to default values)
     Reset = 0x06,
-    /// 0x08 重启舵机：等效断电重上电，SRAM 从 EPROM 重新加载。
-    /// 可用于不物理断电地验证 EPROM 写入是否真正落盘
+    /// 0x08 Restart the servo: equivalent to power off and on again, SRAM from EPROM Reload.
+    /// Can be used to verify without physically removing power EPROM Whether the write is actually written to disk
     Reboot = 0x08,
-    /// 0x0A 状态重置（重置多圈模式的圈数计数）
+    /// 0x0A Status reset (reset lap count for multi-lap mode)
     ResetTurns = 0x0A,
-    /// 0x0B 位置校准：无参数 = 把当前位置标定为中位 2048；
-    /// 带 2 字节参数（小端）= 标定为指定读数。
-    /// 舵机收到后自动计算并修改 31 号位置偏移寄存器，
-    /// 这就是飞特 FD 调试软件“设置零位”按钮对应的指令。
-    /// 注意：HD-1910（HLS 系固件 ≥3.43）不支持老式“扭矩开关写 128”校准，
-    /// 必须用本指令；且应答“成功”不代表生效，校准后务必回读确认。
+    /// 0x0B Position calibration: no parameters = Calibrate the current position as the median 2048;
+    /// belt 2 Byte parameter (little endian)= Calibrated to specified reading.
+    /// The servo is automatically calculated and modified after receiving it. 31 No. position offset register,
+    /// This is Feetech FD Command corresponding to the ”Set Zero” button of the debugging software.
+    /// Attention: HD-1910(HLS System firmware ≥3.43)Old ”torque switch write” is not supported 128”Calibration,
+    /// This command must be used; and the response ”success” does not mean it is effective. It must be read back to confirm after calibration..
     Calibrate = 0x0B,
-    /// 0x83 同步写：一条指令同时给多个舵机写同一个地址
+    /// 0x83 Synchronous writing: one command writes the same address to multiple servos at the same time
     SyncWrite = 0x83,
 }
 
-/// 计算 FT-SCS 校验和：所有字节相加后按位取反，只留低 8 位。
+/// Calculation FT-SCS Checksum: Add all bytes and negate them bitwise, leaving only the low 8 Bit.
 ///
-/// 【Rust 知识点：`impl IntoIterator` 与泛型】
-/// 参数用泛型 + trait bound，让本函数既能接收 `&[u8]` 也能接收 `Vec<u8>`，
-/// 调用方更自由。`.iter()` 产生迭代器，`.fold(0u8, ...)` 是“折叠”累加。
-/// wrapping_add 是“溢出就回绕”的加法 —— 校验和本来就要模 256，
-/// 如果用普通 `+`，调试模式下溢出会直接 panic（程序崩溃），
-/// 这是 Rust 帮你发现算术错误的保护机制，这里我们显式声明“我就是要回绕”。
+/// [Rust Knowledge points: `impl IntoIterator` with generics]
+/// Use generics for parameters + trait bound, Let this function receive both `&[u8]` Can also receive `Vec<u8>`,
+/// The caller is more free.`.iter()` Generate iterator, `.fold(0u8, ...)` Is ”folded” accumulation.
+/// wrapping_add It is the addition of ”wrap around when overflowing” —— The checksum must be modulo 256,
+/// If you use normal `+`, Overflow in debug mode will directly panic(Program crash),
+/// This is Rust Help you discover the protection mechanism for arithmetic errors. Here we explicitly state ”I just want to wrap around”.
 pub fn checksum(bytes: &[u8]) -> u8 {
     let sum = bytes
         .iter()
         .fold(0u8, |acc, &b| acc.wrapping_add(b));
-    !sum // `!` 对整数是按位取反（NOT），对 bool 才是逻辑非
+    !sum // `!` Bitwise negation of integers(NOT), Yes bool is logical negation
 }
 
-/// 组装一条完整的下发包。
+/// Assemble a complete delivery package.
 ///
-/// 【Rust 知识点：Vec 与所有权】
-/// 函数内部创建 Vec<u8> 并把它“返回”给调用者 —— 所有权随之转移，
-/// 没有 malloc/free，也没有垃圾回收，编译器在编译期就确定了谁负责释放。
+/// [Rust Knowledge points: Vec With Ownership]
+/// Created inside the function Vec<u8> and ”return” it to the caller —— Ownership is transferred,
+/// No malloc/free, There is no garbage collection. The compiler determines who is responsible for release at compile time..
 pub fn build_packet(id: u8, inst: Instruction, params: &[u8]) -> Vec<u8> {
-    // Length = 指令(1) + 参数个数 + 校验(1)
+    // Length = Command(1) + Number of parameters + Verification(1)
     let length = (params.len() + 2) as u8;
 
-    // with_capacity 预分配恰好够用的内存，避免 push 时反复扩容
+    // with_capacity Pre-allocate just enough memory to avoid push Repeated expansion when
     let mut pkt = Vec::with_capacity(params.len() + 6);
     pkt.extend_from_slice(&HEADER);
     pkt.push(id);
     pkt.push(length);
     pkt.push(inst as u8);
     pkt.extend_from_slice(params);
-    // 校验和覆盖 ID..=最后一个参数（不含帧头）
+    // Checksum coverage ID..=The last parameter (excluding frame header)
     pkt.push(checksum(&pkt[2..]));
     pkt
 }
 
-/// 解析后的舵机应答包。
+/// Parsed servo response packet.
 pub struct StatusPacket {
-    /// 应答的舵机 ID
+    /// Answering servo ID
     pub id: u8,
-    /// 错误状态字：0 表示正常；非 0 时每一位代表一种异常
-    /// （BIT0 电压 / BIT1 磁编码 / BIT2 温度 / BIT3 电流）
+    /// Error status word: 0 means normal; not 0 Each bit represents an anomaly
+    /// (BIT0 Voltage / BIT1 Magnetic encoding / BIT2 Temperature / BIT3 Current)
     pub error: u8,
-    /// 应答携带的数据（读指令的返回值就放在这里）
+    /// The data carried in the response (the return value of the read command is placed here)
     pub params: Vec<u8>,
 }
 
-/// 把收到的一串原始字节解析成 StatusPacket，并做完整校验。
+/// Parse the received string of raw bytes into StatusPacket, And do complete verification.
 ///
-/// 【Rust 知识点：用 Result 做“可组合的校验流水线”】
-/// 每一步检查失败就提前 return Err(...)，成功路径一路平坦地写下去，
-/// 避免了层层嵌套的 if/else（所谓“卫语句”风格）。
+/// [Rust Knowledge point: use Result Make a ”combinable verification pipeline””]
+/// Advance every time the check fails. return Err(...), The path to success is written down smoothly.,
+/// Avoid nesting layers if/else(The so-called ”defensive statement” style).
 pub fn parse_status(buf: &[u8]) -> Result<StatusPacket> {
-    // 一帧最少 6 字节：帧头2 + ID + Length + Error + Checksum
+    // Minimum one frame 6 Byte: Frame header 2 + ID + Length + Error + Checksum
     if buf.len() < 6 {
-        return Err(ServoError::Malformed("应答包太短，不足 6 字节".into()));
+        return Err(ServoError::Malformed("The response packet is too short and insufficient. 6 Byte".into()));
     }
     if buf[0] != HEADER[0] || buf[1] != HEADER[1] {
-        return Err(ServoError::Malformed("帧头不是 0xFF 0xFF".into()));
+        return Err(ServoError::Malformed("The frame header is not 0xFF 0xFF".into()));
     }
     let id = buf[2];
     let length = buf[3] as usize;
-    // Length 字段声称的总长度 = 帧头2 + ID + Length + Length的值
+    // Length The total length claimed by the field = Frame header 2 + ID + Length + Length value of
     if buf.len() != length + 4 {
-        return Err(ServoError::Malformed("包长度与 Length 字段不符".into()));
+        return Err(ServoError::Malformed("Packet length and Length Field does not match".into()));
     }
-    // 重新计算校验和（范围同样是 ID 到校验字节之前）
+    // Recalculate checksum (the range is also ID before check byte)
     let expect = checksum(&buf[2..buf.len() - 1]);
     if expect != buf[buf.len() - 1] {
         return Err(ServoError::Checksum);
@@ -142,27 +142,27 @@ pub fn parse_status(buf: &[u8]) -> Result<StatusPacket> {
     Ok(StatusPacket {
         id,
         error: buf[4],
-        // 参数区 = 错误字节之后、校验字节之前；可能为空（比如 PING 应答）
+        // Parameter area = after the error byte and before the check byte; may be empty (such as PING Answer)
         params: buf[5..buf.len() - 1].to_vec(),
     })
 }
 
-/// 把舵机状态字（应答包 Error 字节 / 内存表 65 号地址）翻译成中文描述。
+/// Send the servo status word (response packet Error Byte / Memory table 65 address) translated into Chinese description.
 ///
-/// 【Rust 知识点：位运算 + Vec<String> + join】
-/// 状态字是按位编码的：BIT0(1)=电压 BIT1(2)=磁编码 BIT2(4)=温度 BIT3(8)=电流。
-/// 多种异常同时存在时值为各位之和，所以要用 `&` 逐位测试。
+/// [Rust Knowledge point: bit operations + Vec<String> + join]
+/// Status word is bitwise encoded: BIT0(1)=Voltage BIT1(2)=Magnetic encoding BIT2(4)=Temperature BIT3(8)=Current.
+/// When multiple exceptions exist at the same time, the value is the sum of all the exceptions, so use `&` Bit-by-bit test.
 pub fn describe_status(status: u8) -> String {
     if status == 0 {
-        return "正常".to_string();
+        return "normal".to_string();
     }
     let mut problems: Vec<&str> = Vec::new();
-    // 【Rust 知识点：迭代器式位检查】这里用普通的数组循环，简单直白
+    // [Rust Knowledge point: iterator-type bit check]Here we use ordinary array loop, simple and straightforward
     let bits = [
-        (1 << 0, "电压异常"),
-        (1 << 1, "磁编码器异常"),
-        (1 << 2, "过热"),
-        (1 << 3, "过流"),
+        (1 << 0, "Abnormal voltage"),
+        (1 << 1, "Magnetic encoder abnormality"),
+        (1 << 2, "Overheating"),
+        (1 << 3, "Overcurrent"),
     ];
     for (bit, name) in bits {
         if status & bit != 0 {
@@ -173,49 +173,49 @@ pub fn describe_status(status: u8) -> String {
 }
 
 // =============================================================================
-// 【Rust 知识点：单元测试】
-// `#[cfg(test)]` 表示这个模块只在 `cargo test` 时才编译，正式发布时不包含。
-// 协议层是纯函数，不依赖硬件，最适合用单元测试来保证正确性。
+// [Rust Knowledge point: unit testing]
+// `#[cfg(test)]` Indicates that this module is only available in `cargo test` Compiled only when it is released, it will not be included in the official release..
+// The protocol layer is a pure function and does not rely on hardware. It is most suitable to use unit testing to ensure correctness..
 // =============================================================================
 #[cfg(test)]
 mod tests {
-    use super::*; // 引入父模块的全部内容（super = 上一级模块）
+    use super::*; // Import the entire content of the parent module(super = Previous module)
 
     #[test]
     fn test_build_ping_packet() {
-        // PING ID=1 的经典报文：FF FF 01 02 01 FB
+        // PING ID=1 Classic message of: FF FF 01 02 01 FB
         let pkt = build_packet(1, Instruction::Ping, &[]);
         assert_eq!(pkt, vec![0xFF, 0xFF, 0x01, 0x02, 0x01, 0xFB]);
     }
 
     #[test]
     fn test_checksum_wraps() {
-        // 0xFF + 0xFF 会溢出 u8，wrapping_add 应该回绕而不是 panic
+        // 0xFF + 0xFF Will overflow u8, wrapping_add Should wrap around instead of panic
         assert_eq!(checksum(&[0xFF, 0xFF]), !0xFEu8);
     }
 
     #[test]
     fn test_parse_status_roundtrip() {
-        // 自己造一个合法的应答包（读地址 56 返回 2 字节），再解析回来
+        // Create a legal response packet yourself (read address 56 Back 2 bytes), and then parse it back
         let raw = [0xFF, 0xFF, 0x01, 0x04, 0x00, 0x00, 0x08, 0xF2];
-        let pkt = parse_status(&raw).expect("合法包应该解析成功");
+        let pkt = parse_status(&raw).expect("The legal package should be parsed successfully");
         assert_eq!(pkt.id, 1);
         assert_eq!(pkt.error, 0);
-        assert_eq!(pkt.params, vec![0x00, 0x08]); // 小端：位置 = 0x0800 = 2048
+        assert_eq!(pkt.params, vec![0x00, 0x08]); // little endian: position = 0x0800 = 2048
     }
 
     #[test]
     fn test_parse_bad_checksum() {
-        let raw = [0xFF, 0xFF, 0x01, 0x04, 0x00, 0x00, 0x08, 0x00]; // 校验字节故意写错
+        let raw = [0xFF, 0xFF, 0x01, 0x04, 0x00, 0x00, 0x08, 0x00]; // Check byte intentionally written incorrectly
         assert!(matches!(parse_status(&raw), Err(ServoError::Checksum)));
     }
 
     #[test]
     fn test_build_calibrate_packet() {
-        // 位置校准 ID=1 标定为 2048(0x0800)：FF FF 01 04 0B 00 08 E7
+        // Position calibration ID=1 Calibrated to 2048(0x0800): FF FF 01 04 0B 00 08 E7
         let pkt = build_packet(1, Instruction::Calibrate, &2048u16.to_le_bytes());
         assert_eq!(pkt, vec![0xFF, 0xFF, 0x01, 0x04, 0x0B, 0x00, 0x08, 0xE7]);
-        // 无参数 = 标定为中位 2048：FF FF 01 02 0B F1
+        // no parameters = Calibrated to median 2048: FF FF 01 02 0B F1
         let pkt = build_packet(1, Instruction::Calibrate, &[]);
         assert_eq!(pkt, vec![0xFF, 0xFF, 0x01, 0x02, 0x0B, 0xF1]);
     }

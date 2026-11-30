@@ -4,7 +4,7 @@ The user requested initial IMU commissioning calibration while standing, then ch
 
 - File: `microduck-replica-20261023b.img.xz`, 712074020 bytes.
 - SHA256: `72742592771652684d9b175e58f77a2b06d746f42fb5f57af099d1d44fe5cf3c`.
-- Local distribution: `F:/chengshenzhilu/Robot/Microduck/复刻镜像-20261023b`, six canonical assets including checksum and licensing/model notes.
+- Local distribution: `F:/chengshenzhilu/Robot/Microduck/Replicate image-20261023b`, six canonical assets including checksum and licensing/model notes.
 - Frozen source and release tag target: `320540ed510c0380b1d01b0cb8187f2c1e6d197e`.
 - Public release: [20261023b](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261023b).
 

@@ -1,22 +1,22 @@
-# A7Z 低温限频修复
+# A7Z low temperature frequency limit repair
 
-适用：Cubie A7Z，内核 `5.15.147-21-a733`。
+Applicable: Cubie A7Z, core `5.15.147-21-a733`.
 
-现用板级设备树把第一个 CPU trip 改成 `active`，只留下一个
-`passive` trip，导致 `power_allocator` 在低温也一直分配功率。大核空闲、
-请求功率为零时，即使预算充足仍分配零功率，进而将最高频率限制到
-416 MHz。原始 perf 证据在本机 `../control/evidence/thermal-perf-20261106.txt`。
+Now use the board level device tree to change the first CPU trip to `active`, leaving only one
+`passive` trip, resulting in `power_allocator` Power is always distributed even at low temperatures. Large core idle,
+When the requested power is zero, zero power is allocated even if the budget is sufficient, thus limiting the maximum frequency to
+416 MHz. Raw perf evidence in native `../control/evidence/thermal-perf-20261106.txt`.
 
-本修复仅将 `cpul_thermal_zone` 和 `cpub_thermal_zone` 的 governor 改为
-内核自带的 `step_wise`。保留风扇绑定、60°C active/passive trip、2°C 回差、
-110°C critical trip 和温控 enabled；不写频率、cooling state 或模拟温度。
-其他 thermal zone 保持其原策略。
+This fix will only `cpul_thermal_zone` and `cpub_thermal_zone` The governor is changed to
+comes with the kernel `step_wise`. Retain fan binding, 60°C active/passive trip, 2°C hysteresis,
+110°C critical trip and temperature control enabled; do not write frequency, cooling state or simulated temperature.
+Other thermal zones maintain their original policies.
 
-脚本按 zone 的 type 定位，核验型号、内核、trip 和 CPU cooling 绑定。
-首次应用保存原策略；写入或低温释放验证失败时恢复此前策略。
-systemd oneshot 在开机时应用，运行期间继续由内核执行温控。
+The script is positioned by zone type and verifies model, core, trip and CPU cooling bindings.
+The original policy is saved when applied for the first time; the previous policy is restored when writing or low-temperature release verification fails.
+systemd oneshot is applied at boot, and the kernel continues to perform temperature control during operation.
 
-本地测试：
+Local test:
 
 ```sh
 cd radxa-cubie-a7z/thermal
@@ -24,31 +24,31 @@ python3 -m unittest -v test_thermal_policy
 sh -n install.sh
 ```
 
-在板端将这三个运行文件放在同一目录后安装：
+Place these three running files in the same directory on the board end and install them:
 
 ```sh
 sudo sh install.sh
 python3 /usr/local/lib/cubie-thermal-policy/thermal_policy.py --check
 ```
 
-回退到首次应用前的策略：
+Fall back to the policy before first application:
 
 ```sh
 sudo systemctl disable --now cubie-thermal-policy.service
 sudo python3 /usr/local/lib/cubie-thermal-policy/thermal_policy.py --restore
 ```
 
-回退会恢复有低温限频问题的原 `power_allocator`。本修复不重启或更改
-robotd、Studio、串口、舵机或标定配置；开机持久化须在后续实际重启时验证。
+Rolling back will restore the original version with low temperature frequency limitation problem. `power_allocator`. This fix does not require reboots or changes
+robotd, Studio, serial port, servo or calibration configuration; boot persistence must be verified during subsequent actual restarts.
 
-## 2026-11-06 板端验证
+## 2026-11-06 Board side verification
 
-- 本机与板端各执行同一组 9 项测试，全部通过；部署脚本 SHA-256 与本机一致。
-- 服务 `cubie-thermal-policy.service` 已启用，执行结果 success，两个 CPU zone 均为 `step_wise`。
-- 30 秒被动采样共 150 次：CPU cooling 均为 0，两组最高允许频率始终等于各自硬件上限；瞬时频率仍正常随负载变化。
-- 在已确认 `robotd --read-only` 的状态下，对 CPU6/7 做有时限的 15 秒负载测试；大核达到 2002 MHz，温度最高 63.86°C。
-- 超过 60°C 后实际出现 24 次限频样本，上限降到 1716–1950 MHz；负载结束后降至 40.796°C，上限恢复 2002 MHz、cooling 回到 0，负载进程全部退出。
-- 两个 CPU zone 的温控 enabled、60°C trip 和 110°C critical 配置回读保持原值。未实际升温到 110°C，也未为验证而重启设备。
+- The local machine and the board end each execute the same set of 9 tests, and all pass; the deployment script SHA-256 is consistent with the local machine.
+- Service `cubie-thermal-policy.service` Enabled, execution result success, both CPU zones are `step_wise`.
+- A total of 150 passive sampling times in 30 seconds: CPU cooling is both 0, and the maximum allowable frequency of the two groups is always equal to the upper limit of their respective hardware; the instantaneous frequency still changes normally with the load.
+- Confirmed `robotd --read-only` Under the condition of CPU6/7, a time-limited 15-second load test was performed; the large core reached 2002 MHz and the maximum temperature was 63.86°C.
+- After exceeding 60°C, frequency limiting samples actually occurred 24 times, and the upper limit dropped to 1716–1950 MHz; after the load ended, it dropped to 40.796°C, the upper limit returned to 2002 MHz, cooling returned to 0, and all load processes exited.
+- The temperature control enabled, 60°C trip and 110°C critical configuration readback of the two CPU zones maintains the original values. No actual temperature rise to 110°C was performed, and the device was not restarted for verification.
 
-本机证据：`../control/evidence/thermal-fix-idle-20261106.json`、
-`thermal-fix-load-20261106.json` 和 `thermal-fix-20261106.summary.json`。
+Local evidence:`../control/evidence/thermal-fix-idle-20261106.json`,
+`thermal-fix-load-20261106.json` and `thermal-fix-20261106.summary.json`.

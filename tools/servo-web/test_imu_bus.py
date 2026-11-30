@@ -1,7 +1,7 @@
-"""--imu-bus：从舵机总线读 IMU 小板 ID 200。
+"""--imu-bus: Read from servo bus IMU Small board ID 200.
 
-两层：BusImuService 的判据（跟主控 / imu200.py 同一套），以及 server 的状态轮询
-走真的 feetech.py + 协议级模拟器 sim_bus + 假小板 imu200.SimImu200。不接硬件。
+Two layers: BusImuService Criterion (with the main control / imu200.py same set), and server Status polling
+Seriously feetech.py + Protocol level simulator sim_bus + Fake small board imu200.SimImu200.No hardware connected.
 Run: python -m pytest -q test_imu_bus.py
 """
 import contextlib
@@ -44,19 +44,19 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(f["sample_count"], 7)
 
     def test_spec_vector_blocks(self):
-        # 总线协议.md §10 的两个应答数据段
+        # bus-protocol.md §10 Two response data segments of
         ready = bytes.fromhex("6400ceff03000000000020360700 00".replace(" ", ""))
         self.assertTrue(self.svc.feed(ready, now=1.0)["live"])
         not_ready = bytes(12) + bytes([0, 0x01, 0])
         f = self.svc.feed(not_ready, now=1.02)
         self.assertEqual(f["status"], "stale")
-        self.assertIn("融合还没出数", f["message"])
+        self.assertIn("fusion has not been completed yet", f["message"])
 
     def test_board_faults_and_bad_blocks(self):
-        cases = [(block(bits=imu_bus.BIT_IMU_COMM_FAIL), "通信失败"),
-                 (block(bits=imu_bus.BIT_SELF_TEST_FAIL), "自检失败"),
-                 (block(reserved=9), "保留字节"),
-                 (block(quat=(1.0, 1.0, 0.0)), "主控会拒绝")]
+        cases = [(block(bits=imu_bus.BIT_IMU_COMM_FAIL), "communication failed"),
+                 (block(bits=imu_bus.BIT_SELF_TEST_FAIL), "Self-test failed"),
+                 (block(reserved=9), "Reserved bytes"),
+                 (block(quat=(1.0, 1.0, 0.0)), "master will refuse")]
         for data, hint in cases:
             with self.subTest(hint=hint):
                 f = imu_bus.BusImuService().feed(data, now=1.0)
@@ -68,23 +68,23 @@ class DecisionTests(unittest.TestCase):
         f = self.svc.feed(block(bits=imu_bus.BIT_READER_TOO_SLOW), now=1.0)
         self.assertTrue(f["live"])
         self.assertIn("BIT3", f["message"])
-        # 调试台自己 10 Hz 读：BIT3 每帧都亮是正常的，不能提示"读得太慢"（审查第 2 条）
+        # Debug Bench itself 10 Hz Read: BIT3 It is normal for each frame to light up and cannot prompt."Reading too slowly"(Review No. 2 Article)
         slow_console = imu_bus.BusImuService(poll_hz=10)
         f = slow_console.feed(block(bits=imu_bus.BIT_READER_TOO_SLOW), now=1.0)
         self.assertTrue(f["live"])
         self.assertNotIn("BIT3", f["message"])
-        self.assertEqual(f["status_bits"], imu_bus.BIT_READER_TOO_SLOW)   # 原始状态位照样给
+        self.assertEqual(f["status_bits"], imu_bus.BIT_READER_TOO_SLOW)   # The original status bit is still given
         self.assertIn("BIT3", imu_bus.BusImuService(poll_hz=50).feed(
             block(bits=imu_bus.BIT_READER_TOO_SLOW), now=1.0)["message"])
 
     def test_frozen_window_like_master(self):
         for k in range(imu_bus.FROZEN_FRAMES - 1):
-            f = self.svc.feed(block(counter=k), now=1 + k * 0.02)   # 计数在变也没用：它在 12 字节窗口外
+            f = self.svc.feed(block(counter=k), now=1 + k * 0.02)   # It’s no use that the count is changing: it’s 12 Outside byte window
             self.assertTrue(f["live"], k)
         f = self.svc.feed(block(counter=99), now=2.0)
         self.assertEqual(f["status"], "stale")
         self.assertIn("frozen", f["message"])
-        f = self.svc.feed(block(gyro=(101, -50, 3)), now=2.02)     # 低位一跳就恢复
+        f = self.svc.feed(block(gyro=(101, -50, 3)), now=2.02)     # Recover after a low jump
         self.assertTrue(f["live"])
 
     def test_misses_take_200_out_and_ping_brings_it_back(self):
@@ -93,7 +93,7 @@ class DecisionTests(unittest.TestCase):
             self.assertTrue(self.svc.include_in_sync())
         f = self.svc.feed(None, now=2.0)
         self.assertFalse(self.svc.include_in_sync())
-        self.assertIn("单独 PING", f["message"])
+        self.assertIn("alone PING", f["message"])
         self.assertTrue(self.svc.due_probe(now=2.0))
         self.assertFalse(self.svc.due_probe(now=2.0 + imu_bus.RETRY_S / 2))
         self.assertFalse(self.svc.probe_result(False))
@@ -139,7 +139,7 @@ class ServerPollingTests(unittest.TestCase):
             port.clock = 150.0
             st = server.read_states_with_imu(JOINTS, self.svc)
         ids, addr, n = calls[-1]
-        self.assertEqual((ids[0], addr, n), (200, 56, 15))            # 200 排第一，地址 56，长度 15
+        self.assertEqual((ids[0], addr, n), (200, 56, 15))            # 200 Number one, address 56, Length 15
         self.assertEqual(ids[1:], JOINTS)
         self.assertTrue(all(st[i] is not None and "pos" in st[i] for i in JOINTS))
         status = self.svc.get_status()
@@ -152,10 +152,10 @@ class ServerPollingTests(unittest.TestCase):
             for k in range(imu_bus.MISS_DEGRADE + 2):
                 port.clock += 20
                 st = server.read_states_with_imu(JOINTS, self.svc)
-            self.assertNotIn(200, calls[-1][0])                        # 出列后舵机单独读
+            self.assertNotIn(200, calls[-1][0])                        # Read the servo separately after dequeueing
             self.assertTrue(all(st[i] is not None for i in JOINTS))
             self.assertEqual(self.svc.get_status()["status"], "disconnected")
-            # 板子恢复应答：下一次 PING 把它放回同一条 sync_read
+            # Board recovery response: next time PING Put it back in the same line sync_read
             port.servos[imu_bus.IMU_ID].answer = True
             self.svc.last_probe = None
             server.read_states_with_imu(JOINTS, self.svc)
@@ -166,16 +166,16 @@ class ServerPollingTests(unittest.TestCase):
 
 
     def test_polls_without_servos_and_never_sends_an_empty_list(self):
-        # 审查第 1 条：台架上只接小板，扫描没扫到舵机（PRESENT 空）也要轮询
+        # Review No. 1 Article: Only a small board is connected to the stand, and the servo is not found in the scan.(PRESENT empty) also needs to be polled
         with patch.object(server, "CLIENTS", {object()}), patch.object(server, "PRESENT", []), \
                 patch.object(server, "IMU_SERVICE", self.svc):
             self.assertTrue(server.stream_should_poll())
         with patch.object(server, "CLIENTS", {object()}), patch.object(server, "PRESENT", []), \
                 patch.object(server, "IMU_SERVICE", None):
-            self.assertFalse(server.stream_should_poll())                 # 不开 IMU 时照旧
+            self.assertFalse(server.stream_should_poll())                 # Not open IMU Business as usual
         with patch.object(server, "CLIENTS", set()), patch.object(server, "IMU_SERVICE", self.svc):
-            self.assertFalse(server.stream_should_poll())                 # 没网页连着不读
-        # 只有小板、而且它出列了：不发空 ID 表的 sync_read，只按时 PING
+            self.assertFalse(server.stream_should_poll())                 # There is no web page to read.
+        # There is only a small board, and it is out of the list: no short supply ID table sync_read, Only on time PING
         port, bus, calls = self.sim_bus(answer=False)
         with patch.object(server, "BUS", bus):
             for _ in range(imu_bus.MISS_DEGRADE + 3):

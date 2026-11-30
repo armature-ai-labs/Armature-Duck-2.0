@@ -1,19 +1,19 @@
-//! lib.rs —— 库目标：把舵机驱动能力暴露为“可被其他程序复用的库”
+//! lib.rs —— Library target: Expose the servo drive capability as a ”library that can be reused by other programs”
 //!
-//! 【Rust 知识点：一个 crate 可以同时是“程序”和“库”】
-//! Cargo 约定：
-//!   - src/main.rs  → 编译成可执行文件（二进制目标）
-//!   - src/lib.rs   → 编译成库（库目标，可以被别的项目依赖）
-//! 两者可以共存于同一个包里！这样做的好处：
-//!   - 我们的 CLI 工具（main.rs）继续存在；
-//!   - GUI 项目可以通过路径依赖 `path = "../FeeTech_HD1910M_Servo"` 直接使用
-//!     这里的 protocol / registers / servo / error 模块，**代码零重复**。
+//! [Rust Knowledge point: one crate Can be ”program” and ”library” at the same time”]
+//! Cargo Agreement:
+//!   - src/main.rs  → Compile into executable file (binary target)
+//!   - src/lib.rs   → Compile into a library (library target, which can be relied on by other projects)
+//! Both can coexist in the same package! The benefits of doing this:
+//!   - Our CLI Tools(main.rs)Continue to exist;
+//!   - GUI Projects can depend on paths `path = "../FeeTech_HD1910M_Servo"` Use directly
+//!     here protocol / registers / servo / error Module, **Zero code duplication**.
 //!
-//! 这正是分层设计的回报：底层模块不依赖 main.rs 里的任何 CLI 代码，
-//! 所以可以直接被另一种“前端”（图形界面）复用。
+//! This is exactly the reward of layered design: the underlying modules do not depend on main.rs any in CLI code,
+//! So it can be directly reused by another ”front end” (graphical interface).
 //!
-//! 库的名字在 Cargo.toml 的 [lib] 段指定为 feetech_servo
-//! （Rust 标识符不能含 `-`，所以用下划线）。
+//! The name of the library is in Cargo.toml of [lib] The segment is specified as feetech_servo
+//! (Rust The identifier cannot contain `-`, So use underscore).
 
 pub mod error;
 pub mod protocol;

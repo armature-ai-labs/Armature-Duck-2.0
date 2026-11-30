@@ -1,4 +1,4 @@
-# 测试用：官方 robotd.toml 的片段
+# For testing: official robotd.toml fragment of
 [bus]
 port = "/dev/ttyS2"
 

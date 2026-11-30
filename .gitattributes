@@ -1,9 +1,7 @@
-# 二进制文件必须声明，否则在 core.autocrlf=true 的 Windows 上
-# clone / checkout 时会被做 LF→CRLF 转换，文件直接损坏。
-# git 的自动二进制探测靠采样前几 KB 有无 NUL 字节，对 PDF 这类
-# 头部多为 ASCII 的格式会误判成文本。
+# Declare binary formats explicitly to prevent LF-to-CRLF corruption on Windows.
+# Git's NUL-byte sampling can misclassify ASCII-heavy headers such as PDFs.
 
-# 三维与制造
+# 3D and Manufacturing
 *.stl   binary
 *.stp   binary
 *.step  binary
@@ -11,7 +9,7 @@
 *.3mf   binary
 *.gbr   binary
 
-# 图像
+# Image
 *.png   binary
 *.jpg   binary
 *.jpeg  binary
@@ -20,7 +18,7 @@
 *.webp  binary
 *.ico   binary
 
-# 文档与打包
+# Documentation and packaging
 *.pdf   binary
 *.zip   binary
 *.7z    binary
@@ -28,16 +26,16 @@
 *.xlsx  binary
 *.docx  binary
 
-# EDA 工程
+# EDA Engineering
 *.eprj2 binary
 *.epro2 binary
 *.sh text eol=lf
-# systemd 单元直接拷到主板用，CRLF 会让 systemd 读错
+# systemd units are installed on Linux and require LF line endings.
 *.service text eol=lf
 *.ps1 text eol=crlf
-# 鸭子上直接执行、或由 systemd / sudo / sshd / NetworkManager 读的文件：一律 LF。
-# 没后缀的脚本（#!/usr/bin/python3）、sudoers、*.conf 变成 CRLF 开机就会坏，
-# 复刻镜像构建脚本也会拒绝带 CR 的 overlay（见 software/image/README.md）。
+# Files executed on the robot or read by systemd, sudo, sshd and NetworkManager
+# must use LF. This includes extensionless scripts, sudoers and configuration.
+# The image builder rejects CR characters in overlays (software/image/README.md).
 software/image/overlay/**        text eol=lf
 software/image/calib/**          text eol=lf
 software/image/tests/fixtures/** text eol=lf

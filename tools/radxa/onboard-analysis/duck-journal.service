@@ -1,5 +1,5 @@
 [Unit]
-Description=Microduck 系统日志实时抄写到卡上（每秒写盘，拔电不丢）
+Description=Microduck The system log is copied to the card in real time (written to the disk every second, and will not be lost after unplugging the power))
 After=systemd-journald.service
 [Service]
 Type=simple

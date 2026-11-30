@@ -1,23 +1,23 @@
 # -*- coding: utf-8 -*-
-"""协议级的 HD-1910 模拟器：假装是一个串口，收飞特指令包、按寄存器表回应答包。
+"""Protocol level HD-1910 Simulator: Pretend to be a serial port, receive special command packets, and respond to response packets according to the register table..
 
-跟 server.py 里的 FakeBus 不一样：FakeBus 模拟的是高层接口，测不到 feetech.py；
-这个让真实的 FeetechBus 对着它收发字节，包格式、校验和、同步读写、锁、扭矩、中位校准的前提条件都按真机来。
+Follow server.py Inside FakeBus different: FakeBus The high-level interface is simulated and cannot be measured. feetech.py;
+This makes it real FeetechBus To send and receive bytes to it, the prerequisites for packet format, checksum, synchronous reading and writing, lock, torque, and neutral calibration are all based on the real machine..
 
   bus = feetech.FeetechBus(None, ser=SimSerial([20, 21, ...]))
 
-模拟的真机行为（有出处的）：
-- 扭矩开关写 128：HD-1910（固件 3.46）回「成功」但什么都不做（2026-09-20 实测 4 轮，解锁、扭矩关着也一样；
-  协议手册里 HLS ≥3.43 也不支持）。accept_128=True 时按 STS 的规矩：锁标志 = 0 且扭矩开关 = 0 才校准
-- 0x0B 位置校准：当前位置的读数改成参数值（没参数 = 2048）。support_0b=False 模拟不认这条指令的舵机
-- 偏移寄存器 31：offset_adds 控制是「位置 = 原始 + 偏移」还是「原始 − 偏移」，手册没写死，两种都能模拟
-- 重力下垂：扭矩一关，装在鸭子身上的关节就往下掉（真机实测颈部 130 ms 掉 80 步 ≈ 0.62 步/ms）。
-  droop 设成每毫秒掉几步 —— 不模拟这个，"关扭矩等太久把垂下去的位置校成零位"这类 bug 测不出来
-- 总线延迟：真机每个来回（发包 + 等应答 + USB latency timer）约 1~2 ms。latency_ms 模拟它，
-  同时驱动一个虚拟时钟：下垂按这个时钟算，所以测试是确定性的，不看机器快慢；time.sleep 也照样计入
-- 寄存器表到 86 为止，读过头只回剩下的字节（真机实测：读 80 起 10 个回 7 个）
-- 位置、速度、电流第 15 位是符号位；偏移寄存器 31 同样按第 15 位记符号（真机读到过 34279 = -1511）
-- REBOOT (0x08) 不回包
+Simulated real machine behavior (with provenance):
+- Torque switch write 128: HD-1910(firmware 3.46)Return ”success” but do nothing(2026-09-20 Actual measurement 4 wheel, same as unlocking and torque off;
+  In the protocol manual HLS ≥3.43 Not supported either).accept_128=True Hour button STS Rules: Lock Sign = 0 And torque switch = 0 Just calibrated
+- 0x0B Position calibration: The reading of the current position is changed to the parameter value (no parameters = 2048).support_0b=False Simulate a servo that does not recognize this command
+- Offset register 31: offset_adds Control is ”Position = Original + ”Offset” or ”Original” − Offset”, the manual is not hard-coded, both can be simulated
+- Gravity droop: Once the torque is turned off, the joints mounted on the duck’s body will fall down (real machine measured neck 130 ms drop 80 step ≈ 0.62 step/ms).
+  droop Set to lose a few steps per millisecond —— Do not simulate this, "Wait too long to turn off the torque. Adjust the hanging position to zero."This type bug Unable to detect
+- Bus delay: every round trip of the real machine (contract sending + Waiting for response + USB latency timer)approx. 1~2 ms.latency_ms simulate it,
+  Drive a virtual clock at the same time: the droop is calculated according to this clock, so the test is deterministic and does not depend on the speed of the machine.; time.sleep Also included in the calculation
+- Register table arrives 86 So far, after reading, only the remaining bytes are returned (real machine test: reading 80 Starting 10 one reply 7 Only the servo with number 0001: can completely receive this command and return the response message.)
+- Position, speed, current 15 bit is sign bit; offset register 31 Press the same 15 Bit mark symbol (read on real machine) 34279 = -1511)
+- REBOOT (0x08) No return package
 """
 import struct
 import time
@@ -35,27 +35,27 @@ class SimServo:
     def __init__(self, sid, phys=2048):
         self.r = bytearray(TABLE_END)
         r = self.r
-        r[0], r[1], r[2], r[3], r[4] = 3, 46, 0, 3, 10      # 固件 3.46，END=0 小端
-        r[5], r[6], r[8] = sid, 0, 1                        # ID、波特率 1M、应答级别 1
+        r[0], r[1], r[2], r[3], r[4] = 3, 46, 0, 3, 10      # firmware 3.46, END=0 little endian
+        r[5], r[6], r[8] = sid, 0, 1                        # ID, Baud rate 1M, Response level 1
         struct.pack_into("<HH", r, 9, 0, 4095)
         r[13], r[15] = 70, 40
         struct.pack_into("<H", r, 16, 1000)
-        r[18], r[21], r[22], r[33] = 52, 32, 32, 4          # 相位 52、P/D 32、模式 4
+        r[18], r[21], r[22], r[33] = 52, 32, 32, 4          # Phase 52, P/D 32, Mode 4
         struct.pack_into("<H", r, 48, 1000)
-        r[55] = 1                                           # 出厂锁着
+        r[55] = 1                                           # Factory locked
         r[62], r[63] = 74, 30
-        self.phys = phys          # 编码器的物理读数（没加偏移）
-        self.off = 0              # 偏移：报告的位置 = phys + off
+        self.phys = phys          # Physical reading of the encoder (no offset added))
+        self.off = 0              # Offset: Reported position = phys + off
         self.goal = None
-        self.calibrations = 0     # 真正做了几次中位校准，测试用
-        self.muted = set()        # 读这些地址不回包，模拟中途掉线
-        self.accept_128 = False   # HD-1910 不认 128
+        self.calibrations = 0     # Really performed several median calibrations for testing.
+        self.muted = set()        # No packets are returned when reading these addresses, and the simulation is disconnected midway.
+        self.accept_128 = False   # HD-1910 Deny 128
         self.support_0b = True
-        self.ignore_offset_writes = False   # 模拟连写偏移都不认的舵机
-        self.offset_adds = True   # 报告位置 = phys + off；False 时 = phys − off（手册没写死，两种都得能跑）
-        self.droop = 0.0          # 扭矩关着时每毫秒往下掉几步；真机颈部实测 0.62
-        self._t = 0.0             # 上次 tick 时的总线虚拟时钟（毫秒）
-        self.mute_after_calib = set()   # 校准一做完就把这些地址加进 muted
+        self.ignore_offset_writes = False   # Simulate a servo that does not even recognize the written offset.
+        self.offset_adds = True   # Report location = phys + off; False hour = phys − off(The manual is not written down to death, both must be able to run.)
+        self.droop = 0.0          # When the torque is turned off, it drops a few steps per millisecond; measured on the neck of the real machine 0.62
+        self._t = 0.0             # Last time tick Bus virtual clock (milliseconds))
+        self.mute_after_calib = set()   # Add these addresses as soon as calibration is done muted
 
     @property
     def id(self):
@@ -65,9 +65,9 @@ class SimServo:
         return self.phys + (self.off if self.offset_adds else -self.off)
 
     def tick(self, clock_ms=0.0):
-        """扭矩开着就直接走到目标（模拟器不管动力学）；关着就按 droop 往下掉。
+        """When the torque is on, it will go directly to the target (the simulator does not care about dynamics); when it is off, press droop Fall down.
 
-        clock_ms 是总线的虚拟时钟，由 SimSerial 按每包延迟和真实 sleep 推进。"""
+        clock_ms is the virtual clock of the bus, represented by SimSerial Delayed and true per packet sleep Advance."""
         dt_ms, self._t = clock_ms - self._t, clock_ms
         if self.r[40] == 1 and self.goal is not None:
             self.phys = self.goal - (self.off if self.offset_adds else -self.off)
@@ -86,9 +86,9 @@ class SimServo:
             if a == 40 and b == 128:
                 if self.accept_128 and self.r[40] == 0 and self.r[55] == 0:
                     self.recalibrate(2048)
-                continue                                     # 回成功，什么都不做
+                continue                                     # Return success, do nothing
             self.r[a] = b
-        # 多字节寄存器落地
+        # Multi-byte register landing
         if addr <= 42 < addr + len(data):
             self.goal = feetech.sign15(struct.unpack_from("<H", self.r, 42)[0])
         if addr <= 31 < addr + len(data) and not self.ignore_offset_writes:
@@ -97,7 +97,7 @@ class SimServo:
             self.goal = self.pos()
 
     def recalibrate(self, value):
-        # phys 因为下垂是小数，偏移得取整：真舵机的寄存器只能存整数
+        # phys Because the droop is a decimal, the offset must be rounded: the register of the real servo can only store integers.
         self.off = round((value - self.phys) if self.offset_adds else (self.phys - value))
         self.calibrations += 1
         self.muted |= self.mute_after_calib
@@ -108,17 +108,17 @@ class SimServo:
 
 
 class SimSerial:
-    """假串口：write() 收指令，按总线上的舵机生成应答；read() 把应答吐出来。"""
+    """Fake serial port: write() Receive the command and generate a response according to the servo on the bus; read() spit out the response."""
 
     def __init__(self, ids, phys=None):
         self.timeout = 0.02
         self.servos = {i: SimServo(i, (phys or {}).get(i, 2048)) for i in ids}
         self.rx = bytearray()
-        self.latency_ms = 0.0     # 每个来回多少毫秒；真机 URT-2 约 1~2
-        self.clock = 0.0          # 总线虚拟时钟（毫秒）：每包 +latency，再加上调用方 sleep 掉的真实时间
+        self.latency_ms = 0.0     # How many milliseconds each round trip; real machine URT-2 approx. 1~2
+        self.clock = 0.0          # Bus virtual clock (ms): per packet +latency, plus caller sleep real time of fall
         self._wall = time.monotonic()
 
-    # ---- 串口接口 ----
+    # ---- Serial interface ----
     def reset_input_buffer(self):
         self.rx.clear()
 
@@ -141,11 +141,11 @@ class SimSerial:
             data = data[4 + length:]
             instr, params = pkt[4], pkt[5:-1]
             if ((~sum(pkt[2:-1])) & 0xFF) != pkt[-1]:
-                continue                                         # 校验错：真舵机不理
+                continue                                         # Calibration error: the real servo is ignored
             self._handle(sid, instr, params)
         return len(data)
 
-    # ---- 舵机 ----
+    # ---- servo ----
     def _by_id(self, sid):
         for s in self.servos.values():
             if s.id == sid:
@@ -153,7 +153,7 @@ class SimSerial:
         return None
 
     def _advance(self):
-        """推进虚拟时钟：一次总线来回的延迟，加上上次之后真实睡掉的时间（代码里的 time.sleep 要算进下垂）。"""
+        """Advance the virtual clock: the delay of a bus round trip, plus the actual sleep time since the last time (in the code time.sleep To be counted as sagging)."""
         now = time.monotonic()
         self.clock += self.latency_ms + (now - self._wall) * 1000
         self._wall = now
@@ -180,7 +180,7 @@ class SimSerial:
             addr, ln = p[0], p[1]
             for i in p[2:]:
                 s = self._by_id(i)
-                # alive() 给假 IMU 小板用：模拟"总线处理器还没起来"和"板子彻底不答"
+                # alive() Give leave IMU For small board: simulation"The bus processor is not up yet"and"No answer at all"
                 if s and addr not in getattr(s, "muted", ()) and getattr(s, "alive", lambda _: True)(self.clock):
                     self._reply(s, s.read(addr, ln, self.clock))
             return
@@ -189,7 +189,7 @@ class SimSerial:
             return
         if instr == feetech.PING:
             if sid == feetech.BROADCAST or not getattr(s, "alive", lambda _: True)(self.clock):
-                return                                       # 手册：总线上多个设备时不能用广播 PING
+                return                                       # Manual: Broadcast cannot be used when multiple devices are on the bus PING
             self._reply(s)
         elif instr == feetech.READ:
             if p[0] in s.muted or not getattr(s, "alive", lambda _: True)(self.clock):
@@ -197,10 +197,10 @@ class SimSerial:
             self._reply(s, s.read(p[0], p[1], self.clock))
         elif instr == feetech.WRITE:
             s.write(p[0], p[1:])
-            self._reply(s)                                       # 改 ID 时用新 ID 回
+            self._reply(s)                                       # Change ID Always use something new ID Return
         elif instr == feetech.CALIBRATE:
             if s.support_0b:
                 s.recalibrate(2048 if len(p) < 2 else feetech.sign15(p[0] | p[1] << 8))
             self._reply(s)
         elif instr == feetech.REBOOT:
-            s.r[40] = 0                                          # 不回包，回来时扭矩关
+            s.r[40] = 0                                          # No return, the torque will be off when returning.

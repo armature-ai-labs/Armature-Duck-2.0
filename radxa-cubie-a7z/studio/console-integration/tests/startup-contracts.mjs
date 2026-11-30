@@ -171,7 +171,7 @@ test('an open socket with stale confirmed torque still displays unknown in the f
   vm.runInContext(moduleSource('console-layout.js')+'\nthis.Layout=ConsoleLayout;',context);
   const st=fixture().st;
   const output=flatten(context.Layout({route:'/overview',st,live:false,open:true}));
-  assert.match(output,/动力\s*<b>未知<\/b>/);
+  assert.match(output,/Power\s*<b>Unknown<\/b>/);
 });
 
 test('a fresh successful handback overrides a cached open servo-table snapshot',()=>{

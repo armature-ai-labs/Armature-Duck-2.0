@@ -1,39 +1,39 @@
-# ID200 安装方向核验实施计划
+# ID200 installation direction verification implementation plan
 
-> **For agentic workers:** 按 executing-plans 逐项执行，原生与Studio按已冻结契约独立实现；完成后独立复核。
+> **For agentic workers:** Execute item by item according to executing-plans. Native and Studio are independently implemented according to the frozen contract; review independently after completion.
 
-**Goal:** ID200 只有真实直立/前倾核验通过后才保存已验证方向，网页公开姿态修正量。
+**Goal:** ID200 Only after the true upright/forward leaning verification is passed, the verified direction is saved, and the posture correction amount is disclosed on the web page.
 
-**Architecture:** 原生复用 PendingVerify，不改运行模式数据路径；Studio 以显式能力契约和返回的姿态证明决定是否可写/是否成功。
+**Architecture:** Native reuse of PendingVerify, without changing the running mode data path; Studio uses explicit capability contracts and returns to prove whether the decision is writable/successful.
 
-**Tech Stack:** Rust1.99、Python unittest、Preact、真实Edge测试，ARM64交叉构建。
+**Tech Stack:** Rust1.99, Python unittest, Preact, real Edge test, ARM64 cross-build.
 
-- [x] 保存原生 targeted baseline：`cargo +1.99.0 test -p robotd feetech_commissioning -- --test-threads=1`；已有全量基线21个失败按名称对照，不归入本轮修复。
-- [x] 先加失败测试：ID200无读数/错误姿态拒绝，确认不直接落盘；正确直立进入等待、前倾成功才写；方向错误/超时/取消不写；重复序号不累计。
-- [x] 实现总线原始读数到现有核验状态机，API43和能力字段，更新机制文档。
-- [x] Studio先加旧主程序拒写与证明缺失/错误拒绝的回归，以及粗校修正量真实浏览器断言。
-- [x] 实现能力要求、响应证明检查、修正量提示，保留HOME采集与卸力后候选。
-- [x] 运行相关测试，复核对齐差异；构建ARM64并核对来源/哈希。
-- [x] 准备精确备份/安装/回滚，确认卸力后安装，仅重启必要服务，验证参数、标定、模型保持原字节。
-- [ ] 交付用户一次直立/前倾核验步骤，记录实际结果；软件测试与真实运动验收分开。
-
-
-执行记录（2026-11-04）：
-
-- 原生提交 `7036345`，基线18项通过；修改后23项通过，包含负w完整四元数PTY总线回归、错误方向拒绝、序号去重、超时与无效四元数拒绝。
-- Studio提交 `dff4bd9`，相关153项通过（含真实Edge）；独立复核4项证明/契约测试通过。
-- ARM64构建已完成，SHA256 `eea47ce2ce02f0ca39f7be61c392a18342bb9e5b63a490417447f804f065188a`。
-- 独立审查指出的超时、无四元数默认姿态、安装互锁和网页停止超时恢复问题均已修正。
-- 实机只读确认：主程序已停止，Studio调舵机会话持有UART。首次安装在任何服务变更/文件替换前退出；等待用户卸力。
-- 安装器增加当前操作者卸力确认、网页关闭后的独占扭矩只读确认；协议级3项通过，确认仅发送寄存器40/1的同步读，不发送动作/扭矩写指令。
-- 已准备配套安装包、精确备份与失败回滚；尚未安装、未触发真实方向核验或行走动作。
+- [x] Save native targeted baseline:`cargo +1.99.0 test -p robotd feetech_commissioning -- --test-threads=1`; There are 21 failures in the entire baseline that have been compared by name and are not included in this round of repairs.
+- [x] Add failed test first: ID200 has no reading/wrong attitude rejection, confirm and do not place the plate directly; enter the waiting position when correctly upright, and write after successful forward tilt; direction error/timeout/cancel will not be written; repeated serial numbers will not be accumulated.
+- [x] Implement bus raw readings into existing verification state machines, API43 and capability fields, and update mechanism documentation.
+- [x] Studio first adds regressions for old main program rejection and proof missing/error rejection, as well as rough correction of real browser assertions.
+- [x] Implement capability requirements, response proof checks, correction amount prompts, and retain HOME acquisition and post-force removal candidates.
+- [x] Run relevant tests to double check alignment differences; build ARM64 and check sources/hashes.
+- [x] Prepare for accurate backup/installation/rollback, confirm installation after unloading, restart only necessary services, verify parameters, calibration, and model to maintain original bytes.
+- [ ] Deliver the user an upright/lean forward verification step and record the actual results; software testing is separated from real motion acceptance.
 
 
-安装与回读完成（2026-11-04）：
+Execution record (2026-11-04):
 
-- 用户确认已卸力后，实机已从调舵机会话交回主程序。安装包装层先确认模型关闭、15颗卸力，再停服务安装并恢复原运行服务。
-- 板上systemctl将Conditions显示为[unprintable]；改为读取D-Bus的a(sbbsi)结构验证实际安装互锁，真实返回值已纳入回归。安装协议/状态门槛相关10项通过。
-- 实机运行 `fullq4-bus-verify.1`，独立回读确认方向核验契约、IMU就绪、15颗反馈新鲜、模型关闭和确认卸力。
-- 主程序、Studio、padd、语音服务已恢复运行；网页实际提供的imu.js哈希与构建产物一致，所有临时安装互锁已删除。
-- 原模型、0.5/0.7滤波参数、配置和当前舵机/IMU标定均保留。备份路径：`/var/lib/microduck-imu-q4-bench-20261104/bus-verification-before-20261104-154530`。
-- 固定安装方向预设按用户要求留到后续；真实直立/前倾核验和行走改善尚待现场测试，本次未触发动作。
+- Native submission `7036345`, 18 baseline items passed; 23 items passed after modification, including negative w complete quaternion PTY bus regression, wrong direction rejection, serial number deduplication, timeout and invalid quaternion rejection.
+- Studio submission `dff4bd9`, 153 related items passed (including real Edge); 4 independent verification/contract tests passed.
+- ARM64 build completed, SHA256 `eea47ce2ce02f0ca39f7be61c392a18342bb9e5b63a490417447f804f065188a`.
+- Issues with timeouts, no quaternion default poses, installation interlocks, and web stop timeout recovery noted by an independent review have been fixed.
+- Real machine read-only confirmation: The main program has stopped, and the Studio servo session holds UART. First time installation exits before any service changes/file replacements; waits for user to unload.
+- The installer adds the current operator unloading confirmation and the exclusive torque read-only confirmation after the web page is closed; the protocol level 3 passed, confirming that only the synchronous read of register 40/1 is sent, and no action/torque write instructions are sent.
+- The supporting installation package, accurate backup and failure rollback have been prepared; it has not been installed, and the true direction verification or walking action has not been triggered.
+
+
+Installation and readback completed (2026-11-04):
+
+- After the user confirms that the force has been removed, the actual machine has been returned to the main program from the steering machine session. Before installing the packaging layer, first confirm that the model is closed and 15 pieces are unloaded, then stop the service installation and resume the original running service.
+- Systemctl on the board displays Conditions as[unprintable];Changed to read the a(sbbsi) structure of D-Bus to verify the actual installation of the interlock, and the real return value has been included in the regression. 10 items related to installation agreement/status threshold passed.
+- Real machine operation `fullq4-bus-verify.1`, independent readback confirms the direction verification contract, IMU is ready, 15 feedbacks are fresh, the model is closed and the force unloading is confirmed.
+- The main program, Studio, padd, and voice service have resumed operation; the imu.js hash actually provided by the web page is consistent with the built product, and all temporary installation interlocks have been deleted.
+- The original model, 0.5/0.7 filter parameters, configuration and current servo/IMU calibration are retained. Backup path:`/var/lib/microduck-imu-q4-bench-20261104/bus-verification-before-20261104-154530`.
+- The fixed installation direction is preset according to user requirements until later; the true upright/forward leaning verification and walking improvement are yet to be tested on site, and no action was triggered this time.

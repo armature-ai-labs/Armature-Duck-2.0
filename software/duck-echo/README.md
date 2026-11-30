@@ -1,66 +1,66 @@
-# 鸭子本地语音与听音乐
+# Duck local voice and listening to music
 
-新版默认单击手柄右摇杆按钮 **R3** 开启监听，短“嘎”一声；松手说话，再次单击关闭，低“咕”一声。网页开关采用同样提示，只在实际切换时叫一次；Select、断开和服务退出等自动取消保持安静。默认 `ECHO_REPLY_MODE=duck`：已启用声控时执行明确坐站口令，音乐模式回答明确音乐问题；普通或未识别的话语保持安静，不复读人的声音，也不提供自由聊天。关闭会取消待处理的识别并停止录音/复读，再播放关闭提示。
+The new version defaults to clicking the right joystick button of the controller **R3** Turn on monitoring and make a short "ga" sound; let go and speak, click again to turn it off and make a low "goo" sound. The web switch uses the same prompt, and only beeps once during actual switching; Select, disconnect, and service exit are automatically canceled and kept quiet. Default `ECHO_REPLY_MODE=duck`: Execute a clear sit-stand command when voice control is enabled, and the music mode answers clear music questions; ordinary or unrecognized words remain quiet, human voices are not read, and free chat is not provided. Closing will cancel the pending recognition and stop recording/replaying, and then play the closing prompt.
 
-提示声使用安装音效库的 WAV 时长，再加 100 毫秒启动余量和 350 毫秒尾音，期间暂停收音；提示声结束后稍停再说话。每次服务启动仍默认关闭监听和听音乐。
+The prompt sound uses the WAV duration of the installed sound effect library, plus 100 milliseconds of startup margin and 350 milliseconds of tail sound, during which the sound collection is paused; after the prompt sound ends, pause for a while before speaking. Monitoring and listening to music are still turned off by default every time the service is started.
 
-录音回放保留为单独的 `record` 命令，暂不绑定新按钮。明确需要旧复读行为时，可设置 `ECHO_REPLY_MODE=echo` 或传 `--reply-mode echo`；此时默认音调和语速提高到 1.25 倍，设为 1.0 可恢复原声。
+Recording playback remains separate `record` Command, no new button is bound yet. When you clearly need the old repeat behavior, you can set `ECHO_REPLY_MODE=echo` or pass `--reply-mode echo`; At this time, the default pitch and speaking speed are increased to 1.25 times. Set to 1.0 to restore the original voice.
 
-本轮语音和网页音乐面板已通过SSH上机，分句问题经真人复测恢复。外放音乐声学和身体动作效果仍待真人验收，软件测试不代替这两项。详见 [本轮验证](../../docs/superpowers/verification/2026-10-25-audio-interaction.md)。下文初版历史验收对应按住说话的版本。
+This round of voice and web music panels have been uploaded to the computer via SSH, and the phrasing issues have been restored through real-person retesting. The acoustics and body movement effects of externally played music still need to be accepted by real people, and software testing does not replace these two items. See details [This round of verification](../../docs/superpowers/verification/2026-10-25-audio-interaction.md). The historical acceptance of the first version below corresponds to the hold-and-talk version.
 
-这是独立服务，通过 SSH 安装，沿用主程序的坐立动作接口，不重新烧录或重启 robotd/padd。只读旁听实体手柄，不独占输入设备。声音只放在内存，不保存对话录音文件。
+This is an independent service, installed through SSH, using the sitting and standing action interface of the main program, without reburning or restarting robotd/padd. Read-only listening to the physical controller, does not monopolize the input device. The sound is only stored in the memory, and the conversation recording file is not saved.
 
-**初版历史验收：2026-10-25 通过 SSH 部署到 duck-0de6（192.168.0.102），设为开机自启动。真实麦克风采集、变调回放、实体手柄 R3 按住/松开跑通。45项软件测试通过；用户随后明确确认真人语音“站起来和坐下都成功”。**
+**Historical acceptance of the first version: 2026-10-25 Deployed to duck-0de6 (192.168.0.102) via SSH and set to auto-start at boot. Real microphone collection, pitch-shifted playback, physical handle R3 press and release to run through. 45 software tests passed; the user then explicitly confirmed that the real-person voice "successfully stood up and sat down."**
 
-实际手柄为 Nintendo Switch Pro Controller，输入设备 /dev/input/event4。安装前后 robotd PID 1090、padd PID 1128 及启动时间均未变化，控制环保持 50 Hz。已设置服务 enabled，未为此重启整机；已配对手柄开机回连后，复读服务会自动检测。
+The actual controller is Nintendo Switch Pro Controller, and the input device is /dev/input/event4. The robotd PID 1090, padd PID 1128 and startup time have not changed before and after installation, and the control loop remains at 50 Hz. The service has been set to enabled, but the whole machine has not been restarted for this purpose; after the paired controller is turned on and connected, the repeat service will be automatically detected.
 
-适用硬件：64 位 Linux、TLV320AIC3104 HAT、已有正常的喇叭播放通路、支持 BTN_THUMBR 的实体手柄。采集的是项目初始化脚本使用的 Mic3R（右声道）。不支持网页模拟手柄的 R3。
+Applicable hardware: 64-bit Linux, TLV320AIC3104 HAT, existing normal speaker playback channel, physical controller that supports BTN_THUMBR. Captured is the Mic3R (right channel) used by the project initialization script. R3 does not support web simulation controllers.
 
-## 听音乐与明确提问（已上机，外放与动作效果待验收）
+## Listen to music and ask clear questions (already on the machine, the external playback and action effects are yet to be accepted)
 
-网页可分别控制监听和听音乐；打开听音乐会同时打开麦克风，关闭监听会一起关闭音乐模式。R3 和网页读取同一个实际监听状态。实体手柄关闭时仍可从网页开始收音；真正的手柄断开、Select、输入溢出和服务退出会取消当前输入。
+The web page can control monitoring and listening to music separately; opening the microphone for listening to music will also turn on the microphone, and closing monitoring will also turn off the music mode. R3 and the web page read the same actual listening state. You can still start listening from the web page when the physical handle is closed; real handle disconnection, Select, input overflow and service exit will cancel the current input.
 
-音乐模式复用这一条麦克风流，按短时能量起音及包络重复证据估计节奏和粗略感觉。轻快、舒缓、摇摆只是节奏反馈，不代表准确曲风或情绪识别。音乐不会送去普通复读或坐站口令识别。说“感觉怎么样”“喜欢这种歌吗”等明确问题时，单独的本地流式识别器复用已有 Vosk Model，按近期可靠节奏调用原生 chirp、coo、greet 音效；没有可靠节奏用 inquire。完整问题的逐词置信度至少 0.8；稳定完整 partial 保持 0.5 秒可以在音乐持续时回答，回应间隔至少 4 秒。提示声和尾音期间抑制自身收音。
+Music mode reuses this microphone stream to estimate rhythm and rough feeling based on short-term energy attack and envelope repetition evidence. Brisk, soothing, and swinging are just rhythm feedback and do not represent accurate music style or emotion recognition. Music will not be sent to normal repetition or sit-stand password recognition. When asking clear questions such as "How do you feel?" "Do you like this kind of song?", a separate local stream recognizer reuses the existing Vosk Model and calls the native chirp, coo, and greet sound effects according to the recent reliable rhythm; if there is no reliable rhythm, use inquire. Complete questions have word-by-word confidence of at least 0.8; stable complete partials hold 0.5 seconds to answer while music continues, with at least 4 seconds between responses. Suppresses self-reflection during prompts and tail sounds.
 
-连续采集请求 20 毫秒 period、80 毫秒 buffer；节拍时间按样本推进，避免驱动成批送达造成节奏失真。重复性估计只保留有限数值包络，每秒最多计算五次，状态读取复用缓存。平滑音乐通常需要数秒重复证据；没有清晰重复、声音停止或采集过期时不生成节拍。稳定读数只是音量包络的周期估计，强弱拍、倍速及混合节奏仍可能存在歧义；不同证据冲突时优先较强支持，不能保证唯一的音乐拍点。
+Continuous acquisition request 20 millisecond period, 80 millisecond buffer; the beat time is advanced by samples to avoid rhythm distortion caused by batch delivery of drivers. Repeatability estimates only retain a limited numerical envelope, calculated up to five times per second, and state reads are multiplexed from the cache. Smooth music often requires several seconds of repeating evidence; no beat is generated when there is no clear repeat, the sound stops, or the acquisition expires. The stable reading is only a period estimate of the volume envelope, and there may still be ambiguities between strong and weak beats, double speeds, and mixed rhythms; when different evidence conflicts, the stronger support will be given priority, and the unique music beat point cannot be guaranteed.
 
-仅 toggle 模式提供私有 `/run/duck-echo/control.sock`（目录 0700、socket 0600）。每连接一条 UTF-8 JSON 行，最多 8192 字节，只支持 `{"method":"status"}` 或 `{"method":"set","listening":true,"music":true}`；布尔值必须是 JSON true/false。返回监听、音乐、节奏和短故障信息，不提供录音、转写或任意机器人命令。服务重启默认关闭。hold 保留旧的按住说话行为，没有网页音乐控制 socket。
+Only toggle mode provides private `/run/duck-echo/control.sock`(directory 0700, socket 0600). One UTF-8 JSON line per connection, up to 8192 bytes, only supported `{"method":"status"}` or `{"method":"set","listening":true,"music":true}`;Boolean value must be JSON true/false. Returns monitoring, music, rhythm, and short glitch messages. No recording, transcription, or arbitrary bot commands are provided. The service is turned off by default upon restart. hold retains the old hold-to-talk behavior, without the web music control socket.
 
-音乐问答需要已安装本地识别模型。模型未就绪会在状态里显示音乐识别故障；单独的录音回放及显式 echo 模式仍可使用。软件假 ALSA/UNIX socket 测试不等于真实外放音乐、混响和提问识别已通过验收。
+Music Q&A requires a local recognition model to be installed. A music recognition failure will be displayed in the status if the model is not ready; separate recording playback and explicit echo modes can still be used. The fake ALSA/UNIX socket test of the software does not mean that the real external music, reverberation and question identification have passed the acceptance.
 
-## 中文口令模式
+## Chinese password mode
 
-本地声控模式：说“坐下”“坐下来”“站起来”“起立”等明确短口令时执行对应动作；普通话语默认不回放。“不要坐下”、多个动作混在一句里、低置信度识别不会触发动作。按 Select、手柄断线或输入溢出会取消未执行的旧口令并关闭持续监听。
+Local voice control mode: Execute corresponding actions when you say "sit down", "sit down", "stand up", "stand up" and other clear short commands; ordinary speech will not be played back by default. "Don't sit down", multiple actions mixed in one sentence, and low-confidence recognition will not trigger actions. Pressing Select, disconnecting the handle, or input overflow will cancel the unexecuted old password and turn off continuous monitoring.
 
-已经在鸭子 CPU 上通过 14 条合成测试语音，覆盖正向口令、否定、引用、混合动作和普通话语，识别约 0.26–0.51 秒，峰值内存约 144 MB。使用含未知语音及否定形式的小词表，避免完整听写的 6–7 秒延迟。用户随后使用实际麦克风与 R3 测试，并确认站起和坐下均成功。
+14 synthetic test speeches have been passed on the duck CPU, covering forward passwords, negations, references, mixed actions and ordinary speech. The recognition time is about 0.26–0.51 seconds, and the peak memory is about 144 MB. Use small word lists with unknown sounds and negative forms to avoid the 6–7 second delay in full dictation. The user then tested with the R3 using an actual microphone and confirmed that both standing up and sitting down were successful.
 
-验收后曾出现 SSH 与网页均不可达。后续经蓝牙配网恢复连接，将这台鸭子固定到 TP-LINK_5G_6494（5240 MHz），关闭其他已保存网络的自动连接及 Wi-Fi 省电。网页连续 20 次访问均成功。语音关闭约 160 秒、开启约 180 秒的蓝牙记录均无断链，手柄数据最大间隔均不足 49 毫秒；开启期间完成真人复读、坐下与站起，已取得两次动作 accepted=true 的日志。用户确认复读和摇杆均正常；另一次看到灯闪时，动作也正常，记录中没有对应断链。此前日志确有真实掉线，尚未确定其原因，短时复测不能证明长期间歇问题彻底消失。详见 docs/network-20261025.md 与本地 artifacts/duck-network-20261025/final-verification.json。
+Neither SSH nor the web page was reachable after acceptance. Subsequently, the connection was restored through the Bluetooth distribution network, the duck was fixed to TP-LINK_5G_6494 (5240 MHz), and the automatic connection of other saved networks and Wi-Fi power saving were turned off. The web page has been visited successfully for 20 consecutive times. The Bluetooth records of about 160 seconds of voice off and about 180 seconds of voice on were not broken, and the maximum interval between controller data was less than 49 milliseconds. During the turn on, real-person rereading, sitting down and standing up were completed, and two action accepted=true logs were obtained. The user confirmed that the readback and joystick were normal; when the light flashed another time, the action was also normal, and there was no corresponding broken link in the record. The logs did indeed go offline before, but the cause has not yet been determined. A short-term retest cannot prove that the long-term intermittent problem has completely disappeared. See docs/network-20261025.md and local artifacts/duck-network-20261025/final-verification.json for details.
 
-使用 Vosk small-cn-0.22，模型和依赖放在 /opt/duck-echo 内，不上传语音。完整录音不写入文件，日志只记口令类别、置信度和动作回执，不记普通对话文本。每次会先读当前坐立状态，重复“坐下”不会反向站起；主程序拒绝姿态请求时不绕过。坐着卸力后的恢复仍遵循现有固件要求。
+Using Vosk small-cn-0.22, the model and dependencies are placed in /opt/duck-echo, and the voice is not uploaded. The complete recording is not written to the file. The log only records the password type, confidence level and action receipt, not the ordinary conversation text. Each time, the current sitting and standing status will be read first, and repeated "sit down" will not stand up in reverse; the main program will not bypass the gesture request when it rejects it. Recovery after sitting and unloading still follows existing firmware requirements.
 
-单击模式在说话停顿后处理一句，最长 10 秒；识别结果超过 6 秒不再执行。自己复读和动作提示声期间会抑制收音，尾音结束后继续监听。普通自动分句适合安静环境，持续外放音乐时应开启音乐模式。
+Click mode processes a sentence after a pause in speaking, up to 10 seconds; the recognition result will not be executed for more than 6 seconds. The recording will be suppressed during self-repetition and action prompts, and the monitoring will continue after the end of the sound. Ordinary automatic phrasing is suitable for quiet environments. Music mode should be turned on when music is continuously played.
 
-需要恢复旧版按住说话时，在 `/etc/default/duck-echo` 中设置 `ECHO_TRIGGER_MODE=hold`，然后只重启 `duck-echo` 服务。hold 模式仍在松开 R3 后处理；声控录满 10 秒时取消这一句。
+When you need to restore the old version of press and talk, `/etc/default/duck-echo` Medium setting `ECHO_TRIGGER_MODE=hold`, and then just restart `duck-echo` Service. The hold mode is still releasing the R3 post-processing; cancel this sentence when the voice control is recorded for 10 seconds.
 
 ```bash
-# 先更新运行文件，再准备本地识别依赖和模型。离线安装可提供 ARM64/cp313 wheels。
+# Update the running file first, and then prepare to identify dependencies and models locally. Offline installation available ARM64/cp313 wheels.
 sudo python3 /home/radxa/duck-echo/install.py
 sudo python3 /opt/duck-echo/install_speech.py --mode actions \
   --archive /home/radxa/duck-echo/vosk-model-small-cn-0.22.zip \
   --wheels /home/radxa/duck-echo/arm64-wheels
 
-# 观察识别，暂不执行动作：
+# Observe identification, do not perform actions yet:
 sudo python3 /opt/duck-echo/install_speech.py --mode shadow
 
-# 关闭口令识别（需要复读时另设 ECHO_REPLY_MODE=echo）：
+# Turn off password recognition (set separately when repeating is required) ECHO_REPLY_MODE=echo):
 sudo python3 /opt/duck-echo/install_speech.py --mode off
 ```
 
-来源：[Vosk 官方模型](https://alphacephei.com/vosk/models)、[ARM64 安装支持](https://alphacephei.com/vosk/install)。
+Source:[Vosk official model](https://alphacephei.com/vosk/models), [ARM64 installation support](https://alphacephei.com/vosk/install).
 
-## SSH 上机
+## SSH on the computer
 
-将本文件夹上传到鸭子的 `/home/radxa/duck-echo`。在鸭子上执行：
+Upload this folder to Duck's `/home/radxa/duck-echo`. Execute on duck:
 
 ```bash
 cd /home/radxa/duck-echo
@@ -73,41 +73,41 @@ sudo python3 install.py
 journalctl -u duck-echo -n 30 --no-pager
 ```
 
-`probe` 的 3 秒内在麦克风旁说话，输出包含 peak、rms、dbfs；静音/过短/采集失败时退出码为 2。`record` 命令在 4 秒内录音，然后播放；播放进程退出成功才会输出 `playback_ok: true`。进程成功仍需耳朵确认实际音质和喇叭响度。
+`probe` Speak next to the microphone within 3 seconds, and the output includes peak, rms, and dbfs; the exit code is 2 when muted/too short/failed to collect.`record` Command to record within 4 seconds and then play; the output will only be output after the playback process exits successfully. `playback_ok: true`. The success of the process still requires ears to confirm the actual sound quality and speaker loudness.
 
-安装需要 sudo；服务以 radxa 用户运行，并加入 audio/input/robot 附加组。依赖系统 Python 3、alsa-utils 和 systemd，无需下载 Python 包。
+Installation requires sudo; service runs as user radxa and added to the audio/input/robot add-on group. Depends on system Python 3, alsa-utils and systemd, no need to download Python packages.
 
-## 原声与设备设置
+## Original Sound and Equipment Setup
 
 ```bash
 sudo nano /etc/default/duck-echo
-# ECHO_PITCH=1.0 为原声，1.25 为较高较快的声音。
-# ECHO_CHANNEL=1 为 Mic3R 右声道；仅硬件确实接左路时改成 0。
+# ECHO_PITCH=1.0 For the original sound, 1.25 For a higher and faster sound.
+# ECHO_CHANNEL=1 for Mic3R Right channel; only change to when the hardware is indeed connected to the left channel 0.
 sudo systemctl restart duck-echo
 ```
 
-仅重启复读服务。声卡名不同则修改 ECHO_CAPTURE/ECHO_PLAYBACK；本安装脚本的麦克风设置专用于 aic3104，其他声卡须另按其硬件确认采集通路。
+Only restart the repeat service. If the sound card name is different, modify ECHO_CAPTURE/ECHO_PLAYBACK; the microphone settings of this installation script are specifically for aic3104. Other sound cards must confirm the acquisition channel according to their hardware.
 
-## 诊断与撤回
+## Diagnosis and withdrawal
 
-- 配套新版 padd 存在时，服务读取 `/run/padd/mapping-state.json`，选择 padd 的实际 evdev 节点，即使该手柄没有 Linux 默认 BTN_THUMBR（318）也支持。自定义 R3／Select 按原始按钮或帽轴绑定处理；自定义配置省略 R3 时不回退 318。旧安装从未提供该状态文件时，才沿用第一个支持默认 R3 的手柄。
-- 校准暂停会取消现有监听、识别、待执行动作和回放，期间按键只更新基线；配置、设备、进程或暂停状态变化都会重新建立按键基线。启动或恢复时已按住 R3，需要先释放再按。已经读过新版状态后，状态消失／损坏／进程退出时保守停用，直到有效状态恢复。
-- 录不到声音：查看 `arecord -l`、probe 电平和 Mic3R 焊接/线路；尚未验证本机硬件，不把静音归因为软件或焊接。
-- 播放提示 Device busy：松开原有发声扳机后再试。原生音效与复读可能竞争硬件播放通路；本版会报错，不会停止 robotd 或篡改全局 ALSA 播放配置。
-- 变调同时改变语速；本版支持按键后识别坐立短口令，不含连续唤醒、自由对话和保持语速的变声。
+- When the new version of padd exists, the service reads `/run/padd/mapping-state.json`, selects the actual evdev node for padd, even if the handle does not have Linux default BTN_THUMBR (318) support. Customized R3/Select is processed according to the original button or cap axis binding; 318 will not fall back when R3 is omitted in the custom configuration. Older installations only inherit the first default R3 supported handle when this state file was never provided.
+- Calibration pause will cancel existing monitoring, recognition, pending actions and playback. During the period, the keystrokes will only update the baseline; changes in configuration, device, process or pause status will re-establish the keystroke baseline. R3 has been pressed during startup or recovery and needs to be released before pressing. After a new version of the status has been read, the status disappears/is corrupted/the process exits and is conservatively deactivated until the valid status is restored.
+- No sound recorded: Check `arecord -l`, probe levels, and Mic3R soldering/lines; native hardware has not been verified and muting is not attributed to software or soldering.
+- Playback prompt Device busy: Release the original sound trigger and try again. Native sound effects and playback may compete for the hardware playback channel; this version will report an error and will not stop robotd or tamper with the global ALSA playback configuration.
+- Change the tone and change the speaking speed at the same time; this version supports the recognition of short passwords for sitting and standing after pressing the button, and does not include continuous wake-up, free conversation and voice changing to maintain the speaking speed.
 
 ```bash
 sudo systemctl stop duck-echo
 sudo python3 /opt/duck-echo/install.py uninstall
 ```
 
-卸载会关闭复读服务并恢复安装前的麦克风采集设置。程序和备份留在 /opt/duck-echo、/var/lib/duck-echo；喇叭音量不受该安装脚本修改。安装或升级失败时会尝试恢复本次修改的文件、采集设置和此前的复读服务状态；恢复失败会明确输出错误。
+Uninstalling will turn off the review service and restore the microphone collection settings before installation. Programs and backups remain in /opt/duck-echo and /var/lib/duck-echo; the speaker volume is not modified by this installation script. When the installation or upgrade fails, an attempt will be made to restore the modified files, collection settings, and previous reread service status; if recovery fails, an error will be clearly output.
 
-## 离线验证
+## Offline verification
 
 ```bash
 python3 -m unittest discover -v
 python3 duck_echo.py --help
 ```
 
-Linux 集成测试用临时假 arecord/aplay/amixer 程序运行真实子进程，覆盖录放、限时、断线、声卡忙碌、麦克风设置恢复；不代表真机声音已经验收。
+The Linux integration test uses a temporary fake arecord/aplay/amixer program to run the real sub-process, covering recording and playback, time limit, disconnection, sound card busy, and microphone setting recovery; it does not mean that the sound of the real machine has been accepted.

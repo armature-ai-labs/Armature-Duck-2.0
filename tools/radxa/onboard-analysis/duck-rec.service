@@ -1,5 +1,5 @@
 [Unit]
-Description=Microduck 上机测试记录（50 Hz 状态 + 每 0.5 s 电压、温度、WiFi、蓝牙；只读，每秒写盘）
+Description=Microduck Computer test record(50 Hz Status + Every 0.5 s Voltage, temperature, WiFi, Bluetooth; read only, writes to disk every second)
 After=robotd.service
 Wants=robotd.service
 [Service]

@@ -1,56 +1,56 @@
-# Qinmo IMU 本地集成验证
+# Qinmo IMU local integration verification
 
-报告日期：2026-10-28，Asia/Tokyo。用户最终确认：默认自动识别现有板卡，IMU 页提供可选的 Qinmo 配置，保存后开机沿用；更换类型重新验证安装方向。
+Report date: 2026-10-28, Asia/Tokyo. Final confirmation by the user: Existing boards are automatically recognized by default, and optional Qinmo configurations are provided on the IMU page, which can be used after saving and booting; change the type and re-verify the installation direction.
 
-## 冻结来源与交付范围
+## Freezing sources and scope of delivery
 
-- Studio/helper 实现：`058963af5a11b2ebfe6d84b4106d1435a22bbbc7`，已通过独立规格、质量审查；本地 `studio-dev` 从 `9ff314c` 快进到此实现。
-- 运行时：`bdf494ab3fd74898b5159419fbffe87113b4097c`，基于 `0791fcd44f71c705dc8bb0fbcde405593b52d19b`；独立规格、质量审查均通过。本地开发引用 `hd1910-v167-imu-dxl2` 已快进到该提交，原主工作区及未跟踪日志未改动。
-- 厂家协议1.2：QinmoTech/IMU-DXL 提交 `4644a9d19e07ac47f2c145c5e064c96683a5450b`。厂家未公开 MCU 固件；模拟对端均为规格模型。
-- helper 为 `0.7.2`。robotd 官方版本仍显示 `0.15.1`，实际适配身份是 `deployment-info` 的 `0791fcd-feetech-qinmo-control.45`，IPC API40，model API2；不能只凭 `--version` 判断已安装本适配。
+- Studio/helper implementation:`058963af5a11b2ebfe6d84b4106d1435a22bbbc7`, has passed independent specification and quality review; local `studio-dev` from `9ff314c` Fast forward to this implementation.
+- Runtime:`bdf494ab3fd74898b5159419fbffe87113b4097c`, based on `0791fcd44f71c705dc8bb0fbcde405593b52d19b`; Passed independent specifications and quality review. Local development reference `hd1910-v167-imu-dxl2` The commit has been fast forwarded, and the original main workspace and untracked logs have not been changed.
+- Manufacturer Agreement 1.2: Submitted by QinmoTech/IMU-DXL `4644a9d19e07ac47f2c145c5e064c96683a5450b`. The manufacturer does not disclose the MCU firmware; the simulated peers are all standard models.
+- helper is `0.7.2`. The official version of robotd is still displayed `0.15.1`, the actual adaptation identity is `deployment-info` of `0791fcd-feetech-qinmo-control.45`, IPC API40, model API2; cannot rely solely on `--version` It is determined that this adaptation has been installed.
 
-当前仅完成本地代码、ARM64 主程序及部署输入；未 SSH 更新设备、烧卡、移动鸭子或更改公开发布资产。
+Currently only the local code, ARM64 main program and deployment input have been completed; no SSH updates of devices, card burning, duck moving or changes to publicly released assets have been completed.
 
-## 实现行为
+## Implement behavior
 
-默认 `imu_profile=legacy` 对应网页“自动识别（现有板卡）”。Qinmo 手动选择走原 IMU 页面，受控重连到标定模式；主/saved 配置保留其他字段，原参数和标定按字节备份。普通取消恢复原状态；启动恢复取消停留在可再次选择的出厂标定模式。手柄和已开启的 R3 语音在事务中排除，完成后按原状态恢复；卸力和实际全局空格路径保留。
+Default `imu_profile=legacy` Corresponds to the web page "Automatic identification (existing board)". Qinmo manually selects the original IMU page and reconnects to the calibration mode under control; the main/saved configuration retains other fields, and the original parameters and calibration are backed up by bytes. Normal cancellation will restore the original state; startup recovery cancellation will stay in the factory calibration mode that can be selected again. Controllers and enabled R3 voices are excluded from the transaction and restored to their original state after completion; unloading and the actual global space path are retained.
 
-Qinmo 首版仅支持飞特总线，PING/56/15、陀螺原始值÷16.4、显式就绪的单位四元数、计数器新鲜度和15舵机共用20ms时限。原版/I²C换算保留。标定绑定协议及数据类型；未知、矛盾或畸形元数据不能被当成旧板缺省值。采集、计算、验证过程中观察到状态变化后，即使后来回到相同状态，旧异步结果也作废。
+The first version of Qinmo only supports the Feetech bus, PING/56/15, gyro original value ÷16.4, explicitly ready unit quaternion, counter freshness and 15 servos share a 20ms time limit. Original/I²C conversion retained. Calibrate binding protocols and data types; unknown, contradictory, or malformed metadata cannot be used as old board defaults. After state changes are observed during collection, calculation, and verification, the old asynchronous results will be invalidated even if they later return to the same state.
 
-身份说明与物理单位分开显示：FT6/自制板使用已知身份，通用DXL2只确认兼容布局，Qinmo显示已配置类型。未据此宣称自动认证厂家或自动识别任意量程。
+Identity descriptions are displayed separately from physical units: FT6/homemade boards use known identities, generic DXL2 only confirms compatible layouts, Qinmo displays configured types. It does not claim to automatically certify manufacturers or automatically identify any range.
 
-## 实际验证与限制
+## Practical verification and limitations
 
-| 检查 | 实际结果与来源 |
+| Check | Actual results and sources |
 | --- | --- |
-| Rust核心/参数 | 261/111通过；10项Qinmo检查通过；8项既有循环模型集成检查仍忽略 |
-| 运行时聚焦链路 | 原版/DXL2/Qinmo commissioning PTY、I²C、只读、启动诊断、单实例、升级器接口检查通过；详见运行时交付记录 |
-| 完整daemon隔离对照 | 在生产逻辑等价的`1fb76af`上299通过、2忽略、17失败，失败用例名与固定旧基线相同；后续Rust仅增加测试并修改一条诊断文案。没有宣称整个Rust工作区全绿 |
-| Windows宽回归 | `f071ed1`上1229项，76跳过，244.110秒，OK。此轮早于后续元数据/异步上下文修正，不能当作最终提交的完整宽回归 |
-| 最终Linux聚焦回归 | `058963a`上183项通过：45项Qinmo、37后端、46提交、23旧redo、32 helper标定；Python3.12/POSIX检查文件权限等逻辑，设备目标仍为Python3.13 |
-| 最终实际浏览器 | `058963a`上Edge1项通过，覆盖默认/手选、单位、异常状态、取消/恢复、空格卸力以及错误信息变化时清空采集结果 |
-| 独立元数据矩阵 | 48/48通过：native/顶层显式未知或畸形协议、类型、配置类型拒绝旧标定和旧pending；真实缺省旧字段仍兼容 |
-| 真实发布配置格式 | 实际20261027主/saved文件×两种类型共4项通过；其他解析值、嵌套模型数组保持相同，重复选择字节幂等 |
-| 合入后检查 | canonical `studio-dev`上45项Qinmo检查通过，Windows有1项POSIX跳过；训练树哈希和3份私有未跟踪文档SHA保持不变 |
+| Rust Core/Parameters | 261/111 passed; 10 Qinmo checks passed; 8 existing cycle model integration checks still ignored |
+| Runtime focus link | Original/DXL2/Qinmo commissioning PTY, I²C, read-only, startup diagnostics, single instance, upgrader interface check passed; see runtime delivery record for details |
+| Complete daemon isolation control | Logically equivalent in production`1fb76af`299 passed, 2 were ignored, and 17 failed. The name of the failed use case was the same as the fixed old baseline; in the future, Rust only added tests and modified a diagnostic copy. Not claiming that the entire Rust workspace is green |
+| Windows wide return | `f071ed1`1229 items on, 76 skipped, 244.110 seconds, OK. This round predates subsequent metadata/async context fixes and cannot be considered a full wide regression of the final commit |
+| Finally the Linux spotlight returns | `058963a`The last 183 items passed: 45 Qinmo items, 37 backends, 46 commits, 23 old redo, 32 helper calibrations; Python3.12/POSIX checks file permissions and other logic, and the device target is still Python3.13 |
+| Final actual browser | `058963a`Passed the Edge 1 item, covering default/manual selection, unit, abnormal status, cancellation/resume, space unloading, and clearing the collection results when the error message changes. |
+| Independent metadata matrix | 48/48 passed: native/top-level explicit unknown or malformed protocol, type, configuration type rejects old calibration and old pending; the real default old field is still compatible |
+| Real release configuration format | Actual 20261027 main/saved file × two types, a total of 4 items passed; other parsed values and nested model arrays remain the same, and repeated selections are idempotent. |
+| Inspection after integration | canonical `studio-dev`45 Qinmo checks pass, 1 POSIX skip on Windows; training tree hash and 3 private untracked document SHAs remain unchanged |
 
-宽回归日志保留了 Windows AF_UNIX 音频线程异常及资源警告；测试进程最终退出0，不把日志描述为无警告。
+The wide regression log retains Windows AF_UNIX audio thread exceptions and resource warnings; the test process finally exits 0 and does not describe the log as no warning.
 
-## ARM64构建
+## ARM64 build
 
-从冻结Git归档构建，Rust1.99、锁定依赖，目标`aarch64-unknown-linux-gnu.2.31`。ELF检查为AArch64，最大GLIBC引用2.30。独立QEMU运行实际ARM64二进制，通过PTY/IPC验证正常、冻结、未就绪、坏四元数和坏校验五组情况，所有检查均阻止电机写入。
+Build from frozen Git archive, Rust 1.99, locked dependencies, target`aarch64-unknown-linux-gnu.2.31`. ELF check is AArch64, max GLIBC reference 2.30. Standalone QEMU runs actual ARM64 binaries and verifies five groups of OK, frozen, not ready, bad quaternion and bad parity conditions via PTY/IPC, all checks preventing motor writes.
 
-`robotd-qinmo-arm64`：5564672字节，SHA256：
+`robotd-qinmo-arm64`:5564672 bytes, SHA256:
 
 ```text
 febf44e2e5d4e573f4513f25a1ae6480b976c3988dd3d5e7cdfcf84d2a2d5063
 ```
 
-冻结运行时源码归档SHA256：`1ab2540c55fb0e22e688e52f15e55c4b7a7ee70f0d078275b6bc833faa32a0e6`。
+Freeze runtime source archive SHA256:`1ab2540c55fb0e22e688e52f15e55c4b7a7ee70f0d078275b6bc833faa32a0e6`.
 
-## 本地交付与实物验收
+## Local delivery and physical acceptance
 
-本地工作区`artifacts/qinmo-imu-20261027/`保存构建脚本、原始日志、规格来源、独立结果和保护文件清单。源码冻结后由`package-local-adaptation.py`生成版本化维护输入；实际文件名、来源提交与SHA记录在`local-delivery.json`，包内`files.json`逐文件校验。包包含主程序和对应源码，供受控维护或下一版镜像构建使用。
+Local workspace`artifacts/qinmo-imu-20261027/`Save build scripts, raw logs, spec sources, standalone results, and protected file lists. The source code is frozen by`package-local-adaptation.py`Generate versioned maintenance input; actual file name, source submission and SHA are recorded in`local-delivery.json`, inside the bag`files.json`Verify file by file. The package contains the main program and corresponding source code for controlled maintenance or the next version of image construction.
 
-当前网页签名升级器覆盖Studio/helper/duck-echo，未扩充到robotd。维护者需安装匹配的主程序与网页/helper；无需强制重新烧卡。安装后按[网页指南](../../Qinmo-IMU-网页使用.md)选型与标定。
+The current web signature upgrader covers Studio/helper/duck-echo and has not been extended to robotd. Maintainers need to install the matching main program and web page/helper; there is no need to force the card to be reburned. After installation press[Web Guide](../../Qinmo-IMU-web-guide.md)Selection and calibration.
 
-真实Qinmo板卡、共线长期稳定性、实际安装方向、站立和行走尚未验收。现有公开20261027镜像和升级包保持原版本；下一次发布应创建新版本并重新核验。
+The real Qinmo board, collinear long-term stability, actual installation direction, standing and walking have not yet been accepted. The existing public 20261027 image and upgrade package remain the original version; a new version should be created and re-verified for the next release.

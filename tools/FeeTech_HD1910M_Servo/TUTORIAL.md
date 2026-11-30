@@ -1,396 +1,396 @@
-# HD1910M 舵机测试工具 —— Rust 实战教学手册
+# HD1910M Servo Test Tool - Rust Practical Teaching Manual
 
-> 本手册配合源码阅读。目标：通过一个“真实能控制硬件”的项目，
-> 学会 Rust 的核心概念，同时掌握飞特（Feetech）FT-SCS 串口舵机协议。
+> This manual is read in conjunction with the source code. Goal: Through a project that “really controls hardware”,
+> Learn the core concepts of Rust and master the Feetech FT-SCS serial port servo protocol.
 >
-> 硬件：HD1910M 舵机（6V 12kg·cm、360° 磁编码、TTL 半双工串口、带力控）
-> 软件：Rust 1.98+ / 树莓派 / CH340 USB 转串口
+> Hardware: HD1910M servo (6V 12kg·cm, 360° magnetic encoding, TTL half-duplex serial port, with force control)
+> Software: Rust 1.98+ / Raspberry Pi / CH340 USB to serial port
 
 ---
 
-## 目录
+## Directory
 
-1. [硬件连接](#1-硬件连接)
-2. [五分钟上手](#2-五分钟上手)
-3. [FT-SCS 通信协议详解](#3-ft-scs-通信协议详解)
-4. [内存表详解](#4-内存表详解)
-5. [项目结构与分层设计](#5-项目结构与分层设计)
-6. [Rust 知识点精讲](#6-rust-知识点精讲)
-7. [命令完整参考](#7-命令完整参考)
-8. [实验教程（动手做）](#8-实验教程动手做)
-9. [安全注意事项](#9-安全注意事项)
-10. [常见问题排查](#10-常见问题排查)
+1. [Hardware connection](#1-hardware-connection)
+2. [Get started in five minutes](#2-get-started-in-five-minutes)
+3. [Detailed explanation of FT-SCS communication protocol](#3-detailed-explanation-of-ft-scs-communication-protocol)
+4. [Detailed explanation of memory table](#4-detailed-explanation-of-memory-table)
+5. [Project structure and layered design](#5-project-structure-and-hierarchical-design)
+6. [A detailed introduction to Rust knowledge points](#6-concise-explanation-of-rust-knowledge-points)
+7. [Complete reference of the command](#7-complete-reference-of-commands)
+8. [Experimental tutorial (hands-on)](#8-experimental-tutorial-hands-on)
+9. [Safety Precautions](#9-safety-precautions)
+10. [Troubleshooting common problems](#10-troubleshooting-common-problems)
 
 ---
 
-## 1. 硬件连接
+## 1. Hardware connection
 
-舵机引出线（AMP2.0-3P 连接器）：
+Servo pinout (AMP2.0-3P connector):
 
-| 引脚 | 线色 | 功能 | 接到哪里 |
+| Pin | Thread color | Function | Where to receive |
 |------|------|------|----------|
-| 1 | 黑 | Signal（TTL 串口信号） | CH340 的 TX 与 RX（半双工，见下） |
-| 2 | 黑 | Vcc（4~8.4V，典型 6V/7.4V） | **外部电源正极**（不能靠 USB 供电！） |
-| 3 | 黑 | GND | 外部电源负极，**必须与 CH340 的 GND 共地** |
+| 1 | black | Signal (TTL serial port signal) | TX and RX of CH340 (half-duplex, see below) |
+| 2 | black | Vcc (4~8.4V, typical 6V/7.4V) | **Positive terminal of external power supply**(Cannot be powered by USB!) |
+| 3 | black | GND | Negative pole of external power supply,**Must be common ground with GND of CH340** |
 
-关键点：
+Key points:
 
-- **半双工**：舵机只有一根信号线，收发都走它。CH340 是全双工的（TX/RX 分开），
-  简易接法是把 CH340 的 TX 和 RX 短接后一起接到舵机信号线 —— 代价是自己发出去
-  的数据会被自己收回来（“回显”），这时运行程序要加 `--echo` 参数丢弃回显。
-  更规范的做法是用飞特官方的半双工转接板（URT-1 等），则不需要 `--echo`。
-- **共地**：舵机 GND、电源 GND、CH340 GND 三者必须连在一起，否则通信不可靠。
-- **供电**：堵转电流可达 1.6A（6V 时），USB 口带不动，务必用独立电源。
-- 树莓派上 CH340 通常识别为 `/dev/ttyUSB0`（本工具默认值）。
+- **Half duplex**: The servo has only one signal line, which is used for both sending and receiving. CH340 is full-duplex (TX/RX separated),
+  The simple connection method is to short-circuit the TX and RX of CH340 and then connect them to the servo signal line together - the cost is to send it out yourself
+  The data will be recovered ("echoed") by itself. At this time, the running program needs to add `--echo` Parameter discard echo.
+  A more standardized approach is to use Feetech’s official half-duplex adapter board (URT-1, etc.), which is not required. `--echo`.
+- **Common ground**: The servo GND, power supply GND, and CH340 GND must be connected together, otherwise the communication will not be reliable.
+- **Power supply**: The locked-rotor current can reach 1.6A (at 6V), the USB port cannot be used, so an independent power supply must be used.
+- CH340 on Raspberry Pi is usually identified as `/dev/ttyUSB0`(default value of this tool).
 
 ---
 
-## 2. 五分钟上手
+## 2. Get started in five minutes
 
 ```bash
-# 构建（第一次会下载依赖并编译，产物在 target/debug/）
+# Build (dependencies will be downloaded and compiled for the first time, and the product will be target/debug/)
 cargo build
 
-# 以后每次这样运行（cargo run 会先编译再执行，-- 后面是给我们程序的参数）
+# Run this way every time in the future(cargo run Will be compiled first and then executed., -- The following are the parameters for our program)
 cargo run -- scan
 
-# 也可以直接运行编译好的二进制
+# You can also run the compiled binary directly
 ./target/debug/feetech-HD1910M-tester scan
 
-# 1. 扫描总线上的舵机（带进度条）
+# 1. Scan the servos on the bus (with progress bar)
 ./target/debug/feetech-HD1910M-tester scan
 
-# 2. 读取整张内存表
+# 2. Read the entire memory table
 ./target/debug/feetech-HD1910M-tester dump
 
-# 3. 实时监控（位置/速度/电压/温度/电流，Ctrl+C 停止）
+# 3. Real-time monitoring (location/Speed/Voltage/Temperature/Current, Ctrl+C Stop)
 ./target/debug/feetech-HD1910M-tester monitor
 
-# 4. 转到 90° 位置（1024 ≈ 90°，中位是 2048）
+# 4. Go to 90° Position(1024 ≈ 90°, The median is 2048)
 ./target/debug/feetech-HD1910M-tester goto 1024
 
-# 5. 查看所有命令
+# 5. View all commands
 ./target/debug/feetech-HD1910M-tester --help
-./target/debug/feetech-HD1910M-tester pid --help   # 查看某个子命令的帮助
+./target/debug/feetech-HD1910M-tester pid --help   # View help for a subcommand
 ```
 
-全局参数（放在子命令前后都可以）：
+Global parameters (can be placed before or after subcommands):
 
 ```
--p / --port     串口路径，默认 /dev/ttyUSB0
--b / --baud     波特率，默认 1000000
--i / --id       舵机 ID，默认 1
--t / --timeout  超时毫秒数，默认 50（扫描时可调小到 20 加速）
--v / --verbose  打印收发的原始报文（学习协议神器！）
-    --echo      TX/RX 短接接法时开启，丢弃回显
+-p / --port     Serial port path, default /dev/ttyUSB0
+-b / --baud     baud rate, default 1000000
+-i / --id       servo ID, Default 1
+-t / --timeout  Timeout in milliseconds, default 50(Can be adjusted to 20 Acceleration)
+-v / --verbose  Print the original messages sent and received (learning protocol artifact!)
+    --echo      TX/RX Enabled during short-circuit connection, discarding the echo
 ```
 
 ---
 
-## 3. FT-SCS 通信协议详解
+## 3. Detailed explanation of FT-SCS communication protocol
 
-对应源码：`src/protocol.rs`
+Corresponding source code:`src/protocol.rs`
 
-舵机出厂串口配置：**1Mbps、8 数据位、无校验、1 停止位**（规格书 7-2 节）。
-协议是经典的“主从问答式”：主机（树莓派）发一条指令包，舵机回一条应答包。
+Servo factory serial port configuration:**1Mbps, 8 data bits, no parity, 1 stop bit**(Specification Section 7-2).
+The protocol is a classic "master-slave question and answer": the host (Raspberry Pi) sends a command packet, and the servo returns a response packet.
 
-### 3.1 主机下发包
-
-```
- 字节:    0     1     2      3         4         5..N+4     N+5
- 内容:  0xFF  0xFF   ID   Length  Instruction   参数...   Checksum
-```
-
-- **帧头** `0xFF 0xFF`：固定两个字节，接收方靠它对齐一帧的起点；
-- **ID**：目标舵机站号 0~253；`0xFE` 是广播地址（所有舵机执行，但都不应答）；
-- **Length** = 参数个数 N + 2（指令 1 字节 + 校验 1 字节）；
-- **Checksum** = `~(ID + Length + Instruction + 所有参数)` 取低 8 位。
-  接收方重新计算，不一致说明传输出错，整包丢弃。
-
-### 3.2 舵机应答包
-
-格式与下发包几乎一致，只是第 4 字节由“指令”换成了“**错误状态字**”：
+### 3.1 Host delivers package
 
 ```
- 0xFF  0xFF   ID   Length   Error   参数...   Checksum
+ Byte:    0     1     2      3         4         5..N+4     N+5
+ Content:  0xFF  0xFF   ID   Length  Instruction   Parameters...   Checksum
 ```
 
-Error 为 0 表示正常；非 0 时按位解读（BIT0 电压 / BIT1 磁编码 / BIT2 温度 / BIT3 电流）。
+- **Frame header** `0xFF 0xFF`: Fixed two bytes, which the receiver relies on to align the starting point of a frame;
+- **ID**:Target servo station number 0~253;`0xFE` is the broadcast address (all servos execute, but none respond);
+- **Length** = Number of parameters N + 2 (command 1 byte + check 1 byte);
+- **Checksum** = `~(ID + Length + Instruction + All parameters)` Take the lower 8 bits.
+  The receiver recalculates. Inconsistency indicates a transmission error and the entire packet is discarded.
 
-### 3.3 指令集
+### 3.2 Servo response packet
 
-| 指令 | 值 | 用途 |
+The format is almost the same as the delivered package, except that the 4th byte is replaced by "command"**Error status word**”:
+
+```
+ 0xFF  0xFF   ID   Length   Error   Parameters...   Checksum
+```
+
+Error is 0, which means normal; when it is not 0, it is interpreted bit by bit (BIT0 voltage / BIT1 magnetic encoding / BIT2 temperature / BIT3 current).
+
+### 3.3 Instruction Set
+
+| Command | value | Purpose |
 |------|-----|------|
-| PING | 0x01 | 握手，判断舵机是否在线 |
-| READ | 0x02 | 读内存表，参数 = [起始地址, 字节数] |
-| WRITE | 0x03 | 写内存表，参数 = [起始地址, 数据...]，立即生效 |
-| REG WRITE | 0x04 | 异步写：先缓存，不执行 |
-| ACTION | 0x05 | 触发所有缓存的异步写（多舵机同步动作的关键） |
-| RESET | 0x06 | 恢复出厂设置 |
-| SYNC WRITE | 0x83 | 一条报文给多个舵机写同一地址 |
+| PING | 0x01 | Shake hands to determine whether the servo is online |
+| READ | 0x02 | Read memory table, parameter = [starting address, number of bytes] |
+| WRITE | 0x03 | Write memory table, parameter = [Starting address, data...], effective immediately |
+| REG WRITE | 0x04 | Asynchronous writing: cache first, not executed |
+| ACTION | 0x05 | Trigger asynchronous writes of all caches (the key to synchronized actions of multiple servos) |
+| RESET | 0x06 | Restore factory settings |
+| SYNC WRITE | 0x83 | One message writes the same address to multiple servos. |
 
-### 3.4 一个真实例子
+### 3.4 A real example
 
-用 `-v` 参数可以看到实际收发的报文，例如 `goto 911 --speed 500`：
+use `-v` Parameters can see the actual messages sent and received, for example `goto 911 --speed 500`:
 
 ```
->> 发送: [FF, FF, 01, 05, 03, 2E, F4, 01, D3]   # WRITE 地址46(速度) = 0x01F4 = 500
-<< 接收: [FF, FF, 01, 02, 00, FC]               # 应答：Error=0 正常
->> 发送: [FF, FF, 01, 04, 03, 28, 01, CE]       # WRITE 地址40(扭矩开关) = 1
->> 发送: [FF, FF, 01, 05, 03, 2A, 8F, 03, 3A]   # WRITE 地址42(目标位置) = 0x038F = 911
+>> Send: [FF, FF, 01, 05, 03, 2E, F4, 01, D3]   # WRITE Address 46(Speed) = 0x01F4 = 500
+<< Receive: [FF, FF, 01, 02, 00, FC]               # Answer: Error=0 normal
+>> Send: [FF, FF, 01, 04, 03, 28, 01, CE]       # WRITE Address 40(Torque switch) = 1
+>> Send: [FF, FF, 01, 05, 03, 2A, 8F, 03, 3A]   # WRITE Address 42(target position) = 0x038F = 911
 ```
 
-动手验证校验和：`0x01+0x05 = 0x06，+0x03 = 0x09，+0x2E = 0x37，+0xF4 = 0x12B，+0x01 = 0x12C`；
-只保留低 8 位得 `0x2C`，按位取反 `!0x2C = 0xD3` —— 与报文最后一字节完全一致 ✔
+Hands-on verification of checksum:`0x01+0x05 = 0x06, +0x03 = 0x09, +0x2E = 0x37, +0xF4 = 0x12B, +0x01 = 0x12C`;
+Only keep the lower 8 bits `0x2C`, bitwise negation `!0x2C = 0xD3` —— Exactly the same as the last byte of the message ✔
 
-> **练习**：打开 `src/protocol.rs` 底部的单元测试（`cargo test`），
-> 里面有 PING 报文的完整断言，试着手算验证。
+> **Practice**:Open `src/protocol.rs` Unit tests at the bottom (`cargo test`),
+> It contains the complete assertion of the PING message. Try to verify it by hand.
 
 ---
 
-## 4. 内存表详解
+## 4. Detailed explanation of memory table
 
-对应源码：`src/registers.rs`
+Corresponding source code:`src/registers.rs`
 
-内存表是舵机内部的“参数登记表”，每个地址存一项参数。**两字节数据低字节在前（小端）**。
+The memory table is the "parameter registration table" inside the servo. Each address stores a parameter.**Two-byte data with low byte first (little endian)**.
 
-### 4.1 五个分区
+### 4.1 Five Partitions
 
-| 地址 | 分区 | 权限 | 说明 |
+| Address | Partition | Permissions | Description |
 |------|------|------|------|
-| 0~4 | 版本信息 | 只读 | 固件/舵机版本号、字节序标志 |
-| 5~39 | EPROM 配置 | 读写 | ID、波特率、PID、保护参数……**可掉电保存** |
-| 40~55 | SRAM 控制 | 读写 | 扭矩开关、目标位置/电流/速度……实时生效、掉电丢失 |
-| 56~75 | SRAM 反馈 | 只读 | 当前位置/速度/负载/电压/温度/电流 |
-| 77~86 | 出厂参数 | 只读 | 工厂标定值，不要动 |
+| 0~4 | version information | Read only | Firmware/servo version number, byte order flag |
+| 5~39 | EPROM configuration | Read and write | ID, baud rate, PID, protection parameters...**Can be saved when power off** |
+| 40~55 | SRAM control | Read and write | Torque switch, target position/current/speed... take effect in real time, lost after power failure |
+| 56~75 | SRAM feedback | Read only | Current position/speed/load/voltage/temperature/current |
+| 77~86 | Factory parameters | Read only | Factory calibration value, do not change |
 
-### 4.2 锁标志（55 号地址）—— EPROM 掉电保存机制
+### 4.2 Lock flag (address No. 55) - EPROM power-down saving mechanism
 
-这是最容易踩坑的机制：
+This is the easiest mechanism to get into trouble:
 
-- 锁 = **1（出厂默认）**：写 EPROM 区域（5~39 号地址）只改内存中的值，**掉电后恢复原值**；
-- 锁 = **0**：写 EPROM 区域的值会真正烧入 EPROM，**掉电保存**。
+- lock = **1 (factory default)**: Writing to the EPROM area (addresses 5~39) only changes the value in the memory.**Restore original value after power failure**;
+- lock = **0**: The value written to the EPROM area will actually be burned into the EPROM.**Save after power off**.
 
-所以“持久化一个配置”的标准流程是：**解锁 → 写入 → 重新上锁**。
-本工具的 `set <寄存器> <值> --save`、`set-id`、`set-baud` 都自动走这个流程
-（见 `src/servo.rs` 的 `save_reg` 函数）。
+So the standard process for "persisting a configuration" is:**Unlock → Write → Relock**.
+This tool’s `set <Register> <value> --save`, `set-id`, `set-baud` All will automatically follow this process
+(See `src/servo.rs` of `save_reg` function).
 
-> 为什么不能一直保持解锁？EPROM 有擦写寿命（约 10 万次），
-> 上锁能防止程序 bug 导致的疯狂擦写损坏舵机。
+> Why can’t it stay unlocked all the time? EPROM has a write and erase life (approximately 100,000 times),
+> Locking can prevent the servo from being damaged by crazy writing caused by program bugs.
 
-### 4.3 符号-幅值编码 —— 负数不是补码！
+### 4.3 Sign-Magnitude Encoding - Negative numbers are not two's complement!
 
-飞特协议里带方向的量（位置、速度、电流、负载、位置偏移）**不是**用计算机常见的
-二进制补码表示负数，而是用“**符号位 + 绝对值**”：
+Quantities with direction in Feetech protocol (position, speed, current, load, position offset)**No**Common with computers
+Two's complement represents negative numbers, instead use "**sign bit + absolute value**”:
 
-- 大部分量：**BIT15 是方向位**，低 15 位是绝对值。例如 `-100` 编码为 `0x8000 | 100 = 0x8064`；
-- 当前负载（60 号地址）特殊：**BIT10 是方向位**，低 10 位是绝对值。
+- Most quantities:**BIT15 is the direction bit**, the lower 15 bits are absolute values. For example `-100` encoded as `0x8000 | 100 = 0x8064`;
+- Current load (address No. 60) special:**BIT10 is the direction bit**, the lower 10 bits are absolute values.
 
-如果按补码去解码 `0x8064`，你会得到 -32668 而不是 -100 —— 彻底错误。
-本工具在 `src/registers.rs` 的 `decode_value`/`encode_value` 里统一处理，
-每个寄存器的 `sign_bit` 字段声明了它用哪一位做符号位。
+If you use the complement code to decode `0x8064`, you'd get -32668 instead of -100 -- completely wrong.
+This tool is `src/registers.rs` of `decode_value`/`encode_value` unified processing,
+each register `sign_bit` The field declares which bit it uses as the sign bit.
 
-### 4.4 运行模式（33 号地址）
+### 4.4 operating mode (address No. 33)
 
-| 值 | 模式 | 说明 |
+| value | Mode | Description |
 |----|------|------|
-| 0 | 位置伺服模式 | 位置闭环 + 目标电流限力（可力控） |
-| 1 | 电机恒速模式 | 速度闭环，负载增加速度不降（轮式驱动用） |
-| 2 | 电机恒流模式 | 电流闭环，输出恒定力矩 |
-| 3 | PWM 开环调速 | 占空比调压，无闭环，转速随负载波动 |
-| 4 | 纯位置 PD 模式 | 比例-微分位置闭环（Sim2Real，**本机出厂默认**） |
+| 0 | Position servo mode | Position closed loop + target current force limit (force controllable) |
+| 1 | Motor constant speed mode | Speed closed loop, the speed does not decrease as the load increases (for wheel drive) |
+| 2 | Motor constant current mode | Current closed loop, output constant torque |
+| 3 | PWM open loop speed regulation | Duty cycle voltage regulation, no closed loop, speed fluctuates with load |
+| 4 | Pure position PD mode | Proportional-derivative position closed loop (Sim2Real,**Factory default of this machine**) |
 
-### 4.5 PID 参数的两套地址
+### Two sets of addresses for 4.5 PID parameters
 
-这是内存表设计中最精妙的一处：
+This is the most subtle point in the memory table design:
 
-- **EPROM 配置区**（21/22/23 位置环 P/D/I，37/39 速度环 P/I，34/35 电流环 P/I）：
-  存“出厂默认值”，**上电时**被拷贝到运行区；
-- **SRAM 运行区**（50 Kp / 51 Kd / 52 Ki）：**运行时真正生效**的值，改了立即起作用，掉电丢失。
+- **EPROM configuration area**(21/22/23 position loop P/D/I, 37/39 speed loop P/I, 34/35 current loop P/I):
+  Save "factory default value",**When powering on**Copied to the running area;
+- **SRAM running area**(50 Kp / 51 Kd / 52 Ki): **Really effective at runtime**The value will take effect immediately if changed and will be lost after power failure.
 
-调参的正确姿势：先用 `pid position --kp 40 --ram` 在运行区反复试，
-满意后再 `pid position --kp 40 --save` 写进 EPROM 永久保存。
+Correct posture for adjusting parameters: use first `pid position --kp 40 --ram` Try again in the running area,
+Wait until you are satisfied `pid position --kp 40 --save` Write to EPROM and save permanently.
 
-注意运行区 50/51/52 的“含义随模式切换”：位置伺服模式下是位置环 PID；
-恒速模式（模式 1）下变成速度环 PI（Kd 无效）。
+Pay attention to the "meaning switches with the mode" in the operating area 50/51/52: in the position servo mode, it is the position loop PID;
+In constant speed mode (mode 1), it becomes speed loop PI (Kd is invalid).
 
-### 4.6 保护类寄存器
+### 4.6 Protection register
 
-- 13 号 最高温度上限（默认 80°C，超温关扭矩）；
-- 14/15 号 最高/最低输入电压（0.1V 单位）；
-- 28 号 保护电流（6.5mA 单位）+ 38 号 过流保护时间（10ms 单位）：
-  电流超限持续这么久就进入过流保护（重新发位置指令可清除）；
-- 19 号 卸载条件 / 20 号 LED 报警条件：**位掩码**，
-  BIT0(1)=电压 BIT1(2)=磁编码 BIT2(4)=过热 BIT3(8)=过流，置 1 开启。
-  例如同时开电压+过热保护就是 `1+4=5`。
+- No. 13 maximum temperature limit (default 80°C, over-temperature shutdown torque);
+- No. 14/15 Maximum/minimum input voltage (0.1V unit);
+- No. 28 protection current (6.5mA unit) + No. 38 overcurrent protection time (10ms unit):
+  If the current exceeds the limit for such a long time, it enters overcurrent protection (can be cleared by re-sending the position command);
+- No. 19 unloading condition / No. 20 LED alarm condition:**bit mask**,
+  BIT0(1)=voltage BIT1(2)=magnetic encoding BIT2(4)=overheating BIT3(8)=overcurrent, set to 1 to turn on.
+  For example, turning on voltage + overheating protection at the same time is `1+4=5`.
 
 ---
 
-## 5. 项目结构与分层设计
+## 5. Project structure and hierarchical design
 
 ```
 FT-HD1901M_Servo/
-├── Cargo.toml          # 项目清单：包名、版本、第三方依赖
+├── Cargo.toml          # Project list: package name, version, third-party dependencies
 ├── src/
-│   ├── main.rs         # 第 4 层：命令行定义与分发（clap）
-│   ├── servo.rs        # 第 3 层：串口驱动（打开串口、收发、超时处理）
-│   ├── protocol.rs     # 第 2 层：协议组包/解包（纯数据，不碰硬件）
-│   ├── registers.rs    # 第 2 层：内存表定义（纯数据，不碰硬件）
-│   └── error.rs        # 贯穿各层：统一错误类型
-└── TUTORIAL.md         # 本手册
+│   ├── main.rs         # No. 4 Layer: Command Line Definition and Distribution(clap)
+│   ├── servo.rs        # No. 3 Layer: Serial port driver (open serial port, send and receive, timeout processing)
+│   ├── protocol.rs     # No. 2 Layer: Protocol Packet/Unpack (pure data, no hardware touches))
+│   ├── registers.rs    # No. 2 Layer: Memory table definition (pure data, does not touch the hardware)
+│   └── error.rs        # Across all layers: unified error types
+└── TUTORIAL.md         # This manual
 ```
 
-**分层的意义**：底下两层（protocol、registers）是纯数据转换，不含任何串口操作，
-所以可以脱离硬件做单元测试（`cargo test`）。如果所有代码揉在一起，
-测试协议逻辑就得真的接一台舵机 —— 这就是“关注点分离”。
+**The meaning of layering**: The bottom two layers (protocol, registers) are pure data conversion and do not contain any serial port operations.
+So you can do unit testing without hardware (`cargo test`). If all the code is mixed together,
+To test the protocol logic, you have to actually connect a servo - this is "separation of concerns".
 
-依赖关系单向流动：`main.rs → servo.rs → protocol.rs / registers.rs`，
-`error.rs` 被所有层使用。绝不出现下层引用上层。
+One-way flow of dependencies:`main.rs → servo.rs → protocol.rs / registers.rs`,
+`error.rs` Used by all layers. The lower level never references the upper level.
 
 ---
 
-## 6. Rust 知识点精讲
+## 6. Concise explanation of Rust knowledge points
 
-按你在源码中遇到它们的顺序讲解。每个知识点都标注了对应的源码位置。
+Explain them in the order you encounter them in the source code. Each knowledge point is marked with the corresponding source code location.
 
-### 6.1 Cargo 与模块系统 —— `Cargo.toml`、`src/main.rs` 开头
+### 6.1 Cargo and module system —— `Cargo.toml`, `src/main.rs` Beginning
 
-- `Cargo.toml` 声明依赖，构建时自动从 crates.io 下载，写进 `Cargo.lock` 锁定版本；
-- `mod error;` 声明模块，`use crate::error::Result;` 引入模块里的名字；
-- `crate::` 表示“从项目根开始找”，类似绝对路径。
+- `Cargo.toml` Declare dependencies, automatically download from crates.io during build, and write `Cargo.lock` locked version;
+- `mod error;` declare module,`use crate::error::Result;` Name in the imported module;
+- `crate::` means "search from the project root", similar to an absolute path.
 
-### 6.2 错误处理：Result 与 `?` —— `src/error.rs`
+### 6.2 Error handling: Result and `?` —— `src/error.rs`
 
-Rust 没有异常。可能失败的函数返回 `Result<T, E>`：
+Rust has no exceptions. Function returns that may fail `Result<T, E>`:
 
 ```rust
-// 传统写法（啰嗦）
+// Traditional writing (verbose)
 let port = match serialport::new(path, baud).open() {
     Ok(p) => p,
     Err(e) => return Err(ServoError::Serial(e)),
 };
 
-// 用 ? 运算符（等价，一行）
+// use ? operator (equivalent, one line)
 let port = serialport::new(path, baud).open()?;
 ```
 
-`?` 的语义：**失败就转换错误类型并提前 return，成功就取出值继续**。
-`#[from]` 注解（thiserror 提供）让 `serialport::Error` 自动转成我们自己的
-`ServoError`，所以一个 `?` 就够。
+`?` Semantics:**If it fails, convert the error type and return in advance. If it succeeds, take out the value and continue.**.
+`#[from]` Annotation (provided by thiserror) Let `serialport::Error` Automatically converted to our own
+`ServoError`, so a `?` That's enough.
 
-**为什么要自定义错误枚举？** 上层只面对一种错误类型，用 `match` 就能区分
-“超时”（可能只是没这个 ID，扫描时属正常）和“校验和错误”（线路有问题）。
-见 `servo.rs` 的 `ping()`。
+**Why customize error enumeration?** The upper layer only faces one error type, use `match` can distinguish
+"Timeout" (maybe the ID just doesn't exist, it's normal during scanning) and "Checksum Error" (there's a problem with the line).
+See `servo.rs` of `ping()`.
 
-### 6.3 枚举：Rust 的“王牌特性” —— `src/error.rs`、`src/protocol.rs`
+### 6.3 Enumerations: Rust’s “ace feature” —— `src/error.rs`, `src/protocol.rs`
 
 ```rust
 pub enum ServoError {
-    Timeout,                        // 不带数据
+    Timeout,                        // without data
     Checksum,
-    Malformed(&'static str),        // 带一个字符串
-    ServoStatus(u8, String),        // 带两个数据
+    Malformed(&'static str),        // with a string
+    ServoStatus(u8, String),        // With two data
 }
 ```
 
-每个成员可以携带不同类型、不同数量的数据。配合 `match` 的**穷尽性检查**
-（漏处理一个成员就编译失败），重构时非常安全：
+Each member can carry different types and amounts of data. cooperate `match` of**Exhaustive check**
+(Compilation fails if one member is omitted), very safe when refactoring:
 
 ```rust
 match self.transact(id, Instruction::Ping, &[], true) {
     Ok(_) => Ok(true),
-    Err(ServoError::Timeout) => Ok(false),  // 超时 = 没有这个 ID，不算失败
-    Err(e) => Err(e),                        // 其他错误继续上抛
+    Err(ServoError::Timeout) => Ok(false),  // Timeout = None of this ID, Not considered a failure
+    Err(e) => Err(e),                        // Other errors continue to be thrown
 }
 ```
 
-### 6.4 Option：消灭空指针 —— `src/registers.rs` 的 `find_register`
+### 6.4 Option: Eliminate null pointer —— `src/registers.rs` of `find_register`
 
-“查找可能失败”在 Rust 里返回 `Option<&Register>`（`Some(x)` 或 `None`），
-而不是 null。调用者必须显式处理 None 的情况，编译器强制保证：
+"Lookup may have failed" returned in Rust `Option<&Register>`(`Some(x)` or `None`),
+instead of null. The caller must handle the None case explicitly, the compiler enforces this guarantee:
 
 ```rust
 let reg = find_register(name).ok_or_else(|| {
-    ServoError::InvalidParam(format!("未知寄存器 \"{name}\""))
-})?;  // 找不到就把 None 转成 Err 并返回
+    ServoError::InvalidParam(format!("Unknown register \"{name}\""))
+})?;  // If you can’t find it, just None Convert to Err and return
 ```
 
-命令行里“可选参数”（如 `goto --speed`）也是 `Option<i64>`：
-给了是 `Some(值)`，没给是 `None`，用 `if let Some(s) = speed { ... }` 处理。
+"Optional parameters" in the command line (such as `goto --speed`) too `Option<i64>`:
+Yes `Some(value)`, no yes `None`, use `if let Some(s) = speed { ... }` Process.
 
-### 6.5 所有权与借用：串口独占的语言级保证 —— `src/servo.rs`
+### 6.5 Ownership and Borrowing: Language-Level Guarantees of Serial Port Exclusivity - `src/servo.rs`
 
-Rust 的核心规则：
+Rust’s core rules:
 
-1. 每个值有且只有一个**所有者**（owner），所有者离开作用域，值被自动释放；
-2. 可以有任意多个**不可变借用**（`&T`），或**一个**可变借用（`&mut T`），二选一；
-3. 借用不能超过所有者的生命周期。
+1. There is exactly one of each value**Owner**(owner), the owner leaves the scope and the value is automatically released;
+2. There can be as many as you want**Immutable borrowing**(`&T`), or**one**Variable borrow (`&mut T`), choose one of the two;
+3. Borrowing cannot exceed the owner's lifetime.
 
-串口句柄被 `Servo` 结构体**拥有**；所有操作方法都要求 `&mut self`。
-编译器因此保证：同一时刻只有一处代码能操作串口。
-**“多线程同时写串口导致报文交错”这类在 C 里常见的 bug，在 Rust 里根本编译不过。**
+The serial port handle is `Servo` Structure**Own**;Required by all operation methods `&mut self`.
+The compiler therefore guarantees that only one code can operate the serial port at the same time.
+**"Multiple threads writing to the serial port at the same time leads to message interleaving", a common bug in C, cannot be compiled in Rust.**
 
-### 6.6 结构体与 impl —— `src/servo.rs`
+### 6.6 Structure and impl —— `src/servo.rs`
 
 ```rust
-pub struct Servo {          // 数据
+pub struct Servo {          // Data
     port: Box<dyn SerialPort>,
-    discard_echo: bool,     // 私有字段（没有 pub），外部不能乱改
+    discard_echo: bool,     // Private field (no pub), Cannot be modified externally
     verbose: bool,
 }
 
-impl Servo {                // 行为（方法）
-    pub fn connect(...) -> Result<Self> { ... }  // 关联函数（类似静态方法/构造函数）
-    pub fn ping(&mut self, id: u8) -> Result<bool> { ... }  // &mut self = 可变借用自己
+impl Servo {                // behavior(method)
+    pub fn connect(...) -> Result<Self> { ... }  // Associated function (similar to static method/Constructor)
+    pub fn ping(&mut self, id: u8) -> Result<bool> { ... }  // &mut self = Variable borrows itself
 }
 ```
 
-`&self`（只读借用）/ `&mut self`（可变借用）/ `self`（拿走所有权）三种接收者，
-把“这个方法会不会修改对象”写进了函数签名，调用方一眼可见。
+`&self`(read-only borrowing)/ `&mut self`(variable borrow)/ `self`(Take ownership away) Three types of recipients,
+"Whether this method will modify the object" is written into the function signature, which is visible to the caller at a glance.
 
-### 6.7 trait 与 trait 对象 —— `Box<dyn SerialPort>`
+### 6.7 Traits and trait objects - `Box<dyn SerialPort>`
 
-trait 类似 Java/Go 的接口。`serialport` 库在 Linux/Windows/macOS 上串口是不同类型，
-但都实现了 `SerialPort` trait。`Box<dyn SerialPort>` 表示
-“堆上一个实现了该 trait 的值”，我们只通过 trait 定义的方法使用它。
-这让代码跨平台且不依赖具体类型。
+Trait-like Java/Go interface.`serialport` Library serial ports are of different types on Linux/Windows/macOS,
+But it all came true `SerialPort` trait.`Box<dyn SerialPort>` indicates
+"Heap a value that implements this trait", we only use it through the methods defined by the trait.
+This makes the code cross-platform and independent of concrete types.
 
-### 6.8 迭代器与闭包 —— 散落各处
+### 6.8 Iterators and Closures – Scattered Everywhere
 
 ```rust
-// protocol.rs：折叠求和（闭包 |acc, &b| ... 捕获环境）
+// protocol.rs: Folding summation (closure |acc, &b| ... Capture environment)
 let sum = bytes.iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
 
-// main.rs：map + collect 把 Vec<u8> 变成 Vec<String> 再 join
+// main.rs: map + collect put Vec<u8> become Vec<String> Again join
 let list: Vec<String> = found.iter().map(|id| id.to_string()).collect();
 
-// main.rs：逗号分隔字符串解析成 Vec<u8>
+// main.rs: Comma separated string parsed into Vec<u8>
 let ids: Result<Vec<u8>, _> = ids.split(',').map(|s| s.trim().parse::<u8>()).collect();
 ```
 
-迭代器是**零成本抽象**：编译后等价于手写 for 循环，没有运行时开销。
+The iterator is**Zero-cost abstraction**: After compilation, it is equivalent to a handwritten for loop, with no runtime overhead.
 
-### 6.9 derive 宏与 clap —— `src/main.rs`
+### 6.9 derive macros and clap —— `src/main.rs`
 
 ```rust
-#[derive(Parser)]                    // 让 clap 自动实现参数解析
+#[derive(Parser)]                    // Let clap Automatically implement parameter analysis
 struct Cli {
-    /// 这一行文档注释会自动变成 --help 里的帮助文字！
+    /// This line of documentation comment will automatically become --help Help text in!
     #[arg(short, long, default_value_t = 1)]
     id: u8,
 }
 ```
 
-`#[derive(...)]` 是“派生宏”：编译期由宏自动生成代码。
-本项目中 `Debug`（自动实现调试打印）、`Clone/Copy`（自动实现拷贝）、
-`Error`（thiserror 自动实现错误 trait）、`Parser/Subcommand/ValueEnum`（clap）都是它。
+`#[derive(...)]` It is a "derived macro": code is automatically generated by the macro during compilation.
+In this project `Debug`(automatic debugging printing),`Clone/Copy`(automatic copying),
+`Error`(thiserror automatically implements the error trait),`Parser/Subcommand/ValueEnum`(clap) all of it.
 
-### 6.10 单元测试 —— 各文件底部 `#[cfg(test)] mod tests`
+### 6.10 Unit Tests - Bottom of Each File `#[cfg(test)] mod tests`
 
 ```rust
-#[cfg(test)]           // 只在 cargo test 时编译，发布版本不含
+#[cfg(test)]           // only in cargo test When compiling, the release version does not contain
 mod tests {
-    use super::*;      // super = 父模块
+    use super::*;      // super = Parent module
     #[test]
     fn test_build_ping_packet() {
         assert_eq!(build_packet(1, Instruction::Ping, &[]),
@@ -399,265 +399,265 @@ mod tests {
 }
 ```
 
-运行 `cargo test` 即可。纯逻辑层（协议、内存表）的测试不需要硬件。
+Run `cargo test` That’s it. Testing of purely logical layers (protocols, memory tables) requires no hardware.
 
-### 6.11 常用小技巧速查
+### 6.11 Quick Check on Commonly Used Tips
 
-| 写法 | 含义 | 出处 |
+| Writing method | Meaning | Provenance |
 |------|------|------|
-| `wrapping_add` | 溢出回绕的加法（校验和需要模 256） | protocol.rs |
-| `u16::from_le_bytes([a, b])` | 两字节按小端拼成 u16 | servo.rs |
-| `to_le_bytes()` | u16 拆成小端字节数组 | servo.rs |
-| `Vec::with_capacity(n)` | 预分配容量，避免反复扩容 | protocol.rs |
-| `format!` / `println!` 内联变量 `{value}` | Rust 2021 的字符串插值 | 各处 |
-| `.expect("...")` | 确定不会失败时解包，失败 panic 并带消息 | servo.rs |
-| `matches!(x, Err(...))` | 判断值是否匹配某个模式 | protocol.rs 测试 |
-| `&[u8]` vs `Vec<u8>` | 切片借用 vs 拥有所有权的数组 | 函数参数设计 |
+| `wrapping_add` | Addition with overflow wraparound (checksum requires modulo 256) | protocol.rs |
+| `u16::from_le_bytes([a, b])` | Two bytes are spelled into u16 in little endian format. | servo.rs |
+| `to_le_bytes()` | u16 split into little-endian byte array | servo.rs |
+| `Vec::with_capacity(n)` | Pre-allocate capacity to avoid repeated expansion | protocol.rs |
+| `format!` / `println!` Inline variables `{value}` | String interpolation in Rust 2021 | everywhere |
+| `.expect("...")` | Unpack when it is determined that it will not fail. If it fails, it will panic with a message. | servo.rs |
+| `matches!(x, Err(...))` | Determine whether the value matches a pattern | protocol.rs test |
+| `&[u8]` vs `Vec<u8>` | Slice borrowing vs array ownership | Function parameter design |
 
 ---
 
-## 7. 命令完整参考
+## 7. Complete reference of commands
 
-> 所有写操作默认**只改内存（掉电恢复）**；EPROM 区域的寄存器加 `--save` 才掉电保存
-> （自动执行 解锁→写入→上锁）。这是保护 EPROM 寿命的设计。
+> Default for all write operations**Only change the memory (power-off recovery)**; Registers in the EPROM area are added `--save` Save after power off
+> (Automatically execute unlock→write→lock). This is designed to protect the EPROM lifespan.
 
-### 查询类
+### Query class
 
 ```bash
-feetech-HD1910M-tester scan                          # 扫描 ID 0~253（带进度条）
-feetech-HD1910M-tester scan --from 1 --to 10         # 只扫一部分
-feetech-HD1910M-tester dump                          # 打印整张内存表（分 5 区，含单位与说明）
-feetech-HD1910M-tester get pos-p                     # 读单个寄存器（支持英文名）
-feetech-HD1910M-tester get 21                        # 也支持十进制地址
-feetech-HD1910M-tester get 0x15                      # 和十六进制地址
-feetech-HD1910M-tester get status                    # 状态字自动翻译成中文
-feetech-HD1910M-tester monitor                       # 实时监控（Ctrl+C 停止）
+feetech-HD1910M-tester scan                          # Scan ID 0~253(With progress bar)
+feetech-HD1910M-tester scan --from 1 --to 10         # Scan only part of
+feetech-HD1910M-tester dump                          # Print the entire memory table (minutes 5 District, including unit and description)
+feetech-HD1910M-tester get pos-p                     # Read a single register (supports English name)
+feetech-HD1910M-tester get 21                        # Decimal addresses are also supported
+feetech-HD1910M-tester get 0x15                      # and hexadecimal address
+feetech-HD1910M-tester get status                    # Status words are automatically translated into Chinese
+feetech-HD1910M-tester monitor                       # Real-time monitoring(Ctrl+C Stop)
 feetech-HD1910M-tester monitor --interval 50 --count 100
 ```
 
-### 通用写（覆盖内存表所有可写寄存器）
+### General write (covers all writable registers in the memory table)
 
 ```bash
-feetech-HD1910M-tester set <寄存器> <值>             # 写内存（立即生效，掉电恢复）
-feetech-HD1910M-tester set <寄存器> <值> --save      # 写 EPROM 并掉电保存
-feetech-HD1910M-tester set <寄存器> <值> --defer     # 异步写（缓存）
-feetech-HD1910M-tester action                        # 广播触发所有缓存的异步写
-feetech-HD1910M-tester swrite 1,2,3 goal-pos 2048    # 同步写：多个舵机同一寄存器
+feetech-HD1910M-tester set <Register> <value>             # Write memory (effective immediately, restored after power failure)
+feetech-HD1910M-tester set <Register> <value> --save      # Write EPROM And save after power off
+feetech-HD1910M-tester set <Register> <value> --defer     # Asynchronous write (cache)
+feetech-HD1910M-tester action                        # Broadcast triggers asynchronous writes to all caches
+feetech-HD1910M-tester swrite 1,2,3 goal-pos 2048    # Synchronous writing: multiple servos in the same register
 ```
 
-例：`set deadband-cw 3`、`set integral-limit 10 --save`、`set min-start-force 20`。
+Example:`set deadband-cw 3`, `set integral-limit 10 --save`, `set min-start-force 20`.
 
-### ID / 波特率 / 锁 / 出厂复位
+### ID/Baud Rate/Lock/Factory Reset
 
 ```bash
-feetech-HD1910M-tester set-id 2              # 把 ID 从当前值改为 2（自动保存，改完用 -i 2 连接）
-feetech-HD1910M-tester set-baud 4            # 波特率索引 0~7 → 此处改为 115200（保存，重启生效）
-feetech-HD1910M-tester lock on               # 上锁：EPROM 写入掉电不保存（默认状态）
-feetech-HD1910M-tester lock off              # 解锁：EPROM 写入掉电保存
-feetech-HD1910M-tester factory-reset         # 恢复出厂设置（慎用！ID 回 1，波特率回 1M）
+feetech-HD1910M-tester set-id 2              # put ID Change from current value to 2(Automatically save, use after modification -i 2 Connect)
+feetech-HD1910M-tester set-baud 4            # Baud rate index 0~7 → Change here to 115200(Save, restart to take effect)
+feetech-HD1910M-tester lock on               # Locked: EPROM Writing is not saved when power off (default state)
+feetech-HD1910M-tester lock off              # Unlock: EPROM Write to save when power off
+feetech-HD1910M-tester factory-reset         # Restore factory settings (use with caution!ID Return 1, Baud rate return 1M)
 ```
 
-### 运动控制
+### Motion Control
 
 ```bash
-feetech-HD1910M-tester mode 0                        # 位置伺服模式（0~4，含义见 4.4 节）
-feetech-HD1910M-tester goto 2048                     # 转到中位（自动开扭矩）
+feetech-HD1910M-tester mode 0                        # Position servo mode(0~4, See the meaning 4.4 Festival)
+feetech-HD1910M-tester goto 2048                     # Go to neutral position (automatic torque on)
 feetech-HD1910M-tester goto 1024 --speed 500 --acc 50
-feetech-HD1910M-tester torque on / off / damp        # 扭矩开关 / 松轴 / 阻尼（示教用）
-feetech-HD1910M-tester speed 1000                    # 运行速度（恒速模式下 BIT15 决定方向）
+feetech-HD1910M-tester torque on / off / damp        # Torque switch / loose shaft / Damping (for teaching)
+feetech-HD1910M-tester speed 1000                    # Running speed (in constant speed mode BIT15 Decide the direction)
 ```
 
-### 力矩 / 力控
+### Torque/Force Control
 
 ```bash
-feetech-HD1910M-tester torque-limit 500      # 转矩限制 50%（0~1000 = 0~100%）
-feetech-HD1910M-tester goal-current 100      # 目标电流 ≈ 650mA（单位 6.5mA）
-feetech-HD1910M-tester set max-torque 800 --save     # 最大扭矩 80%（EPROM，上电拷贝给48号）
-feetech-HD1910M-tester set protect-current 300 --save # 保护电流 ≈ 1.95A（EPROM）
-feetech-HD1910M-tester set min-start-force 20 --save  # 最小启动力 2%
+feetech-HD1910M-tester torque-limit 500      # Torque limit 50%(0~1000 = 0~100%)
+feetech-HD1910M-tester goal-current 100      # Target current ≈ 650mA(Unit 6.5mA)
+feetech-HD1910M-tester set max-torque 800 --save     # Maximum torque 80%(EPROM, Power on and copy to 48 No.)
+feetech-HD1910M-tester set protect-current 300 --save # Protection current ≈ 1.95A(EPROM)
+feetech-HD1910M-tester set min-start-force 20 --save  # Minimum starting force 2%
 ```
 
-### PID 调参（三个环）
+### PID parameter adjustment (three rings)
 
 ```bash
-feetech-HD1910M-tester pid position --kp 40 --kd 8            # 位置环，写 EPROM 配置（本次有效）
-feetech-HD1910M-tester pid position --kp 40 --kd 8 --ram      # 写运行区，立即生效（调参推荐）
-feetech-HD1910M-tester pid position --kp 40 --kd 8 --save     # 写 EPROM 并掉电保存（调好后）
-feetech-HD1910M-tester pid velocity --kp 60 --ki 20           # 速度环（恒速模式用）
-feetech-HD1910M-tester pid current --kp 200 --ki 50           # 电流环（力控核心）
+feetech-HD1910M-tester pid position --kp 40 --kd 8            # Position loop, write EPROM Configuration (valid this time)
+feetech-HD1910M-tester pid position --kp 40 --kd 8 --ram      # Write to the running area, effective immediately (recommended for parameter adjustment))
+feetech-HD1910M-tester pid position --kp 40 --kd 8 --save     # Write EPROM And save after power off (after adjustment))
+feetech-HD1910M-tester pid velocity --kp 60 --ki 20           # Speed loop (for constant speed mode))
+feetech-HD1910M-tester pid current --kp 200 --ki 50           # Current loop (force control core)
 ```
 
-### 保护与限位
+### Protection and Limitation
 
 ```bash
-feetech-HD1910M-tester protect --max-temp 80                          # 过温阈值 80°C
-feetech-HD1910M-tester protect --min-voltage 40 --max-voltage 100     # 电压窗口 4.0~10.0V
-feetech-HD1910M-tester protect --overcur-time 200                     # 过流持续 2 秒触发保护
-feetech-HD1910M-tester protect --unload 12 --led 12                   # 过热+过流时卸载并闪灯
-feetech-HD1910M-tester limits 0 4095 --save                           # 角度限制（多圈模式设 0 0）
-feetech-HD1910M-tester limits 90 270 --deg --save                     # 也可以按角度输入（0~360°）
-feetech-HD1910M-tester offset -100 --save                             # 位置偏移（手动校正零位）
-feetech-HD1910M-tester zero                                           # 零位校准：当前位置标定为中位 2048
-feetech-HD1910M-tester zero --to 1024                                 # 或标定为指定读数（自动回读确认）
+feetech-HD1910M-tester protect --max-temp 80                          # Overtemperature threshold 80°C
+feetech-HD1910M-tester protect --min-voltage 40 --max-voltage 100     # Voltage window 4.0~10.0V
+feetech-HD1910M-tester protect --overcur-time 200                     # Overcurrent continues 2 Second trigger protection
+feetech-HD1910M-tester protect --unload 12 --led 12                   # Overheating+Unload and flash when overcurrent occurs
+feetech-HD1910M-tester limits 0 4095 --save                           # Angle limit (multi-turn mode setting 0 0)
+feetech-HD1910M-tester limits 90 270 --deg --save                     # You can also enter by angle(0~360°)
+feetech-HD1910M-tester offset -100 --save                             # Position offset (manual correction of zero position)
+feetech-HD1910M-tester zero                                           # Zero calibration: the current position is calibrated to the neutral position 2048
+feetech-HD1910M-tester zero --to 1024                                 # Or calibrate to the specified reading (automatic readback confirmation)
 ```
 
 ---
 
-## 8. 实验教程（动手做）
+## 8. Experimental tutorial (hands-on)
 
-> 按顺序做，每个实验都有“观察点”。全程建议加 `-v` 看报文。
+> Do it in order, with "observation points" for each experiment. It is recommended to add `-v` Read the message.
 
-### 实验 1：通信握手与协议观察
+### Experiment 1: Communication handshake and protocol observation
 
 ```bash
 feetech-HD1910M-tester -v get pos
 ```
 
-观察点：发送包 `FF FF 01 04 02 38 02 ...` 中 `02` 是 READ 指令、`38` 是起始地址 56、
-`02` 是读 2 字节；应答包里能找到当前位置的小端字节。手算校验和验证。
+Observation point: sending packet `FF FF 01 04 02 38 02 ...` Medium `02` is the READ command,`38` is the starting address 56.
+`02` Read 2 bytes; the little-endian byte of the current position can be found in the response packet. Hand calculated checksum verification.
 
-### 实验 2：读懂内存表
+### Experiment 2: Reading the Memory Table
 
 ```bash
 feetech-HD1910M-tester dump
-feetech-HD1910M-tester get mode        # 看当前运行模式（出厂 = 4 纯位置PD）
-feetech-HD1910M-tester get status      # 状态字的中文解析
+feetech-HD1910M-tester get mode        # See the current operating mode (factory = 4 Pure position PD)
+feetech-HD1910M-tester get status      # Chinese analysis of status words
 ```
 
-### 实验 3：扭矩开关与手动示教
+### Experiment 3: Torque Switch and Manual Teaching
 
 ```bash
-feetech-HD1910M-tester torque off      # 松轴，用手转动舵机
-feetech-HD1910M-tester monitor         # 另开一个终端观察：位置随手转动变化，负载≈0
-feetech-HD1910M-tester torque damp     # 阻尼模式：再用手转，有明显阻力
-feetech-HD1910M-tester torque on       # 恢复扭矩
+feetech-HD1910M-tester torque off      # Loosen the shaft and turn the servo by hand
+feetech-HD1910M-tester monitor         # Open another terminal to observe: the position changes as you turn, and the load≈0
+feetech-HD1910M-tester torque damp     # Damping mode: Turn it by hand again, there is obvious resistance
+feetech-HD1910M-tester torque on       # Restoring torque
 ```
 
-### 实验 3.5：零位校准（把当前机械位置设为中位）
+### Experiment 3.5: Zero calibration (set the current mechanical position to the neutral position)
 
-机械装配后零位往往对不上舵机中位 2048，这时用零位校准（等同飞特 FD 软件的“设置零位”）：
+After mechanical assembly, the zero position is often not aligned with the servo center position 2048. In this case, use zero position calibration (equivalent to "Set Zero Position" in Feetech FD software):
 
 ```bash
-feetech-HD1910M-tester torque off      # 1. 松轴
-# 2. 用手把关节摆到你要的零位（中间不要等待，重力会把关节压偏）
-feetech-HD1910M-tester zero            # 3. 立即校准：当前位置被标定为 2048，掉电保存
-feetech-HD1910M-tester torque on       # 4. 恢复扭矩（校准后当前读数已是 2048，不会跳变）
+feetech-HD1910M-tester torque off      # 1. loose shaft
+# 2. Use your hands to move the joint to the zero position you want (don’t wait in the middle, gravity will push the joint out of the way))
+feetech-HD1910M-tester zero            # 3. Calibrate immediately: the current position is calibrated to 2048, Save after power off
+feetech-HD1910M-tester torque on       # 4. Restore torque (the current reading after calibration is 2048, No jump)
 ```
 
-观察点：命令会自动回读“当前位置 + 31 号位置偏移”确认校准生效。
-注意 HD-1910（HLS 系固件）**不支持**老式“扭矩开关写 128”的校准方式（写了也回成功但不生效），
-必须用 `zero` 命令对应的 0x0B 位置校准指令。多圈模式下不要校准。
+Observation point: The command will automatically read back "current position + No. 31 position offset" to confirm that the calibration is effective.
+Note HD-1910 (HLS series firmware)**Not supported**The old "torque switch writes 128" calibration method (it will be successful but not effective),
+required `zero` 0x0B position calibration command corresponding to the command. Do not calibrate in multi-turn mode.
 
-### 实验 4：位置运动与反馈
+### Experiment 4: Positional Movement and Feedback
 
 ```bash
-feetech-HD1910M-tester monitor --count 100 &          # 后台监视（或另开终端）
+feetech-HD1910M-tester monitor --count 100 &          # Background monitoring (or open another terminal)
 feetech-HD1910M-tester goto 1024 --speed 300
 feetech-HD1910M-tester goto 3072 --speed 1000
 ```
 
-观察点：`moving` 标志在运动时变 1；速度先升后降（梯形规划）；
-到位后位置稳定在目标 ±1（不灵敏区的作用）。
+Observation Point:`moving` The flag changes to 1 when moving; the speed first increases and then decreases (trapezoidal planning);
+After reaching the position, the position is stable at the target ±1 (the effect of the insensitive zone).
 
-### 实验 5：PID 调参（运行区，安全可逆）
+### Experiment 5: PID parameter adjustment (running area, safe and reversible)
 
 ```bash
-# Kp 调小 → 动作变软、到位慢
+# Kp Turn down → The movement becomes soft and the position is slow.
 feetech-HD1910M-tester pid position --kp 8 --ram
 feetech-HD1910M-tester goto 1024
 
-# Kp 调大 → 响应快但可能抖动/嗡嗡叫
+# Kp Turn it up → Fast response but may jitter/Buzzing
 feetech-HD1910M-tester pid position --kp 80 --ram
 feetech-HD1910M-tester goto 3072
 
-# 恢复出厂值（dump 里看到的 pos-p=32），或重新上电自动恢复
+# Restore factory values(dump What I saw in pos-p=32), Or power on again to automatically restore
 feetech-HD1910M-tester pid position --kp 32 --kd 40 --ram
 ```
 
-### 实验 6：力控（目标电流限制）
+### Experiment 6: Force Control (Target Current Limit)
 
 ```bash
-feetech-HD1910M-tester mode 0                 # 位置伺服模式（位置+限流）
-feetech-HD1910M-tester goal-current 30        # 目标电流 ≈ 195mA，力气变得很小
+feetech-HD1910M-tester mode 0                 # Position servo mode (position+Current limiting)
+feetech-HD1910M-tester goal-current 30        # Target current ≈ 195mA, Strength becomes very small
 feetech-HD1910M-tester goto 2048
-# 用手轻轻阻挡舵机：它推不过你，电流被钳在设定值（monitor 里看电流）
-feetech-HD1910M-tester goal-current 500       # 恢复（≈3.25A 上限）
+# Gently block the servo with your hand: it cannot push you and the current is clamped to the set value.(monitor Look inside the current)
+feetech-HD1910M-tester goal-current 500       # Recovery(≈3.25A Upper limit)
 ```
 
-### 实验 7：保护功能
+### Experiment 7: Protection Function
 
 ```bash
-feetech-HD1910M-tester protect --max-temp 40  # 温度阈值调低到 40°C
-# 用手捂住舵机或等它升温……超过 40°C 后扭矩关闭，get status 显示过热
-feetech-HD1910M-tester protect --max-temp 80  # 玩完记得调回来
+feetech-HD1910M-tester protect --max-temp 40  # Temperature threshold lowered to 40°C
+# Cover the servo with your hand or wait for it to heat up...over 40°C Rear torque off, get status Display overheating
+feetech-HD1910M-tester protect --max-temp 80  # Remember to call back after playing
 ```
 
-### 实验 8：EPROM 锁机制验证
+### Experiment 8: EPROM Lock Mechanism Verification
 
 ```bash
-feetech-HD1910M-tester set resp-level 1       # 不加 --save：只改内存
-feetech-HD1910M-tester get lock               # 看当前锁状态（默认 1）
-feetech-HD1910M-tester set min-angle 10       # 改个值
-# 给舵机断电重启，再 dump：min-angle 恢复成 0 —— 因为锁=1 没保存
+feetech-HD1910M-tester set resp-level 1       # No addition --save: Only change the memory
+feetech-HD1910M-tester get lock               # See the current lock status (default 1)
+feetech-HD1910M-tester set min-angle 10       # Change the value
+# Cut off power to the servo and restart it, then dump: min-angle Restore to 0 —— Because of the lock=1 Not saved
 feetech-HD1910M-tester set min-angle 10 --save
-# 再断电重启：这次值留住了
-feetech-HD1910M-tester set min-angle 0 --save # 实验完恢复
+# Power off and restart again: this time the value is retained.
+feetech-HD1910M-tester set min-angle 0 --save # Recover after experiment
 ```
 
-### 实验 9：改 ID（多舵机组网的第一步）
+### Experiment 9: Change ID (the first step in multi-server networking)
 
 ```bash
-feetech-HD1910M-tester set-id 2               # 当前舵机变成 ID 2
-feetech-HD1910M-tester -i 2 dump              # 用新 ID 连接
-feetech-HD1910M-tester -i 2 set-id 1          # 改回来（单舵机练习时）
+feetech-HD1910M-tester set-id 2               # The current servo becomes ID 2
+feetech-HD1910M-tester -i 2 dump              # Use new ID Connect
+feetech-HD1910M-tester -i 2 set-id 1          # Change back (during single servo exercise)
 ```
 
-### 实验 10：异步写与同步写（多舵机同步，需 2 台以上）
+### Experiment 10: Asynchronous writing and synchronous writing (for synchronization of multiple servos, more than 2 servos are required)
 
 ```bash
-feetech-HD1910M-tester -i 1 set goal-pos 1024 --defer   # 缓存，不动
-feetech-HD1910M-tester -i 2 set goal-pos 3072 --defer   # 缓存，不动
-feetech-HD1910M-tester action                            # 广播：两台同时启动！
+feetech-HD1910M-tester -i 1 set goal-pos 1024 --defer   # Cache, not moving
+feetech-HD1910M-tester -i 2 set goal-pos 3072 --defer   # Cache, not moving
+feetech-HD1910M-tester action                            # Broadcast: Two stations start at the same time!
 ```
 
 ---
 
-## 9. 安全注意事项
+## 9. Safety Precautions
 
-1. **堵转会发热**：长时间堵转电流可达 1.6A，温度上升很快。做力控实验时
-   用 `torque-limit` 或 `goal-current` 限制输出，monitor 关注温度。
-2. **EPROM 寿命**：约 10 万次擦写。调参阶段一律用 `--ram` 或不带 `--save`，
-   确定后再保存。不要在循环里 `--save`！
-3. **相位寄存器（18 号）**：控制电机方向/编码器方向等底层配置，
-   乱改会导致舵机失控乱转。除非你完全理解文档 3.1 节，否则不要碰。
-4. **改 ID / 波特率前**：确认你能用新参数重新连上（记下来！）。
-   忘了的话用 `factory-reset` 或逐波特率扫描找回。
-5. **机械安装**：实验时舵机别带负载悬空甩动，避免打到手或甩飞零件。
+1. **Jam will cause heat**: The current can reach 1.6A when locked for a long time, and the temperature rises quickly. When doing force control experiments
+   use `torque-limit` or `goal-current` Limit output, monitor focuses on temperature.
+2. **EPROM life**: Approximately 100,000 erases. Always used during parameter adjustment stage `--ram` Or without `--save`,
+   Confirm and save. Don't be in a loop `--save`!
+3. **Phase register (No. 18)**: Control the underlying configuration such as motor direction/encoder direction, etc.
+   Indiscriminate modification will cause the servo to rotate out of control. Don't touch it unless you fully understand section 3.1 of the documentation.
+4. **Before changing ID/Baud rate**: Confirm that you can reconnect with the new parameters (note them down!).
+   Use if you forget `factory-reset` Or scan and retrieve it baud rate by baud rate.
+5. **Mechanical installation**: During the experiment, do not swing the servo with load in the air to avoid hitting your hands or throwing away parts.
 
 ---
 
-## 10. 常见问题排查
+## 10. Troubleshooting common problems
 
-| 现象 | 排查 |
+| Phenomenon | Troubleshooting |
 |------|------|
-| `响应超时` | ①舵机供了电没？②GND 共地没？③波特率对吗（默认 1M，改过用 `-b`）？④ID 对吗（`scan` 找）？⑤TX/RX 短接接法要加 `--echo` |
-| `串口错误: Permission denied` | 把用户加入 dialout 组：`sudo usermod -aG dialout $USER`，重新登录 |
-| `校验和错误` | 线路干扰/接触不良，检查杜邦线；或波特率不匹配 |
-| scan 扫不到但确定在线 | 用 `-t 30` 加长超时；逐波特率试：`-b 115200 scan` 等 |
-| 舵机报错“过流” | 重新发一次位置指令可清除；长期对策：调低 protect-current 或 torque-limit |
-| 改了配置重启后没了 | EPROM 写入要加 `--save`（锁机制，见 4.2 节） |
-| 位置读数是怪异的负大数 | 不会发生了——但要知道原因：符号-幅值编码被误当补码（见 4.3 节） |
+| `Response timeout` | ① Is the servo powered? ②GND is the same ground? ③Is the baud rate correct (default 1M, change it to `-b`)? ④Is the ID correct? (`scan` Looking for)? ⑤TX/RX short circuit connection method should be added `--echo` |
+| `Serial port error: Permission denied` | Add the user to the dialout group:`sudo usermod -aG dialout $USER`, log in again |
+| `Checksum error` | Line interference/poor contact, check the Dupont line; or the baud rate does not match |
+| Can't scan but sure online | use `-t 30` Extend timeout; baud rate test:`-b 115200 scan` Wait |
+| The servo reports an error "overcurrent" | Re-send the position command to clear it; long-term countermeasure: lower protect-current or torque-limit |
+| After changing the configuration, it disappeared after restarting. | EPROM writing needs to add `--save`(Lock mechanism, see Section 4.2) |
+| Position reading is weirdly large negative number | Won't happen - but know why: sign-magnitude encoding mistaken for complement (see Section 4.3) |
 
 ---
 
-## 附：推荐学习路径
+## Attachment: Recommended learning path
 
-1. 先跑通实验 1~4，对协议和内存表建立直觉；
-2. 通读 `src/protocol.rs`（最短，200 行），理解组包/解包；
-3. 读 `src/registers.rs`，理解“把文档表格变成代码”的思路；
-4. 读 `src/servo.rs`，重点理解 `&mut self`、Result、`?` 的串联；
-5. 读 `src/main.rs`，看 clap 声明式 CLI 和 match 分发；
-6. 改代码练手：给 `dump` 加“只显示与出厂值不同的寄存器”功能；
-   或加一个 `wave` 子命令让舵机正弦摆动并用 monitor 观察。
+1. First run through experiments 1~4 to establish intuition about the protocol and memory table;
+2. Read through `src/protocol.rs`(shortest, 200 lines), understand packaging/unpacking;
+3. Read `src/registers.rs`, understand the idea of "turning document tables into code";
+4. Read `src/servo.rs`, focus on understanding `&mut self`, Result, `?` concatenation of;
+5. Read `src/main.rs`, see clap declarative CLI and match distribution;
+6. Modify the code and practice: give `dump` Add "only display registers different from factory values" function;
+   Or add one `wave` Subcommand makes the servo swing sinusoidally and observe it with monitor.
 
-祝学习愉快！
+Happy studying!

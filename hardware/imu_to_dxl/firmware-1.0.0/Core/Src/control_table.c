@@ -4,7 +4,7 @@
 #include <string.h>
 
 /* Feetech register map for this IMU board (ID 200), per
- * hardware/imu_to_dxl/总线协议.md. Bytes 0..9 are protocol-owned identity;
+ * hardware/imu_to_dxl/bus-protocol.md. Bytes 0..9 are protocol-owned identity;
  * the 15-byte fast block at 56 is gyro + SFLP quaternion + counter + status +
  * reserved, sitting at the same address Feetech servos use for their status
  * block so one SYNC READ 56/15 fetches this board and every servo. */

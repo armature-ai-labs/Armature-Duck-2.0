@@ -1,87 +1,87 @@
 #!/bin/bash
-# 主板降温：看是谁在发热、记录温度曲线、关掉走路用不到的服务（可一键恢复）。
-#   sudo bash duck-quiet.sh status                 # 现在的温度、频率、最吃 CPU 的进程、相关服务状态
-#   sudo bash duck-quiet.sh measure 120 空闲        # 每 5 秒记一次，记 120 秒，标签「空闲」
-#   sudo bash duck-quiet.sh quiet                  # 关掉下面 QUIET 列表里正在开机自启的服务，并记下原状态
-#   sudo bash duck-quiet.sh restore                # 按记录把关掉的服务原样恢复
+# Motherboard cooling: see who is generating heat, record the temperature curve, and turn off services that are not needed when walking (can be restored with one click)).
+#   sudo bash duck-quiet.sh status                 # Current temperature, frequency, favorite CPU Process and related service status
+#   sudo bash duck-quiet.sh measure 120 idle        # Every 5 Record once per second, record 120 seconds, label ”idle”’
+#   sudo bash duck-quiet.sh quiet                  # Close the lower part QUIET List the services that are starting automatically at power on, and note the original status.
+#   sudo bash duck-quiet.sh restore                # Press the record to restore the shut down service as it is.
 #
-# 为什么要这个：2026-10-12 第一台装好 kissqy 整套后，主板 85–92°C、CPU 一直锁在最低档 408 MHz，
-# 网页摇杆因此来不及响应。没接摄像头时 mediad 不停崩溃重启，GStreamer 扫描占满一个核。
-# 走路只要 robotd（控制）、padd 和网页手柄（摇杆）、SSH、网络。
-# 日志：/var/log/duck-quiet/<日期>.log（分类、分级），温度曲线：/var/log/duck-quiet/thermal-<时间>-<标签>.csv
+# Why this?: 2026-10-12 The first unit is installed kissqy After the whole set, the motherboard 85–92°C, CPU Always locked in lowest setting 408 MHz,
+# The web joystick therefore has no time to respond. When the camera is not connected mediad Keeps crashing and restarting, GStreamer Scanning takes up one core.
+# Just walk robotd(Control), padd And web handle (joystick), SSH, Network.
+# Log: /var/log/duck-quiet/<Date>.log(classification, classification), temperature curve: /var/log/duck-quiet/thermal-<Time>-<Label>.csv
 set -euo pipefail
 export LC_ALL=C.UTF-8
 
-# 走路用不到的。蓝牙（bluetooth.service）不在默认列表里：以后接蓝牙手柄要用它。
+# Not needed for walking. Bluetooth(bluetooth.service)Not in the default list: you will need to use it when connecting a Bluetooth controller in the future..
 QUIET=(mediad tofd btd configd gamesir-xboxd updaterd robot-boot-check.timer)
 STATE=/var/lib/duck-quiet/disabled.txt
 LOGDIR=/var/log/duck-quiet
 mkdir -p "$LOGDIR" "$(dirname "$STATE")"
 LOG="$LOGDIR/$(date +%F).log"
 log(){ printf '%s [%s][%s] %s\n' "$(date '+%F %T')" "$1" "$2" "$3" | tee -a "$LOG" >&2; }
-[ "$(id -u)" = 0 ] || { echo "要 root：sudo bash $0 ..."; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "Yes root: sudo bash $0 ..."; exit 1; }
 
 temp_c(){ awk '{printf "%.1f", $1/1000}' /sys/class/thermal/thermal_zone0/temp; }
 freq_mhz(){ awk '{printf "%d", $1/1000}' /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq; }
 unit_name(){ case "$1" in *.*) echo "$1" ;; *) echo "$1.service" ;; esac; }
 
 status(){
-  log 温度 INFO "CPU $(temp_c)°C，频率 $(freq_mhz) MHz（408 = 最低档，在降频）"
-  log 负载 INFO "1/5/15 分钟负载 $(cut -d' ' -f1-3 /proc/loadavg)"
-  # 采两次取第二次，第一次的 CPU 占用是开机以来的平均
-  top -b -n 2 -d 2 -o %CPU | awk '/^top/{n++} n==2' | sed -n '7,14p' | while read -r line; do log 进程 INFO "$line"; done
+  log Temperature INFO "CPU $(temp_c)°C, Frequency $(freq_mhz) MHz(408 = lowest gear, reducing frequency)"
+  log Load INFO "1/5/15 Minute load $(cut -d' ' -f1-3 /proc/loadavg)"
+  # Take twice, take the second time, the first time CPU Occupancy is the average since power on
+  top -b -n 2 -d 2 -o %CPU | awk '/^top/{n++} n==2' | sed -n '7,14p' | while read -r line; do log Process INFO "$line"; done
   for u in robotd padd microduck-webpad.socket "${QUIET[@]}" bluetooth; do
     n=$(unit_name "$u")
-    # is-enabled 对 disabled 也返回非 0，不能用 || 兜底，否则「disabled」后面会多出一个「无」
-    en=$(systemctl is-enabled "$n" 2>/dev/null || true); [ -n "$en" ] || en=无
-    log 服务 INFO "$(printf '%-24s 开机自启=%-8s 现在=%s' "$n" "$en" "$(systemctl is-active "$n" 2>/dev/null || true)")"
+    # is-enabled Yes disabled Also returns non 0, Not available || Keep it to yourself, or else‘disabled’There will be one more ”None” later.’
+    en=$(systemctl is-enabled "$n" 2>/dev/null || true); [ -n "$en" ] || en=None
+    log Service INFO "$(printf '%-24s Start automatically at power on=%-8s now=%s' "$n" "$en" "$(systemctl is-active "$n" 2>/dev/null || true)")"
   done
 }
 
 measure(){
-  local secs="${1:-120}" label="${2:-未命名}" out
+  local secs="${1:-120}" label="${2:-Unnamed}" out
   out="$LOGDIR/thermal-$(date +%Y%m%d-%H%M%S)-${label}.csv"
-  echo "秒,温度C,频率MHz,负载1分钟" > "$out"
-  log 测温 INFO "开始：$label，$secs 秒，每 5 秒一次 → $out"
+  echo "seconds,Temperature C,Frequency MHz,Load 1 minutes" > "$out"
+  log Temperature measurement INFO "Start: $label, $secs seconds, every 5 once per second → $out"
   local t=0
   while [ "$t" -le "$secs" ]; do
     echo "$t,$(temp_c),$(freq_mhz),$(cut -d' ' -f1 /proc/loadavg)" >> "$out"
     sleep 5; t=$((t + 5))
   done
   awk -F, 'NR>1 {n++; s+=$2; if($2>mx)mx=$2; if(mn==""||$2<mn)mn=$2; if($3<=408)low++}
-           END {printf "温度 最低 %.1f / 平均 %.1f / 最高 %.1f °C；%d/%d 次在 408 MHz\n", mn, s/n, mx, low, n}' "$out" \
-    | while read -r line; do log 测温 INFO "$label：$line"; done
+           END {printf "Temperature lowest %.1f / average %.1f / highest %.1f °C; %d/%d times in 408 MHz\n", mn, s/n, mx, low, n}' "$out" \
+    | while read -r line; do log Temperature measurement INFO "$label: $line"; done
 }
 
 quiet(){
-  [ -f "$STATE" ] && { log 服务 WARN "已经有关闭记录 $STATE，先 restore 再 quiet，免得记录被覆盖"; exit 1; }
+  [ -f "$STATE" ] && { log Service WARN "There is already a closing record $STATE, First restore Again quiet, Prevent records from being overwritten"; exit 1; }
   : > "$STATE"
   for u in "${QUIET[@]}"; do
     n=$(unit_name "$u")
     if [ "$(systemctl is-enabled "$n" 2>/dev/null || true)" = enabled ]; then
-      systemctl disable --now "$n" >/dev/null 2>&1 && { echo "$n" >> "$STATE"; log 服务 INFO "已关：$n"; } \
-        || log 服务 ERROR "关不掉：$n"
+      systemctl disable --now "$n" >/dev/null 2>&1 && { echo "$n" >> "$STATE"; log Service INFO "Closed: $n"; } \
+        || log Service ERROR "Can’t turn it off: $n"
     else
       systemctl stop "$n" >/dev/null 2>&1 || true
-      log 服务 INFO "本来就没开机自启，只停一下：$n"
+      log Service INFO "It doesn’t start automatically after powering on, it just stops.: $n"
     fi
   done
-  log 服务 INFO "记录在 $STATE；恢复：sudo bash $0 restore"
+  log Service INFO "recorded in $STATE; Recovery: sudo bash $0 restore"
 }
 
 restore(){
-  [ -f "$STATE" ] || { log 服务 WARN "没有关闭记录，什么都不用恢复"; exit 0; }
+  [ -f "$STATE" ] || { log Service WARN "No record closed, nothing to restore"; exit 0; }
   while read -r n; do
     [ -n "$n" ] || continue
-    systemctl enable --now "$n" >/dev/null 2>&1 && log 服务 INFO "已恢复：$n" || log 服务 ERROR "恢复失败：$n"
+    systemctl enable --now "$n" >/dev/null 2>&1 && log Service INFO "Restored: $n" || log Service ERROR "Recovery failed: $n"
   done < "$STATE"
   mv "$STATE" "$STATE.restored-$(date +%Y%m%d-%H%M%S)"
 }
 
 case "${1:-status}" in
   status) status ;;
-  measure) measure "${2:-120}" "${3:-未命名}" ;;
+  measure) measure "${2:-120}" "${3:-Unnamed}" ;;
   quiet) quiet ;;
   restore) restore ;;
-  *) echo "用法：sudo bash $0 status | measure [秒] [标签] | quiet | restore"; exit 1 ;;
+  *) echo "Usage: sudo bash $0 status | measure [seconds] [Label] | quiet | restore"; exit 1 ;;
 esac

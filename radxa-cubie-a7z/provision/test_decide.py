@@ -37,7 +37,7 @@ class NameTest(unittest.TestCase):
 
     def test_page_does_not_ask_for_a_hotspot_password(self):
         text = p.page("")
-        self.assertIn("不用密码", text)
+        self.assertIn("No password required", text)
         self.assertNotIn("cubiea7z", text)
 
     def test_captive_probe_is_the_portal_page(self):

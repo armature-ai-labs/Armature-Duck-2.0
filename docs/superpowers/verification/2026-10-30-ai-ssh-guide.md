@@ -1,32 +1,32 @@
-# AI 助手 SSH 连接指引验证
+# AI Assistant SSH connection guide verification
 
-日期：2026-10-30（Asia/Tokyo）。工作区：`feat/ai-ssh-guide-20261030`，基于 `bfeb2e0`；仅实现本地软件，不发布、不安装到实体主板。
+Date: 2026-10-30 (Asia/Tokyo). Workspace:`feat/ai-ssh-guide-20261030`, based on `bfeb2e0`; Only implement local software, do not publish or install it to the physical motherboard.
 
-## 结果
+## Result
 
-- 新增真实 Edge 端到端测试先红：旧页面没有 `.overview .ai-ssh-entry`，按预期失败；证据在工作区之外 `artifacts/ai-ssh-guide-20261030/red/`。
-- 完成实现后新增浏览器测试通过。最终证据：`artifacts/ai-ssh-guide-20261030/final/browser.json` 和 `shots/`，页面异常列表为空。
-- 验证了：入口与设置子路由、定位和导航高亮；首次正常（非 dev-autologin）网页密码保存后新的 cookie/CSRF 可继续设置 SSH；不匹配的确认密码不生效；保存后密码输入清空；已有网页密码、已有 SSH、公钥登录无需重设；未知状态和服务不在运行时不显示可复制的连接；操作失败可重试；公钥登记和仅公钥登录保留；连接文字不含密码；剪贴板拒绝后可手动选择文字；PowerShell 公钥路径保留反斜杠。
-- 1440、390、320 像素宽度逐一检查无横向溢出，并目视检查桌面初始设置、手机已配置状态和第 3 步连接信息／复制回退截图。
-- 对假 robotd 的命令记录未出现 `robot.init/enable/do/head/mouth/move`。fixture 只模拟系统 SSH 状态／密码调用，公钥目录为专用临时目录；没有修改本机系统账号、SSH 服务和个人钥匙。
+- Add real Edge end-to-end test first red: the old page does not `.overview .ai-ssh-entry`, failed as expected; evidence is outside the workspace `artifacts/ai-ssh-guide-20261030/red/`.
+- After the implementation is completed, the new browser test is passed. Final evidence:`artifacts/ai-ssh-guide-20261030/final/browser.json` and `shots/`, the page exception list is empty.
+- Verified: Entrance and setting sub-routing, positioning and navigation are highlighted; new cookie/CSRF can continue to set SSH after the first normal (non-dev-autologin) web page password is saved; mismatched confirmation password does not take effect; password input is cleared after saving; existing web page password, existing SSH and public key login do not need to be reset; reproducible connections will not be displayed when the unknown state and the service are not running; if the operation fails, you can try again; public key registration and only public key login are retained; the connection text does not contain a password; you can manually select the text after the clipboard is rejected; the PowerShell public key path retains the backslash.
+- Check the 1440, 390, and 320 pixel widths one by one to see if there is no horizontal overflow, and visually check the initial settings of the desktop, the configured status of the mobile phone, and the connection information in step 3/copy the fallback screenshot.
+- Command record for fake robotd does not appear `robot.init/enable/do/head/mouth/move`. The fixture only simulates system SSH status/password calls, and the public key directory is a dedicated temporary directory; the local system account, SSH service, and personal key are not modified.
 
-## 执行命令与范围
+## Execution command and scope
 
-在 `software/studio` 下，Python 3.13，使用仓库 vendored deps：
+in `software/studio` Under Python 3.13, use repository vendored deps:
 
 ```powershell
 py -3.13 -X utf8 -I -c "import sys;sys.path[:0]=['deps','.','dev'];import unittest;unittest.main(module=None,argv=['tests','-v','tests.test_ssh_guide_e2e'])"
 ```
 
-最终 1 项通过，4.900 秒；`SSH_GUIDE_E2E_DIR` 指向上述 `final` 目录。独立只读审查者也运行并通过同一浏览器测试。
+Final 1 pass, 4.900 seconds;`SSH_GUIDE_E2E_DIR` points to the above `final` Directory. Independent read-only reviewers also run and pass the same browser test.
 
 ```powershell
 py -3.13 -X utf8 -I -c "import sys;sys.path[:0]=['deps','.','dev'];import unittest;unittest.main(module=None,argv=['tests','-v','tests.test_auth_log','tests.test_sshkeys','tests.test_helper_ssh','tests.test_http'])"
 ```
 
-144 项，117.274 秒，退出码 0，2 项 Linux 权限／符号链接检查在 Windows 上跳过。输出保留旧测试中的未关闭文件／socket ResourceWarning 和 Windows 无 `socket.AF_UNIX` 的音频后台线程异常；不是零警告声明。此次未修改音频或这些既有测试，也未声称全 Studio 测试套件通过。
+144 entries, 117.274 seconds, exit code 0, 2 Linux permission/symbolic link checks skipped on Windows. Output retains unclosed files/sockets from old tests ResourceWarning and Windows None `socket.AF_UNIX` Exception in audio background thread; not zero warning statement. No modifications were made to the audio or these existing tests, nor are the full Studio test suite claims passed.
 
-旧 SSH 卡片浏览器回归：
+The old SSH card browser is back:
 
 ```powershell
 py -3.13 -X utf8 -I -c "import sys;sys.path[:0]=['deps','.','dev'];import unittest;unittest.main(module=None,argv=['tests','-v','tests.test_commit_e2e.CommitE2E.test_01d_ssh_card_on_the_more_page'])"
@@ -36,10 +36,10 @@ node --check tests/ssh_guide_e2e.mjs
 git diff --check
 ```
 
-旧浏览器用例 1 项通过，3.216 秒；原断言无需修改。JS 语法和空白检查均通过。
+Old browser use case 1 pass, 3.216 seconds; original assertion does not need to be modified. JS syntax and whitespace checks pass.
 
-## 审查和交付限制
+## Review and delivery restrictions
 
-独立只读代码审查完成，未发现 Critical／Important／Minor 问题，复核了认证会话衔接、旧公钥操作、密码不进入连接说明、复制回退、未知状态、路由与布局。
+The independent read-only code review was completed, and no Critical/Important/Minor issues were found. The authentication session connection, old public key operation, password not entering the connection description, copy fallback, unknown status, routing and layout were reviewed.
 
-已有 2026.10.30 软件包及镜像保持原发布状态；本次没有新版本号、签名软件包、GitHub 推送或实体鸭子部署。真实主板 SSH 端到端验收尚未执行。
+The existing 2026.10.30 software packages and images remain in their original release status; there are no new version numbers, signed packages, GitHub pushes or physical duck deployments this time. Real board SSH end-to-end acceptance has not yet been performed.

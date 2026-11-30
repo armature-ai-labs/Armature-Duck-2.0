@@ -16,11 +16,11 @@ if (!document.getElementById('console-system-css')) {
   sheet.href = new URL('./console-system.css', import.meta.url).href;
   document.head.appendChild(sheet);
 }
-const MODEL_SECTIONS = [['library', '模型库'], ['bindings', '手柄按键'], ['profile', '机器档案与参数']];
-const SETTING_SECTIONS = [['network', '网络与连接'], ['account', '账号与 SSH'], ['ai', 'AI 连接'], ['battery', '电池'], ['updates', '软件更新'], ['display', '显示与关于']];
+const MODEL_SECTIONS = [['library', 'Model library'], ['bindings', 'Controller buttons'], ['profile', 'Machine files and parameters']];
+const SETTING_SECTIONS = [['network', 'Networking and Connectivity'], ['account', 'Account and SSH'], ['ai', 'AI Connect'], ['battery', 'Battery'], ['updates', 'Software update'], ['display', 'Show and About']];
 const CATEGORY_ICONS = {library:'layers',bindings:'remote',profile:'device',network:'wifi',account:'shield',ai:'message',battery:'battery',updates:'download',display:'settings'};
 function Categories({ base, items, current }) {
-  return html`<nav class="console-system-nav" aria-label=${base === 'models' ? '模型中心分类' : '系统设置分类'}>
+  return html`<nav class="console-system-nav" aria-label=${base === 'models' ? 'Model Center Classification' : 'System settings classification'}>
     ${items.map(([key, label]) => html`<a href=${`#/${base}/${key}`} class=${key === current ? 'active' : ''} aria-current=${key === current ? 'page' : undefined}><${Icon} name=${CATEGORY_ICONS[key]} size=${15} />${label}</a>`)}
   </nav>`;
 }
@@ -34,8 +34,8 @@ export function ConsoleModels({ section = 'library', api, csrf, link, live, tune
   </div>`;
 }
 function NetworkSettings({ st, link }) {
-  if (!st?.net?.known) return html`<section class="board console-unavailable"><h2>网络与连接</h2>
-    <p>当前设备未提供配网服务。已有的中控连接仍可使用。</p></section>`;
+  if (!st?.net?.known) return html`<section class="board console-unavailable"><h2>Networking and Connectivity</h2>
+    <p>The current device does not provide network distribution services. Existing central control connections can still be used.</p></section>`;
   return html`<div class="console-settings-stack"><${DuckAddresses} net=${st.net} /><${WifiSettings} net=${st.net} link=${link} /></div>`;
 }
 export function ConsoleSettings({ section = 'network', api, csrf, link, st, tune }) {
@@ -43,10 +43,10 @@ export function ConsoleSettings({ section = 'network', api, csrf, link, st, tune
   // Conditional VNodes ensure visiting one category does not request every service.
   const body = current === 'network' ? html`<${NetworkSettings} st=${st} link=${link} />`
     : current === 'account' ? html`<${AccountSettings} api=${api} st=${st} />`
-    : current === 'ai' ? st?.auth?.has_password === false ? html`<section class="board console-unavailable"><h2>AI 文字连接</h2><p>设置网页登录密码后，可以管理连接和文字试聊。</p><a class="btn primary" href="#/settings/account">设置登录密码</a></section>` : html`<${AiSettings} api=${api} />`
+    : current === 'ai' ? st?.auth?.has_password === false ? html`<section class="board console-unavailable"><h2>AI Text link</h2><p>After setting the web login password, you can manage connections and text chats.</p><a class="btn primary" href="#/settings/account">Set login password</a></section>` : html`<${AiSettings} api=${api} />`
     : current === 'battery' ? html`<${BatterySettings} link=${link} st=${st} />`
     : current === 'updates' ? html`<${UpdateSettings} api=${api} csrf=${csrf} />`
-    : html`<div class="console-settings-stack"><${DisplaySettings} /><section class="board console-about"><h2>关于中控</h2><p>Microduck Studio · 设备网页控制台</p></section></div>`;
+    : html`<div class="console-settings-stack"><${DisplaySettings} /><section class="board console-about"><h2>About Zhongkong</h2><p>Microduck Studio · Device web console</p></section></div>`;
   return html`<div class="console-system console-system-settings"><${Categories} base="settings" items=${SETTING_SECTIONS} current=${current} />
     <div class="console-system-content">${body}</div></div>`;
 }

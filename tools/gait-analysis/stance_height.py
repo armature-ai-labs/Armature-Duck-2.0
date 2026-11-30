@@ -1,5 +1,5 @@
-"""撑地腿把机身撑多高：撑地时「躯干原点到撑地脚最低点」的竖直距离（IMU 转正），实际 vs 目标，左右分开。
-撑得越矮（比目标塌得越多），对侧迈步脚就越早落地、越抬不起来。"""
+"""How high the ground support legs support the fuselage: the vertical distance from ”the origin of the torso to the lowest point of the support legs” when supporting the ground.(IMU regularized), actual vs Target, left and right separated.
+The shorter you stand (the more you collapse than the target), the sooner the contralateral stepping foot will hit the ground and the harder it will be to lift it up.."""
 import os
 import sys
 import numpy as np
@@ -24,7 +24,7 @@ for spec in sys.argv[2:]:
     held, walk = fc.load(src)
     if held:
         h = [zmin(q, fc.level(g)) for q, _, g in held[-150:]]
-        print(f'\n## {name}  站 HOME：左腿撑高 {-np.mean([x["left"] for x in h]):.1f} mm  右腿 {-np.mean([x["right"] for x in h]):.1f} mm')
+        print(f'\n## {name}  Station HOME: Hold your left leg high {-np.mean([x["left"] for x in h]):.1f} mm  Right leg {-np.mean([x["right"] for x in h]):.1f} mm')
     else:
         print(f'\n## {name}')
     A = []; T = []
@@ -34,4 +34,4 @@ for spec in sys.argv[2:]:
     for s in fc.SIDES:
         i = np.flatnonzero(st == s)
         a = -np.array([A[k][s] for k in i]); t = -np.array([T[k][s] for k in i])
-        print(f'  {fc.CN[s][0]}腿撑地 占走路时间 {len(i)/len(A)*100:3.0f}%   撑高 实际 中位 {np.median(a):5.1f} mm（最低 5% {np.percentile(a,5):5.1f}）  目标 {np.median(t):5.1f} mm   比目标塌 {np.median(t-a):4.1f} mm')
+        print(f'  {fc.CN[s][0]}Legs on the ground Accounting for walking time {len(i)/len(A)*100:3.0f}%   Support high Actual Median {np.median(a):5.1f} mm(lowest 5% {np.percentile(a,5):5.1f})  Target {np.median(t):5.1f} mm   Falling short of target {np.median(t-a):4.1f} mm')

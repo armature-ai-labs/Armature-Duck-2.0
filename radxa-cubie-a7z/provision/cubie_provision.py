@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""开机配网：没连上已保存的 Wi-Fi 就开热点，手机打开页面把家里的网填进来。
+"""Power on and configure the network: the saved data is not connected Wi-Fi Just turn on the hotspot, open the page on your phone and fill in your home network..
 
-没有已保存的 Wi-Fi 时马上开热点。有已保存的网时先等 45 秒，连上就保持安静。
-页面提交后先挡住自己 90 秒，再关掉热点去连接；失败就把热点开回来。
+None saved Wi-Fi Turn on the hotspot immediately. Wait until there is a saved network 45 seconds, keep quiet when connected.
+Block yourself first after submitting the page 90 seconds, then turn off the hotspot to connect; if failed, turn the hotspot back on.
 """
 
 import html
@@ -31,7 +31,7 @@ _servers = []
 
 
 def decide(now, boot_at, saved, lan_ip, hold_until):
-    """返回 hold、client、hotspot、wait 之一。"""
+    """Back hold, client, hotspot, wait one."""
     if lan_ip:
         return "client"
     if hold_until is not None and now < hold_until:
@@ -45,12 +45,12 @@ def decide(now, boot_at, saved, lan_ip, hold_until):
 
 def validate(ssid, password):
     if not isinstance(ssid, str) or not ssid.strip():
-        return "要填 Wi-Fi 名字"
+        return "To be filled in Wi-Fi name"
     ssid = ssid.strip()
     if len(ssid) > 32 or any(ch in ssid for ch in "\r\n\x00"):
-        return "Wi-Fi 名字不对"
+        return "Wi-Fi Wrong name"
     if password and (len(password) < 8 or len(password) > 63 or any(ch in password for ch in "\r\n\x00")):
-        return "密码留空，或者填 8 到 63 位"
+        return "Leave the password blank or fill it in 8 Arrive 63 Bit"
     return ""
 
 
@@ -68,7 +68,7 @@ def hotspot_ssid():
 
 
 CAPTIVE_API = b'{"captive":true,"user-portal-url":"http://10.42.0.1/"}'
-CAPTIVE_CONF = """# 配网热点把所有域名指到本机，手机连上后会弹出页面。
+CAPTIVE_CONF = """# The distribution network hotspot points all domain names to the local machine, and a page will pop up after the mobile phone is connected..
 address=/#/10.42.0.1
 dhcp-option=114,http://10.42.0.1/captive-api
 """
@@ -79,7 +79,7 @@ def run(args, timeout):
     try:
         done = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return 124, "", "超时"
+        return 124, "", "Timeout"
     except OSError as exc:
         return 127, "", str(exc)
     return done.returncode, done.stdout, done.stderr
@@ -250,8 +250,8 @@ def connect_worker(device, ssid, password):
             clear_error()
             print("joined %s at %s" % (ssid, ip), flush=True)
             return
-        reason = " ".join(err.split())[:180] or "没有拿到地址"
-        write_error("没连上「%s」：%s" % (ssid, reason))
+        reason = " ".join(err.split())[:180] or "Did not get address"
+        write_error("Not connected‘%s’: %s" % (ssid, reason))
         print("join failed", ssid, flush=True)
         run(["nmcli", "connection", "up", HOTSPOT_CON], 30)
     finally:
@@ -286,11 +286,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path.split("?", 1)[0] != "/connect":
-            self._send(404, "text/plain; charset=utf-8", "没有这个页面".encode())
+            self._send(404, "text/plain; charset=utf-8", "There is no such page".encode())
             return
         length = int(self.headers.get("Content-Length", "0") or "0")
         if length > 4096:
-            self._send(413, "text/plain; charset=utf-8", "内容太长".encode())
+            self._send(413, "text/plain; charset=utf-8", "Content is too long".encode())
             return
         raw = self.rfile.read(length).decode("utf-8", "replace")
         form = parse_qs(raw, keep_blank_values=True)
@@ -301,14 +301,14 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, "text/html; charset=utf-8", page(problem).encode())
             return
         if not _connect_lock.acquire(blocking=False):
-            self._send(200, "text/html; charset=utf-8", result_page("正在连接，等这一次做完再试。").encode())
+            self._send(200, "text/html; charset=utf-8", result_page("Connecting, wait until this time is completed and try again..").encode())
             return
         write_hold(time.time() + HOLD_SEC)
         threading.Thread(
             target=_finish_connect, args=(wifi_device(), ssid, password), daemon=True).start()
         self._send(200, "text/html; charset=utf-8", result_page(
-            "板子要关掉热点，去连「" + ssid + "」。手机会断开，这是正常的。"
-            "如果大约一分钟后热点又出现，重新打开这个页面，红字会写没连上的原因。").encode())
+            "The board needs to turn off the hotspot, go and connect‘" + ssid + "’.The phone will disconnect, this is normal."
+            "If the hotspot appears again after about a minute, reopen this page and the reason why it was not connected will be written in red..").encode())
 
     def log_message(self, fmt, *args):
         return
@@ -335,9 +335,9 @@ def page(banner=""):
     notice = "<p class='bad'>" + html.escape(error) + "</p>" if error else ""
     ssid = html.escape(hotspot_ssid())
     return """<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>给板子配网</title>
+<title>Assign network to the board</title>
 <style>
 body { font: 18px/1.45 sans-serif; margin: 1.2rem; color: #172018; background: #f4f7f2; }
 h1 { font-size: 1.6rem; margin: 0 0 .4rem; }
@@ -347,21 +347,21 @@ button { font: inherit; padding: .8rem 1rem; margin-top: .8rem; }
 .bad { color: #8d1d1d; }
 ul { padding-left: 1.1rem; }
 </style></head><body>
-<h1>给板子配网</h1>
-<p>热点是 {{SSID}}，不用密码。手机提示没网时选保持连接。</p>
+<h1>Assign network to the board</h1>
+<p>The hot spot is {{SSID}}, No password required. When the mobile phone prompts that there is no network connection, choose to stay connected..</p>
 {{NOTICE}}
 <form method="post" action="/connect">
-<label>Wi-Fi 名字<input name="ssid" maxlength="32" required autocomplete="off"></label>
-<label>密码<input name="password" type="password" maxlength="63" autocomplete="off"></label>
-<button type="submit">连接</button>
+<label>Wi-Fi name<input name="ssid" maxlength="32" required autocomplete="off"></label>
+<label>Password<input name="password" type="password" maxlength="63" autocomplete="off"></label>
+<button type="submit">Connect</button>
 </form>
-<h2>附近的网络</h2>
-<ul id="nets"><li>正在看附近的网络…</li></ul>
+<h2>Nearby networks</h2>
+<ul id="nets"><li>Looking at nearby networks…</li></ul>
 <script>
 fetch("/scan.json").then(r => r.json()).then(rows => {
   const ul = document.getElementById("nets");
   ul.innerHTML = "";
-  if (!rows.length) { ul.innerHTML = "<li>没扫到，直接把名字写在上面。</li>"; return; }
+  if (!rows.length) { ul.innerHTML = "<li>I didn’t scan it, so I just wrote my name on it..</li>"; return; }
   rows.forEach(row => {
     const li = document.createElement("li");
     const b = document.createElement("button");
@@ -371,16 +371,16 @@ fetch("/scan.json").then(r => r.json()).then(rows => {
     li.appendChild(b);
     ul.appendChild(li);
   });
-}).catch(() => { document.getElementById("nets").innerHTML = "<li>没扫到，直接把名字写在上面。</li>"; });
+}).catch(() => { document.getElementById("nets").innerHTML = "<li>I didn’t scan it, so I just wrote my name on it..</li>"; });
 </script>
 </body></html>""".replace("{{SSID}}", ssid).replace("{{NOTICE}}", notice)
 
 
 def result_page(text):
     return """<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>正在连接</title>
+<title>Connecting</title>
 <style>body { font: 18px/1.45 sans-serif; margin: 1.2rem; }</style></head>
 <body><p>""" + html.escape(text) + """</p></body></html>"""
 

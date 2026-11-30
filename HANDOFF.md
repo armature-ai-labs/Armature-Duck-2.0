@@ -1,6 +1,6 @@
 # Armature Duck 2.0 (Indie Duck) — AI Agent & Developer Handoff Document
 
-> **FOR ANY CLOUD LLM / AI AGENT (Claude, ChatGPT, Gemini, Antigravity, Cursor, etc.):**  
+> **FOR ANY CLOUD LLM / AI AGENT (Claude, ChatGPT, Gemini, Antigravity, Cursor, etc.):**
 > Read this document first! It provides the complete context, architectural ground truth, hardware inventory, network coordinates, and immediate next tasks for the **Armature Duck 2.0** project. You can immediately continue development and testing without asking introductory questions.
 
 ---
@@ -11,9 +11,9 @@
 - **GitHub Repository**: [`https://github.com/armature-ai-labs/Armature-Duck-2.0`](https://github.com/armature-ai-labs/Armature-Duck-2.0)
 - **Official Firmware Repository**: [`https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware`](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware)
 - **Official Release (v2.0.0)**: [`v2.0.0 Release with 795MB Image`](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware/releases/tag/v2.0.0)
-- **Author & Creator**: **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))  
+- **Author & Creator**: **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))
   Email: `roniejosephv@gmail.com`
-- **Publishing Organization**: **[Armature AI Labs](https://github.com/armature-ai-labs)** (`armature-ai-labs`)  
+- **Publishing Organization**: **[Armature AI Labs](https://github.com/armature-ai-labs)** (`armature-ai-labs`)
   Website: [https://armatureailabs.com](https://armatureailabs.com)
 - **Upstream Origin**: Open-source [Microduck](https://pollen-robotics.com/microduck/) replica project originally initiated by [fanhao375](https://github.com/fanhao375/microduck-replica).
 
@@ -124,7 +124,7 @@ Armature-Duck-2.0/
 ├── GETTING_STARTED.md                            # End-to-end builder quickstart
 ├── AUTHORS.md                                    # Ronie Joseph & Armature AI Labs attribution
 ├── README.md                                     # English repository overview
-├── README.zh-CN.md                               # Alternate Chinese translation
+├── README.reference.md                               # Alternate Chinese translation
 ├── BOM.md                                        # English Bill of Materials
 ├── BOM/
 │   └── Microduck_Replica_Electronics_BOM.xlsx    # Full 4-sheet Excel engineering BOM

@@ -109,17 +109,17 @@ def motion_lease(marker=UPDATE_MARKER,lock=None):
         if descriptor is not None:os.close(descriptor)
 
 
-# ---------------- 语音能做的动作 ----------------
-# 名字跟手机中控 web/m/actions.js 保持一致：板载这条路的识别结果（audio.last.command）
-# 直接就是这里的键，页面拿去查 CMD_CN 显示中文。
+# ---------------- Actions that can be done with voice ----------------
+# Name and mobile phone central control web/m/actions.js Keep it consistent: Onboard recognition results of this road(audio.last.command)
+# Just click the key here and check the page. CMD_CN Display Chinese.
 SKILL_COMMANDS = {'roulade': 'roulade', 'ground_pick': 'ground_pick'}   # robot.do {skill}
 SOUND_COMMANDS = {'chirp': 'chirp', 'greet': 'greet'}                   # robot.sound {tag}
-HEAD_COMMANDS = ('nod', 'shake', 'tilt')                                # robot.head 通知
+HEAD_COMMANDS = ('nod', 'shake', 'tilt')                                # robot.head Notification
 ALL_COMMANDS = ('sit', 'stand', 'walk', 'stop', 'roulade', 'ground_pick',
                 'chirp', 'greet', 'nod', 'shake', 'tilt')
 
-# 用户在 Studio「模型」页上传的裸 ONNX：指令名 → robotd 技能名（custom_xxxxxxxx）。
-# 模型库就在本机的 state 目录；读不到就当没有，别让语音整条挂掉。
+# The user is Studio‘Nude uploaded on ”Model” page ONNX: command name → robotd Skill name(custom_xxxxxxxx).
+# The model library is on this machine state Directory; if you can’t read it, just pretend it doesn’t exist. Don’t let the entire voice line fail..
 CUSTOM_MODELS = Path('/var/lib/microduck-studio/models')
 _CUSTOM_TTL_S = 1.0
 _custom_cache = {'at': -1e9, 'value': {}}
@@ -157,18 +157,18 @@ def custom_skills():
         _custom_cache['value'] = found
     return dict(found)
 
-# 点头 / 摇头 / 歪头的幅度和快慢：照搬手柄页 studio/pad_combo.py 的取值（那里标了「推测，要上机核」）。
-# 头的指令进的是策略的观测，不直接写舵机，所以幅度是「意向」不是角度。
-HEAD_TICK_S = 0.04                       # 25 Hz，跟 pad_combo.TICK_S 一样
+# nod / shake head / The amplitude and speed of head tilt: copy the controller page studio/pad_combo.py The value of (there is marked ”speculation, need to be verified on the computer”)’).
+# The head command enters the observation of the policy and does not write the servo directly, so the amplitude is the ”intention” and not the angle..
+HEAD_TICK_S = 0.04                       # 25 Hz, Follow pad_combo.TICK_S Same
 NOD_AMP, NOD_PERIOD_S, NOD_TIMES = 0.5, 0.7, 2
 SHAKE_AMP, SHAKE_PERIOD_S, SHAKE_TIMES = 0.6, 0.8, 2
 TILT_AMP, TILT_S, TILT_RAMP_S = 0.4, 1.2, 0.25
 HEAD_ZERO = {'neck_pitch': 0.0, 'head_pitch': 0.0, 'head_yaw': 0.0, 'head_roll': 0.0}
 
-# robot.enable 只是收下「启动策略」的请求：fork robotd 的原话是 "the policy starts when it is ready"，
-# 真正的启动在控制循环里做。刚站起来时 IMU 还在收敛，home_start_guard 会连续拒几次
-# （不能进入保持：正在确认实际 HOME 和直立姿态…；舵机反馈不完整或不新鲜…）。
-# 所以发一次不算数：在窗口里反复确认 policy_enabled，失败时把主程序给的原因原样报出来。
+# robot.enable Just accept the request for ”Start Strategy”: fork robotd The original words are "the policy starts when it is ready",
+# The real startup is done in the control loop. When I first stood up IMU Still converging, home_start_guard Will be rejected several times in a row
+# (Unable to enter hold: Confirming actual HOME and upright attitude...; servo feedback is incomplete or stale…).
+# So sending once does not count: confirm repeatedly in the window policy_enabled, When failure occurs, report the reason given by the main program as it is..
 POLICY_START_S = 3.0
 POLICY_RETRY_S = 0.5
 _POLICY_SETTLING = ('不能进入保持', '确认实际 HOME', '实际 HOME', '关节实际位置', '舵机反馈',
@@ -176,12 +176,12 @@ _POLICY_SETTLING = ('不能进入保持', '确认实际 HOME', '实际 HOME', '�
 
 
 def _policy_settling(reason):
-    """这个拒绝是不是「还在等姿态 / 反馈稳定」——值得过一会儿再试。别的（没装策略、更新）立刻报。"""
+    """Is this rejection “still waiting for a gesture?” / Feedback is stable” – worth trying again after a while. Others (no policy or updates installed) will be reported immediately."""
     return any(word in reason for word in _POLICY_SETTLING)
 
 
 def _policy_refusal(bus):
-    """主程序为什么没把策略开起来：busStatus 的 last_enable_refusal / home_start_guard.reason。"""
+    """Why didn’t the main program enable the policy?: busStatus of last_enable_refusal / home_start_guard.reason."""
     if not isinstance(bus, dict):
         return None
     why = bus.get('last_enable_refusal')
@@ -196,7 +196,7 @@ def _policy_refusal(bus):
 
 
 def head_seconds(command):
-    """这个头部动作要做多久（秒）。"""
+    """How long does this head movement take (seconds)."""
     if command == 'nod':
         return NOD_PERIOD_S * NOD_TIMES
     if command == 'shake':
@@ -207,7 +207,7 @@ def head_seconds(command):
 
 
 def head_frame(command, t):
-    """第 t 秒头应该在哪（照 pad_combo.head_at）。不是头部动作返回 None。"""
+    """No. t Where should the second head be (photo pad_combo.head_at).Not a head action return None."""
     if command == 'nod':
         pitch = NOD_AMP * math.sin(2 * math.pi * t / NOD_PERIOD_S)
         return {'neck_pitch': 0.0, 'head_pitch': pitch, 'head_yaw': 0.0, 'head_roll': 0.0}
@@ -222,33 +222,33 @@ def head_frame(command, t):
     return None
 
 
-# 同一句「站起来」实测有时只有 0.54，动作仍要求整段匹配。
+# In actual testing, the same sentence ”stand up” sometimes only 0.54, The action still requires the entire segment to match.
 MIN_CONFIDENCE = 0.50
 
 EXACT = {
     '坐下': 'sit', '坐下来': 'sit', '坐': 'sit',
     '站起来': 'stand', '站起': 'stand', '起立': 'stand', '起来': 'stand', '站': 'stand',
-    # 识别步进口令，给出换用手机或手柄的提示；板载语音没有方向盘租约。
+    # Recognize the step command and give prompts to switch to a mobile phone or controller; the onboard voice does not have a steering wheel lease.
     '走一小步': 'walk', '走一步': 'walk', '向前走': 'walk', '往前走': 'walk', '走': 'walk',
     '停': 'stop', '停下': 'stop', '停下来': 'stop', '停住': 'stop', '站住': 'stop', '停步': 'stop',
-    # 技能：robot.do {skill}。要站好、策略在跑才做（手柄页的规矩），做不成会原样报理由
+    # Skill: robot.do {skill}.You must stand well and do it only when the policy is running (rules on the controller page). If you fail to do it, you will be given the same reason.
     '前滚翻': 'roulade', '翻跟头': 'roulade', '翻个跟头': 'roulade', '打个滚': 'roulade',
     '滚一个': 'roulade', '前翻': 'roulade', '滚翻': 'roulade', '翻身': 'roulade', '打滚': 'roulade',
     '低头捡东西': 'ground_pick', '捡东西': 'ground_pick', '低头捡': 'ground_pick',
     '捡个东西': 'ground_pick', '捡一下东西': 'ground_pick', '低头': 'ground_pick',
-    # 叫一声：robot.sound {tag}。不动关节，卸力时也能叫（robotd main.rs:4300-4307）
-    # 「叫一下」会被「一下」剥成「叫」，所以单字也要认
+    # Call out: robot.sound {tag}.Even if the joints are not moving, you can scream when unloading force.(robotd main.rs:4300-4307)
+    # ‘”Brief” will be peeled off as ”Browse”, so the single word must also be recognized.
     '叫一声': 'chirp', '叫一下': 'chirp', '叫叫': 'chirp', '嘎一声': 'chirp',
     '嘎一下': 'chirp', '叫唤': 'chirp', '叫': 'chirp',
     '打招呼': 'greet', '打个招呼': 'greet', '问好': 'greet', '问个好': 'greet',
-    # 点头 / 摇头 / 歪头：robot.head 通知，按顺序发完再回正（头是锁存的，不回正就一直歪着）
+    # nod / shake head / tilt head: robot.head Notice, send it in order and then straighten it (the head is latched, it will keep tilting if not straightened))
     '点头': 'nod', '点点头': 'nod', '点一下头': 'nod', '点个头': 'nod',
     '摇头': 'shake', '摇摇头': 'shake', '摇一下头': 'shake', '摇个头': 'shake',
     '歪头': 'tilt', '歪歪头': 'tilt', '歪一下头': 'tilt', '歪个头': 'tilt', '歪脑袋': 'tilt',
 }
 
 NEGATIVE_WORDS = ('不', '别', '甭', '勿')
-# 「复读 坐下」「他说 站起来」是把指令当话转述，不是在命令
+# ‘Repeat Sit down” he said ”Stand up” is a paraphrase of the instruction, not an order.
 QUOTED_PREFIXES = ('复读', '他说', '她说', '我说', '你说')
 SEQUENCE_WORDS = ('再', '然后', '接着', '之后')
 ADDRESSES = ('小鸭子', '鸭子', '鸭鸭')
@@ -256,7 +256,7 @@ MAX_COMMANDS_PER_UTTERANCE = 3
 
 
 def _squash(text):
-    """把「起立起立起立」压成「起立」。实测连着说两遍会被端点检测并成一句。"""
+    """Change ”stand up, stand up, stand up” to ”stand up”. In actual measurement, if you say it twice in a row, it will be detected by the endpoint and merged into one sentence.."""
     while len(text) > 2:
         shrunk = False
         for cut in range(2, len(text) // 2 + 1):
@@ -276,7 +276,7 @@ def _match_clause(text):
         return None
     for phrase in (text, text.removesuffix('一下')):
         phrase = _squash(phrase)
-        # 单独的「鸭」也是称呼。它后面只接受完整的内置口令。
+        # ”Duck” alone is also a title. It only accepts the complete built-in password afterwards.
         command = EXACT.get(phrase) or EXACT.get(phrase.removeprefix('鸭').removeprefix('请'))
         if command:
             return command
@@ -286,13 +286,13 @@ def _match_clause(text):
 
 
 def parse_command(text, confidence):
-    """一段文字 → 一个动作（认不出返回 None）。"""
+    """A paragraph of text → An action (return not recognized) None)."""
     commands = parse_commands(text, confidence)
     return commands[0] if len(commands) == 1 else None
 
 
 def parse_commands(text, confidence):
-    """允许用称呼分隔完整口令。任何一段未认清，整次不执行。"""
+    """Allow full passwords to be separated by salutations. If any section is not recognized clearly, the entire process will not be executed.."""
     if (not isinstance(text, str) or not isinstance(confidence, (int, float))
             or not math.isfinite(confidence) or confidence < MIN_CONFIDENCE):
         return []
@@ -301,7 +301,7 @@ def parse_commands(text, confidence):
             or re.search(r'''unk|["'“”‘’「」『』?？]''', text, re.IGNORECASE)):
         return []
     clauses = re.split('|'.join(ADDRESSES), text)
-    # 称呼可在开头或结尾出现。两个称呼之间缺少口令则拒绝。
+    # The title can appear at the beginning or at the end. Reject if there is no password between the two titles..
     if not clauses[0]:
         clauses = clauses[1:]
     if clauses and not clauses[-1]:
@@ -319,11 +319,11 @@ def parse_commands(text, confidence):
 
 
 class RobotClient:
-    """robotd 的 JSON-RPC。请求（init / enable / do / sound / stop / policies / busStatus）走 call，
-    每次新开一条连接、等回话；通知（head / move / mouth）走 notify，一条常驻连接、写完就走。
+    """robotd of JSON-RPC.Request(init / enable / do / sound / stop / policies / busStatus)Go call,
+    Open a new connection each time and wait for a reply; notification(head / move / mouth)Go notify, A permanent connection, leave after writing..
 
-    通知不带 id、也不回话（duck-ipc-proto lib.rs:522-529），拿 call 去发会一直等到超时——
-    点头每帧卡 1.5 秒，整个动作就没法做了。跟 Studio 的 RobotPort 一个做法。
+    Notification not included id, No reply either(duck-ipc-proto lib.rs:522-529), take call Going to send hair will wait until timeout.——
+    Nod every frame card 1.5 In seconds, the entire movement becomes impossible. follow Studio of RobotPort An approach.
     """
 
     def __init__(self, path='/run/robotd.sock', timeout=1.5, opener=None):
@@ -333,7 +333,7 @@ class RobotClient:
         self._notify_lock = threading.Lock()
 
     def notify(self, method, params=None):
-        """发一条通知：断了就丢掉这条连接重连一次，第二次还不行才抛。"""
+        """Send a notification: if the connection is disconnected, discard it and reconnect it. If it fails the second time, throw it away.."""
         line = (json.dumps({'jsonrpc': '2.0', 'method': method, 'params': params or {}},
                            separators=(',', ':')) + '\n').encode()
         with self._notify_lock:
@@ -341,7 +341,7 @@ class RobotClient:
                 try:
                     if self._notify_socket is None:
                         client = self._opener()
-                        self._notify_socket = client   # 先挂上：连不上时 _close_notify 也收得掉
+                        self._notify_socket = client   # Hang up first: when unable to connect _close_notify You can also take it away
                         client.settimeout(self.timeout)
                         client.connect(self.path)
                     self._notify_socket.sendall(line)
@@ -379,9 +379,9 @@ class RobotClient:
 
 
 class PostureCommands:
-    """语音能做的一切：坐 / 站 / 走一小步 / 停 / 前滚翻 / 低头捡 / 叫一声 / 打招呼 / 点头 / 摇头 / 歪头。
+    """Everything Voice Can Do: Sit / Station / Take a small step / Stop / Forward roll / Lower your head and pick it up / Call out / Say hello / nod / shake head / tilt head.
 
-    类名沿用旧名字，避免动 import 和既有测试。
+    Use the old name for the class name to avoid changing it. import and existing tests.
     """
     def __init__(self, robot, timeout=5, sleep=time.sleep,guard=updates_allowed,lease=motion_lease,
                  clock=time.monotonic):
@@ -399,14 +399,14 @@ class PostureCommands:
         return policies, bus
 
     def _require_driving(self, policies, bus, request=None, allowed=None):
-        """技能、头部动作的前置：站着、上着劲、回过中、策略在跑。
+        """Preposition of skills and head movements: standing, working hard, returning, and running strategies.
 
-        跟手柄页的 need_drive 一致（studio/pad_drive.py:1592-1603）；头的指令进的是策略的观测，
-        策略没在跑时发了也不动（pad_combo.py 文件头）。
+        With the handle page need_drive consistent(studio/pad_drive.py:1592-1603); The header command is for policy observation.,
+        The policy does not move even if it is sent while running.(pad_combo.py File header).
 
-        站好、上劲、回过中之后策略往往还是停的；以前要人工点「开始走策略」。
-        这时跟那个按钮用同一套 stop → enable 自己把策略开起来，开不起来才报错，
-        理由原样报给手机页。坐着 / 没上劲 / 没回过中仍然直接拒绝。
+        After standing well, getting motivated, and returning to the middle, the policy often still stops; in the past, you had to manually click ”Start Strategy”’.
+        Use the same set as that button at this time stop → enable Enable the policy yourself, and only report an error if it cannot be enabled.,
+        Report the reason as it is to the mobile page. sitting / Not motivated / Still rejected without reply.
         """
         torque = bus.get('native', {}).get('torque_state_confirmed') is True
         homed = policies.get('homed') is True or bus.get('homed') is True
@@ -420,13 +420,13 @@ class PostureCommands:
             self._ensure_policy(request, allowed or (lambda: True))
 
     def _ensure_policy(self, request, allowed):
-        """站起来之后把「走策略」自己开起来（等同手机页的「开始走策略」按钮）。
+        """After standing up, turn on ”Play Strategy” by yourself (equivalent to the ”Start Strategy” button on the mobile page).
 
-        robot.enable 的回执不代表策略真的启动了：fork robotd 会先把请求收下，等 IMU 收敛后
-        才在控制循环里启动；站姿 / 反馈还没稳定时它连续拒（不能进入保持：…）。所以这里在
-        一个窗口里反复 enable + 回读 policy_enabled，可恢复的拒绝就再等一会儿；窗口用完仍
-        没起来，就把主程序给的原因（last_enable_refusal / home_start_guard.reason）原样报出去，
-        让用户知道要回 HOME、扶正。
+        robot.enable The receipt does not mean that the policy has actually been activated.: fork robotd Will accept the request first and wait. IMU After convergence
+        Only started in the control loop; standing position / It continues to reject when the feedback has not stabilized (cannot enter hold:...). So here it is
+        Repeatedly in a window enable + Read back policy_enabled, Recoverable rejection just wait a while; the window is still running out
+        The reason why I gave the main program before I got up(last_enable_refusal / home_start_guard.reason)Report it as is,
+        Let the user know that they want to return HOME, Righting.
         """
         deadline = self.clock() + POLICY_START_S
         next_try, last, bus = 0.0, None, None
@@ -451,11 +451,11 @@ class PostureCommands:
             self.sleep(0.1)
 
     def _play_head(self, command, allowed):
-        """发一串 robot.head 通知把点头 / 摇头 / 歪头做完，结束时一定回正。
+        """Send a string robot.head Notice nods / shake head / After tilting your head, you must straighten up at the end..
 
-        robot.head 是通知（不回话），走 RobotClient.notify；它的目标也不过期
-        （fork robotd intents.rs:569-588，最后一次发的值一直留着），所以「做完」「被打断」
-        「出错」三条路都要补一次全 0，否则头就一直歪着。
+        robot.head It’s a notification (no reply), let’s go RobotClient.notify; Its goals don’t expire either
+        (fork robotd intents.rs:569-588, The value sent last time is kept), so ”finished” and ”interrupted”’
+        ‘An error occurred. All three paths must be completed at once. 0, Otherwise, the head will always be tilted.
         """
         total = max(0.2, float(head_seconds(command)))
         start = self.clock()
@@ -469,13 +469,13 @@ class PostureCommands:
                 self.robot.notify('robot.head', head_frame(command, elapsed) or dict(HEAD_ZERO))
                 left = total - (self.clock() - start)
                 if left <= 1e-6:
-                    # 到点了。留一微秒的余量：剩下的时间小到浮点加不上去时，sleep(0) 会让
-                    # elapsed 永远差一点、死循环（真机时钟和测试的假时钟都会这样）。
+                    # It’s time. Leave a margin of one microsecond: when the remaining time is too small to be added to the floating point, sleep(0) will let
+                    # elapsed Always a little bit close, endless loop (this will happen to both the real machine clock and the fake clock tested)).
                     break
                 self.sleep(min(HEAD_TICK_S, left))
             return {'accepted': True, 'head': command}
         finally:
-            # 回正不看 allowed：头已经动了，必须收回去
+            # Return to normal and don’t look at it allowed: The head has moved and must be taken back
             try:
                 self.robot.notify('robot.head', dict(HEAD_ZERO))
             except OSError:
@@ -510,27 +510,27 @@ class PostureCommands:
                 if result.get('accepted') is not True:
                     raise RuntimeError(str(result.get('reason', method + ' was refused')))
 
-            # 叫一声 / 打招呼：robot.sound 不动关节，卸力着也能叫（robotd main.rs:4300-4307）。
-            # 标 quiet：做完不再补一声「收到了」的提示音，不然叫一声会连着响两下。
+            # Call out / Say hello: robot.sound You can scream even if you don’t move your joints and take off the force.(robotd main.rs:4300-4307).
+            # Standard quiet: Don’t make another “received” sound when you’re done, otherwise it will sound twice in a row..
             if command in SOUND_COMMANDS:
                 request('robot.sound', {'tag': SOUND_COMMANDS[command]})
                 return {'accepted': True, 'sound': SOUND_COMMANDS[command], 'quiet': True}
 
-            # 技能（前滚翻 / 低头捡东西）：跟手柄页的技能按钮一个规矩，站好、策略在跑才做
+            # Skill (forward roll / Lower your head to pick up something): Follow the same rules as the skill buttons on the controller page, stand still and run with policy.
             if command in SKILL_COMMANDS:
                 self._require_driving(policies, bus, request, allowed)
                 skill = SKILL_COMMANDS[command]
                 request('robot.do', {'skill': skill})
                 return {'accepted': True, 'skill': skill}
 
-            # 自定义 ONNX 技能：跟内置技能一个规矩（站好、策略在跑才做）
+            # Custom ONNX Skills: follow the same rules as the built-in skills (stand still and make strategies while running))
             if command in custom:
                 self._require_driving(policies, bus, request, allowed)
                 skill = custom[command]
                 request('robot.do', {'skill': skill})
                 return {'accepted': True, 'skill': skill}
 
-            # 点头 / 摇头 / 歪头：robot.head 通知一路发完，最后一定回正（见 _play_head）
+            # nod / shake head / tilt head: robot.head The notification is sent all the way and will be corrected in the end (see _play_head)
             if command in HEAD_COMMANDS:
                 self._require_driving(policies, bus, request, allowed)
                 return self._play_head(command, allowed)

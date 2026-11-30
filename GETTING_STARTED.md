@@ -64,7 +64,7 @@ All components are standard, open, and readily procurable:
    - Printable STLs and Bambu Studio 3MF projects are available in the [CAD & Print repository](https://github.com/fanhao375/microduck-replica-cad).
    - Recommended Material: **PETG** or **PLA-CF** for structural strength and thermal stability.
 2. **Mechanical Assembly**:
-   - Follow the step-by-step [Assembly Manual](https://github.com/fanhao375/microduck-replica-cad/blob/master/安装说明书/microduck装配安装说明书.pdf) and assembly drawings in [`assembly-drawings/`](assembly-drawings/).
+   - Follow the step-by-step [Assembly Manual](https://github.com/fanhao375/microduck-replica-cad/blob/master/%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6/microduck%E8%A3%85%E9%85%8D%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf) and assembly drawings in [`assembly-drawings/`](assembly-drawings/).
    - Install brass heat-set threaded inserts using a soldering iron with a clean tip.
    - Assemble the kinematic leg linkages, ensuring smooth, unbinding rotation at every joint.
 
@@ -164,7 +164,7 @@ python3 -I run_tests.py
 
 ## Author & Lead Maintainer
 
-- **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))  
+- **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))
   *Lead Systems Developer & Creator* · [roniejosephv@gmail.com](mailto:roniejosephv@gmail.com)
 - Published under **[Armature AI Labs](https://github.com/armature-ai-labs)** ([armature-ai-labs](https://github.com/armature-ai-labs))
 

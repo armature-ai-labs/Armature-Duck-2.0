@@ -1,50 +1,50 @@
-# 鸭子麦克风复读（2026-10-25）
+# Duck Microphone Review (2026-10-25)
 
-用户授权自行选择交互、通过 SSH 部署并验证，不重新烧录。实现为独立的 Python 3 服务，安装位置 `/opt/duck-echo`，不修改或重启 robotd、padd，不发送运动指令。
+Users are authorized to choose to interact, deploy and verify via SSH without re-burning. Implemented as a standalone Python 3 service, installation location `/opt/duck-echo`, do not modify or restart robotd, padd, do not send motion instructions.
 
-## 交互与范围
+## Interaction and Scope
 
-选用按住右摇杆按钮 R3（Linux BTN_THUMBR=318）录音，松开复读；最长 10 秒，过短按压不播放。默认把采集到的右声道提升到 1.25 倍播放采样率，产生轻微变调。原声模式可配置为 1.0。按住新一轮时中断上一轮播放。断开手柄或服务停止时丢弃正在录制的片段。
+Press and hold the right joystick button R3 (Linux BTN_THUMBR=318) to record and release to repeat; the maximum time is 10 seconds. If you press it too short, it will not play. By default, the collected right channel is increased to 1.25 times the playback sampling rate, resulting in a slight pitch change. Acoustic mode is configurable to 1.0. Press and hold New Round to interrupt the previous round. Discard the clip being recorded when the handle is disconnected or the service is stopped.
 
-另提供 `probe`（有限录音并报告电平）、`record --seconds 4`（定时录音并复读）、`devices`（读取可用手柄）命令。声音留在内存，不保存对话文件，不访问云端。
+Also available `probe`(limited recording and level reporting),`record --seconds 4`(scheduled recording and replaying),`devices`(read available handles) command. Sound remains in memory, conversation files are not saved, and cloud access is not performed.
 
-候选方案：按住录音易于控制且避免录到喇叭自身；按一下开始、再按结束容易忘关；自动检测讲话需要额外噪声门及回声处理。本次采用第一种。
+Candidate solution: Press and hold to record, which is easy to control and avoid recording the speaker itself; press once to start and press again to end, it is easy to forget to turn it off; automatic speech detection requires additional noise gate and echo processing. This time we use the first option.
 
-## 音频与输入
+## Audio and Input
 
-ALSA 使用 `arecord -t raw -f S16_LE -c 2 -r 48000` 采样，由读取线程收集最多 10 秒数据；Mic3R 是已有 HAT 初始化脚本选择的右声道。播放取右声道并复制到两声道，使用 aplay 播放。采集进程异常、声卡忙碌或录音静音必须记录清楚，不声称音频成功。原始 PCM 与播放子进程有明确长度限制和退出期限。
+ALSA use `arecord -t raw -f S16_LE -c 2 -r 48000` Sample, up to 10 seconds of data collected by the read thread; Mic3R is the right channel selected by the HAT initialization script. Playback takes the right channel and copies it to two channels, and uses aplay to play it. Abnormalities in the collection process, busy sound card or muted recording must be recorded clearly and the audio is not claimed to be successful. Original PCM and playback subprocesses have explicit length limits and exit deadlines.
 
-通过 evdev 只读旁听实体手柄，不执行 EVIOCGRAB，不占用 padd。启动时如果按钮已经按住，必须先松开才接受下一次按下。按键重复不重复开始；输入缓冲溢出或拔出取消录音。无手柄时定期检测热插拔。
+The entity handle is read-only through evdev, EVIOCGRAB is not executed, and padd is not occupied. If the button is already pressed during startup, it must be released before the next press can be accepted. Repeated key presses do not start again; input buffer overflow or unplugging cancels recording. Regularly detect hot swapping when there is no handle.
 
-## 安装与验收计划
+## Installation and Acceptance Plan
 
-- [x] 先写 PCM 声道、电平、状态机与 evdev 事件测试；确认缺少实现而失败。
-- [x] 实现 PCM 处理、有限录音/播放、R3 状态机、热插拔监听与命令行。
-- [x] 提供 systemd 单元、麦克风通路准备、安装/卸载脚本；卸载恢复安装前采集设置。
-- [x] 在本机运行全部单元测试和命令行帮助，检查 Python 语法与脚本换行。
-- [x] SSH 连通后先核对 hostname、声卡、服务、手柄设备，记录原状态。
-- [x] 上传独立目录，执行麦克风 probe，核查非零电平；执行有限录放后再启动 R3 服务。
-- [x] 检查新服务日志，并复核 robotd/padd 的进程和运行状态。真实说话与按键试听须在实际硬件上验收，离线测试不能代替。
+- [x] Write PCM channel, level, state machine and evdev event tests first; confirm failure due to lack of implementation.
+- [x] Implement PCM processing, limited recording/playback, R3 state machine, hot-swap monitoring and command line.
+- [x] Provide systemd unit, microphone channel preparation, installation/uninstallation script; uninstallation restores pre-installation collection settings.
+- [x] Run all unit tests and command line help locally, check Python syntax and script wrapping.
+- [x] After SSH connection, first check the hostname, sound card, service, and controller device, and record the original status.
+- [x] Upload the independent directory, execute the microphone probe, and check the non-zero level; execute limited recording and playback before starting the R3 service.
+- [x] Check the new service log and review the process and running status of robotd/padd. Real speaking and button listening must be accepted on actual hardware, and offline testing cannot be substituted.
 
-## 初始连接排查
+## Initial connection troubleshooting
 
-2026-10-25 初始扫描未找到 TCP 22，Wi-Fi 列表中未见 Microduck 热点。用户确认开机后，重新发现 duck-0de6 位于 192.168.0.102。核对历史主机密钥后，使用用户提供的当前登录资料连接；登录密码未写入项目文件。
+2026-10-25 Initial scan did not find TCP 22, Microduck hotspot not seen in Wi-Fi list. After the user confirmed the boot, duck-0de6 was rediscovered at 192.168.0.102. After checking the historical host key, use the current login information provided by the user to connect; the login password is not written to the project file.
 
-## 离线验证与审查
+## Offline verification and review
 
-- Ubuntu 22.04 / Python 3.10：25 项测试通过，包含真实子进程驱动的模拟录放、限时、断线、声卡忙碌、两种麦克风控件命名、备份生命周期、升级失败恢复。
-- `systemd-analyze verify` 以 0644 权限的临时 service 文件运行，退出码 0。
-- 项目 `microduck/deploy/audio/aic3104-i2c3.dts` 明确选用通用 aic3x compatible，控件名为 Mic3R；codec 驱动的 AIC3104 专用分支使用 Mic2R。安装时按实际控件列表识别，不依赖猜测。
-- 审查发现的“重新安装错误沿用第一次备份”和“安装失败后采集设置没有恢复”均已用失败测试重现，再修复验证。
-- 上述为离线验证；后续真机验收见下文。
+- Ubuntu 22.04 / Python 3.10: 25 tests passed, including simulated recording and playback driven by real sub-processes, time limit, disconnection, sound card busy, two microphone control naming, backup life cycle, upgrade failure recovery.
+- `systemd-analyze verify` Run as temporary service file with 0644 permissions, exit code 0.
+- Project `microduck/deploy/audio/aic3104-i2c3.dts` Explicitly select the general aic3x compatible, and the control name is Mic3R; the AIC3104 dedicated branch of the codec driver uses Mic2R. Recognize the actual control list during installation without relying on guesswork.
+- The "reinstallation error uses the first backup" and "acquisition settings are not restored after installation failure" discovered during the review have been reproduced with failed tests and then repaired and verified.
+- The above is offline verification; see below for subsequent real machine acceptance.
 
-## 真机验收
+## Real machine acceptance
 
-- 设备 duck-0de6，aarch64，aic3104 声卡，Mic3R 控件存在。
-- 麦克风 probe 成功，随后有限录音得到约 2.876 秒的有效音频，RMS 1233.255、-28.5 dBFS；变调回放进程退出码 0。
-- `/opt/duck-echo` 已安装，duck-echo.service active/running、enabled，运行用户 radxa，未发生服务自动重启。
-- 原先配对的 Pro Controller 回连成功，服务识别 Nintendo Switch Pro Controller /dev/input/event4，R3 事件编号 318。
-- 日志连续记录多次真实 R3 录放，片段约 0.75–2.125 秒，均完成回放。用户明确回复“可以”，确认听到鸭子复读。
-- 安装前后 robotd PID 1090、padd PID 1128 及启动时间未变；健康状态 healthy，控制环 50 Hz，bus ok、imu ready。
-- 已设置开机启用，没有为验证而重启整机。保留默认 1.25 倍音调/语速与 10 秒录音上限。
-- 证据位于工作区 artifacts/duck-echo-20261025 的 hardware-preflight.json、hardware-install.json、hardware-service.json；均不含登录密码或对话音频。
+- Device duck-0de6, aarch64, aic3104 sound card, Mic3R control exists.
+- The microphone probe was successful, and subsequent limited recording resulted in approximately 2.876 seconds of effective audio, RMS 1233.255, -28.5 dBFS; the exit code of the pitch-shifted playback process was 0.
+- `/opt/duck-echo` Installed, duck-echo.service active/running, enabled, running user radxa, automatic service restart did not occur.
+- The originally paired Pro Controller reconnected successfully, the service recognized Nintendo Switch Pro Controller /dev/input/event4, R3 event number 318.
+- The log continuously records multiple real R3 recordings and playbacks, the clips are about 0.75–2.125 seconds, and all playbacks are completed. The user explicitly replies "yes" to confirm hearing the duck repeat.
+- The robotd PID 1090, padd PID 1128 and startup time remain unchanged before and after installation; the health status is healthy, the control loop is 50 Hz, bus ok, and imu ready.
+- Start-up enable has been set, but the entire machine has not been restarted for verification. Keep the default 1.25x pitch/speech rate and 10 second recording cap.
+- The evidence is located in hardware-preflight.json, hardware-install.json, and hardware-service.json of artifacts/duck-echo-20261025 in the workspace; none of them contain login password or conversation audio.

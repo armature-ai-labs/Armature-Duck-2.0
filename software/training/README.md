@@ -1,50 +1,50 @@
-# Microduck HD1910 仿真训练
+# Microduck HD1910 simulation training
 
-飞特 HD-1910 的训练代码、模型、参数、依赖锁文件和测试统一维护在本目录。
-下载或克隆 `microduck-replica` 即可取得完整工程，无需再拉训练分支或初始化子模块。
+The training code, model, parameters, dependency lock files and tests of Feetech HD-1910 are maintained in this directory.
+Download or clone `microduck-replica` You can get the complete project without pulling the training branch or initializing sub-modules.
 
-采用 **[LuwuDynamics 公开的 1910 BAM M6 参数](src/mjlab_microduck/robot/hd1910/README.md)**，
-训练框架与 Microduck 几何来自 [Pollen Robotics](https://github.com/pollen-robotics/microduck_rl)，
-执行器模型来自 [Rhoban/BAM](https://github.com/Rhoban/bam)。参数不是本项目自行辨识的结果。
-本项目补充 HD1910 任务配置、飞特控制器状态初始化适配及回归检查。
+adopt **[LuwuDynamics public 1910 BAM M6 parameters](src/mjlab_microduck/robot/hd1910/README.md)**,
+Training framework with Microduck geometry from [Pollen Robotics](https://github.com/pollen-robotics/microduck_rl),
+Actuator model from [Rhoban/BAM](https://github.com/Rhoban/bam). The parameters are not the result of self-identification of this project.
+This project supplements HD1910 task configuration, Feetech controller status initialization adaptation and regression check.
 
-## 快速开始
+## Quick start
 
-使用有 NVIDIA CUDA GPU 的 Linux，或已配置 GPU 的 WSL2；需要 Git 和 [uv](https://docs.astral.sh/uv/)。
-在 Linux / WSL 终端执行：
+Using Linux with NVIDIA CUDA GPU, or WSL2 with GPU configured; requires Git and [uv](https://docs.astral.sh/uv/).
+Execute in Linux / WSL terminal:
 
 ```bash
 git clone https://github.com/fanhao375/microduck-replica.git
 cd microduck-replica/software/training
 uv sync --frozen --python 3.12
 
-# 先用 64 个环境、5 轮迭代检查训练链路
+# Use first 64 environment, 5 Round iteration check training link
 uv run --frozen train Mjlab-Velocity-Flat-MicroDuck-HD1910 \
   --env.scene.num-envs 64 --agent.max-iterations 5 \
   --agent.logger tensorboard
 ```
 
-如果已经下载本仓库，直接进入 `software/training/` 安装和运行即可。
-可选的 HF Jobs 云端提交功能需要通过 Git 克隆，以便按 Git 忽略规则打包源码；
-直接下载 ZIP 适用于上述本地训练。
-日志与检查点保存在本目录的 `logs/rsl_rl/microduck_hd1910_velocity/`，不随源码发布。
-5 轮短训练用于检查加载、步进和保存流程，尚不足以学会走路。
+If you have downloaded this repository, enter directly `software/training/` Just install and run.
+The optional HF Jobs cloud submission function requires Git cloning in order to package the source code according to Git ignore rules;
+Direct download ZIP is suitable for the above local training.
+Logs and checkpoints are saved in this directory `logs/rsl_rl/microduck_hd1910_velocity/`, not released with source code.
+5 short training rounds to check the loading, stepping and saving process, not enough to learn to walk yet.
 
-| 入口 | 用途 |
+| Entrance | Purpose |
 |---|---|
-| `Mjlab-Velocity-Flat-MicroDuck-HD1910` | HD1910 平地速度任务 |
-| `Mjlab-Velocity-Rough-MicroDuck-HD1910` | HD1910 地形速度任务 |
+| `Mjlab-Velocity-Flat-MicroDuck-HD1910` | HD1910 Flat Speed Mission |
+| `Mjlab-Velocity-Rough-MicroDuck-HD1910` | HD1910 Terrain Speed Mission |
 
-当前是仿真接入基线，尚无本机实测通过的走路策略。质量惯量仍沿用原版 Microduck
-仿真值；后续需要结合飞特实机校正，并核对零位、方向、限位、供电、IMU 和通信时序。
+This is currently the simulated access baseline, and there is no walking policy that has passed the actual test of this machine. The mass inertia still uses the original Microduck
+Simulation value; subsequent corrections need to be combined with Feetech's actual machine, and the zero position, direction, limit, power supply, IMU and communication timing need to be checked.
 
-## 说明与测试
+## Description and Testing
 
-- [使用说明、验证记录与初始化问题解释](docs/hd1910-baseline.md)：缺失的是飞特控制器的目标角度历史，修复不改变借用的 M6 参数。
-- [来源、固定版本与许可证范围](UPSTREAM.md)。
-- [原训练项目 README](README.upstream.md)：保留上游任务和工具说明，其中默认任务面向 XL330；飞特版使用上表的 HD1910 入口。
+- [Instructions for use, verification records and explanation of initialization problems](docs/hd1910-baseline.md): What is missing is the target angle history of the Feetech controller. The fix does not change the borrowed M6 parameters.
+- [Source, fixed version and license scope](UPSTREAM.md).
+- [Original training project README](README.upstream.md): Retain the upstream task and tool description, where the default task is for XL330; the free version uses the HD1910 entry in the above table.
 
-在本目录运行接入与回归检查（包含 GPU 步进）：
+Run access and regression checks (including GPU stepping) in this directory:
 
 ```bash
 uv run --frozen --with pytest python -m pytest -q \
@@ -53,11 +53,11 @@ uv run --frozen --with pytest python -m pytest -q \
   tests/test_hf_source_snapshot.py
 ```
 
-策略导出沿用 `scripts/export.py`，把观测归一化包含在 ONNX 中。短训练检查点只用于
-验证流程，不作为实机步态发布。
+Policy export and inheritance `scripts/export.py`, include observation normalization in ONNX. Short training checkpoints are only used for
+Verification process, not released as a real machine gait.
 
-## 许可
+## Permission
 
-本训练目录的代码、配置、参数和文档采用 [Apache-2.0](LICENSE)，保留第三方署名。
-**3D 模型与网格遵循上游 CC BY-NC-SA 声明**，不因并入本仓库而改为 Apache-2.0；
-详见 [UPSTREAM.md](UPSTREAM.md) 与根目录 [NOTICE.md](../../NOTICE.md)。
+The code, configuration, parameters and documents of this training directory adopt [Apache-2.0](LICENSE), retain third-party signature.
+**3D models and meshes comply with the upstream CC BY-NC-SA statement**, will not be changed to Apache-2.0 due to merging into this repository;
+See details [UPSTREAM.md](UPSTREAM.md) with root directory [NOTICE.md](../../NOTICE.md).

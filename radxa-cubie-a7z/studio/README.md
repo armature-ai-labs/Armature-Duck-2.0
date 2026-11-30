@@ -1,90 +1,90 @@
-# Cubie A7Z Studio 安装记录
+# Cubie A7Z Studio installation record
 
-## 2026-11-06 14:34 后：网页虚拟手柄接通
+## After 2026-11-06 14:34: The web virtual handle is connected
 
-用户已完成舵机和 IMU 标定，明确要求使用网页虚拟手柄，并确认扶稳鸭子、允许短暂卸力重启。
+The user has completed the calibration of the servo and IMU, explicitly requested to use the web virtual handle, confirmed to stabilize the duck, and allowed a brief force reduction to restart.
 
-- 修复 `--configd none` 仍被 `default_pad` 构造成 RPC 地址的问题：它会令 `pad-watch` 抛 `ValueError`，显示“认不出有没有实体手柄”。补丁在 `a7z-disabled-configd-pad.patch`，只把禁用服务映射为 `None`；正常 configd 和实体手柄让位规则保留。
-- 已部署并校验新 `pad.py`，先仅重启 Studio，主控 PID5314 和标定均未改变。旧文件保存在板端 `/var/lib/robot/before-vpad-configd-20261106T063223349819Z/pad.py`。
-- 现场主控此前已是 motion 模式，但 `[policy] enabled=false` 导致所有模型不加载。行走、起坐模型各自通过正式 `robotd validate-policy` 推理校验；随后先确认卸力，仅将该配置改为 true，再重启主控至 PID9174。模型加载成功，重启结束时策略未启动、扭矩确认关闭，标定文件未修改。配置备份在板端 `/var/lib/robot/before-load-walking-20261106T063418908538Z`。
-- 真实浏览器执行“站起来”得到主控接受回包；随后观察到手机操作、行走模型执行、页面“站着，准备好走了”。没有由代理发送前进速度；用户随后现场确认“已经能迈步了”，虚拟手柄到实物迈步链路已验证。长时间稳定行走尚未验收。实体手柄状态和实体 Select 急停仍未核对，网页无需连接实体手柄。
-- 13 项适配回归、159 项原手柄测试通过。159 项首次在沙箱内有 5 项因 localhost 绑定权限失败，允许本机测试端口后全通过。
-- 总线偶发故障尚未解决：重启后曾有 ID33 状态错误 `0x02`；主板在模型执行后约 60–63°C 出现降频。两个 10 秒观测窗口各无新增读取失败，不能替代五分钟稳定性或运动验收。
+- Repair `--configd none` Still being `default_pad` Problem with constructing RPC addresses: it makes `pad-watch` Throw `ValueError`, displays "Cannot recognize whether there is a physical handle". patch in `a7z-disabled-configd-pad.patch`, only map disabled services to `None`;Normal configd and entity handle yield rules retained.
+- Deployed and verified new `pad.py`, just restart Studio first, the main control PID5314 and calibration have not changed. Old files are saved in the board terminal `/var/lib/robot/before-vpad-configd-20261106T063223349819Z/pad.py`.
+- The on-site master was in motion mode before, but `[policy] enabled=false` Causes all models not to load. The walking and sitting models each passed the official `robotd validate-policy` Inference verification; then confirm the force unloading first, change the configuration to true, and then restart the main control to PID9174. The model was loaded successfully. At the end of the restart, the policy was not started, the torque confirmation was turned off, and the calibration file was not modified. Configuration backup on the board side `/var/lib/robot/before-load-walking-20261106T063418908538Z`.
+- The real browser executed "stand up" and received a return packet from the master control; then it was observed that the mobile phone was operated, the walking model was executed, and the page "stand up, ready to go". The forward speed is not sent by the agent; the user then confirms on-site that "it is already possible to step", and the link from the virtual controller to the physical step has been verified. Stable walking for a long time has not yet been accepted. The status of the physical handle and the physical Select emergency stop have not yet been checked, and the web page does not need to connect the physical handle.
+- 13 adaptation regressions and 159 original handle tests passed. Among the 159 items in the sandbox for the first time, 5 items failed due to localhost binding permissions, and all passed after allowing the local machine to test the port.
+- The sporadic bus failure has not been resolved: there was an ID33 status error after restarting. `0x02`;Board throttling at approximately 60–63°C after model execution. The two 10-second observation windows each have no new read failures and are not a substitute for five-minute stability or motion acceptance.
 
-下面保留首次只读安装时的历史记录，不能作为当前运行模式。
+The history record of the first read-only installation is retained below and cannot be used as the current running mode.
 
-2026-11-06，按用户要求安装到 `cubie-XXXX` / `BOARD_IP`。
+2026-11-06, installed according to user requirements `cubie-XXXX` / `BOARD_IP`.
 
-入口：<http://BOARD_IP:8000/#/servos>。同一局域网打开，按舵机页流程由用户手动校准。Studio 已设为开机自启。
+Entrance:<http://BOARD_IP:8000/#/servos>. Open the same LAN and manually calibrate it according to the servo page process. Studio is set to start automatically at boot.
 
-安装目录 `/opt/microduck-studio/app`，独立 Python 在 `/opt/microduck-studio/python`；系统 Python 3.9 未替换。状态和日志分别在 `/var/lib/microduck-studio`、`/var/log/microduck-studio`。
+Installation directory `/opt/microduck-studio/app`, standalone Python in `/opt/microduck-studio/python`; System Python 3.9 not replaced. The status and log are respectively in `/var/lib/microduck-studio`, `/var/log/microduck-studio`.
 
-源码来自 `fanhao375/microduck-replica` 的 `f682b7bd30d1ef4e6f931db16406b340d4d54fec`，只导出 `software/studio` 后应用本目录补丁，没有修改相邻工程。独立运行环境为 uv 提供的 `cpython-3.13.14-linux-aarch64-gnu`。完整包和校验在本地 `artifacts/` 与 `runtime-build.json`；完整包不进 Git。
+Source code comes from `fanhao375/microduck-replica` of `f682b7bd30d1ef4e6f931db16406b340d4d54fec`, only export `software/studio` After applying the patch in this directory, the adjacent project is not modified. Independent operating environment provided for uv `cpython-3.13.14-linux-aarch64-gnu`. Complete package and checksum locally `artifacts/` with `runtime-build.json`; The complete package cannot be entered into Git.
 
-## A7Z 兼容范围
+## A7Z compatibility range
 
-- root 助手使用这台 Debian 11 的固定工具路径和独立 Python，认识带写入保护的 `read_only` 主控。
-- 舵机页接管时互斥停主控；交还后恢复原只读启动命令，不拉起手柄、不开启运动。
-- 当前只读阶段拒绝助手的运动标定提交、IMU 模式重设、主控更新和保持交接；舵机页的手动校准由用户明确点击执行。
-- Studio 同步读按每组三颗拆分，避免一次 15 颗应答挤满 64 字节 UART FIFO。这是网页读取路径的适配，不替代 robotd 的 50 Hz 验收。
-- 页面显示真实只读快照和接收新鲜度，不把启动扭矩读数当成实时扭矩。IMU ready 不再显示为安装方向已确认。
-- 未安装的 configd 不创建轮询任务；只读主控连接时不自动发送身体模式复位通知。
+- The root assistant uses Debian 11's fixed tool path and standalone Python, and recognizes write-protected `read_only` Master control.
+- When the servo page is taken over, the master control is mutually exclusive; after the handover, the original read-only start command is restored, the handle is not pulled up, and the movement is not started.
+- The current read-only phase rejects the assistant's motion calibration submission, IMU mode reset, main control update and hold handover; manual calibration of the servo page is executed by the user's explicit click.
+- Studio synchronous reads are split into groups of three to avoid flooding the 64-byte UART FIFO with 15 responses at a time. This is an adaptation of the web page reading path and does not replace robotd's 50 Hz acceptance.
+- The page displays true read-only snapshots and reception freshness, and does not treat cranking torque readings as real-time torque. IMU ready no longer appears as mounting orientation confirmed.
+- Uninstalled configd does not create polling tasks; does not automatically send body mode reset notifications when a read-only master is connected.
 
-## 验证
+## Verification
 
-- 119 项现有总线助手和舵机测试、159 项网页手柄测试、6 项 A7Z 兼容回归、4 项状态测试通过。手柄测试用本机模拟服务，不操作实物。
-- 实机运行 Studio 的真实 `ServoSession`，以 radxa 和服务相同的附加组读取。发送出口只允许 PING / READ / SYNC_READ；225 条读取请求，15 个舵机都在线，15 个扭矩回读均为 0，电机写指令为 0。测试只关串口，助手交还成功，主控恢复 `--read-only`，padd / GameSir 未启动。
-- 实际浏览器检查总览和日志，桌面 1440×900、手机 390×844 截图在本地 `evidence/`。页面显示只读主控和 15/15；IMU 安装方向未确认。没有在浏览器执行校准、上力或运动。
-- 安装和修正没有替换 robotd 二进制、改写标定文件或改变主控启动模式。交接验证正常停起过一次只读 robotd，验证结束时 PID 为 25987。
+- 119 existing bus assistant and servo tests, 159 web controller tests, 6 A7Z compatibility regressions, 4 status tests passed. The controller test uses the local simulation service and does not operate the real thing.
+- The reality of running Studio on a real machine `ServoSession`, read with the same additional group as radxa and the service. The sending outlet only allows PING / READ / SYNC_READ; 225 read requests, 15 servos are online, 15 torque readbacks are all 0, and the motor write command is 0. The test only turns off the serial port, the assistant is returned successfully, and the main control is restored. `--read-only`, padd/GameSir is not started.
+- Actual browser inspection overview and log, desktop 1440×900, mobile phone 390×844 screenshots are local `evidence/`. The page shows read-only master and 15/15; the IMU installation direction is not confirmed. No calibration, force or movement is performed in the browser.
+- Installation and fixes did not replace the robotd binary, rewrite the calibration files, or change the master startup mode. The handover verification normally stopped the read-only robotd once, and the PID was 25987 at the end of the verification.
 
-## 初次安装时的操作边界
+## Operating boundaries during initial installation
 
-此时可以由用户在舵机页完成硬件零位校准。主程序 `hd1910-calibration.toml` 中随包的零位、方向、限位仍需随后核对；网页第三步“写进主程序”在只读阶段不开放，不会因此自动放行运动。
+At this time, the user can complete the hardware zero calibration on the servo page. main program `hd1910-calibration.toml` The zero position, direction, and limit of the included package still need to be checked later; the third step of the web page "write into the main program" is not open during the read-only stage, and the movement will not be automatically released.
 
-ID13 的 0x02 排查已按用户要求暂停，原始证据保留在 `control/evidence/id13-status-20261106-01.jsonl`：暂停前记录 11310 个独立采样周期，抓到一次错误字节和寄存器 65 同时为 0x02 的有效帧。不是五分钟验收，也没有宣告故障已修复。用户校准后再复测。
+ID13's 0x02 investigation has been suspended at the user's request, and the original evidence remains in `control/evidence/id13-status-20261106-01.jsonl`: Record 11310 independent sampling cycles before pausing, and catch an error byte and register 65 is a valid frame of 0x02 at the same time. There is no five-minute acceptance, nor is there a declaration that the fault has been fixed. Retest after user calibration.
 
-## 查看服务
+## View services
 
 ```sh
 sudo systemctl status microduck-studio --no-pager
 sudo journalctl -u microduck-studio -n 40 --no-pager
 ```
 
-不需要为打开网页重启主控。舵机页接管后应通过页面“交还主程序”释放总线。
+There is no need to restart the main control to open the web page. After the servo page takes over, the bus should be released through the page "Return to the Main Program".
 
-## 后续 IMU 标定与总览显示修正
+## Subsequent IMU calibration and overview display correction
 
-用户随后明确要求取消只读模式，在中控完成 IMU 标定。已以原二进制切到 `--commissioning`，确认 phase=ready、torque_state=off、policy_motion_enabled=false，IMU200 数据有效；没有由代理执行 HOME 或启用策略。用户之后自行通过网页完成 IMU 标定、提交标定并操作站姿使能，当前已进入运动模式。
+The user then explicitly requested to cancel the read-only mode and complete the IMU calibration in the central control. Has been cut to the original binary `--commissioning`, confirm phase=ready, torque_state=off, policy_motion_enabled=false, IMU200 data is valid; no HOME or policy enabled by agent. The user then completes the IMU calibration through the web page, submits the calibration and operates the stance enablement, and currently has entered the sports mode.
 
-模式切换曾遇到遗留只读覆盖：网页提交移除 commissioning 覆盖后，`zz-cubie-readonly.conf` 又生效，使提交失败。已将只读覆盖移入板端备份，新增 `zz-cubie-base.conf` 提供正常基础启动命令，commissioning 覆盖只负责临时标定。修复当时没有重启主控或改变用户的新标定。用户再次提交后进入正常模式，不再回到 read_only。
+Mode switch encountered legacy read-only override: after web page submission removed commissioning override,`zz-cubie-readonly.conf` It takes effect again, causing the submission to fail. The read-only overlay has been moved to the board-end backup, and the new `zz-cubie-base.conf` Provides normal basic startup commands, commissioning coverage is only responsible for temporary calibration. Fixed the problem of not restarting the master or changing the user's new calibration. After the user submits again, it enters normal mode and does not return to read_only.
 
-总览原来只适配 `native.joints`，标定快照没有完整接入；只读适配还将单轮失败直接扩散成全部不新鲜，运动模式也会把一轮严格采集失败表现为全体离线。显示层现使用带时间上限的近期回读：原生时间与 IPC 接收年龄合计不足 500ms 才显示近期响应；过期显示“等待有效回读”，真实同步读取异常单独提示。原始 `feedback_fresh`、主控同步读判据与运动安全逻辑均不修改。
+The overview originally only adapted `native.joints`, the calibration snapshot is not fully accessed; read-only adaptation will also directly spread a single round of failure to all stale, and the sports mode will also show a round of strict collection failure as all offline. The display layer now uses recent readback with a time limit: the recent response will be displayed only when the total of the native time and IPC receiving age is less than 500ms; "Waiting for valid readback" will be displayed when expired, and real synchronous read exceptions will be prompted separately. original `feedback_fresh`Neither the main control synchronization reading criterion nor the motion safety logic will be modified.
 
-11 项 A7Z 适配回归与 43 项相关状态/舵机/启动诊断测试通过。真实中控桌面和手机总览均显示15/15；截图为 `evidence/feedback-fixed-desktop.jpg`、`evidence/feedback-fixed-mobile.jpg`。这只验证显示与交互，不表示总线稳定性或行走已通过。
+11 A7Z adaptation regression and 43 related status/servo/startup diagnostic tests passed. The real central control desktop and mobile phone overview both show 15/15; the screenshot is `evidence/feedback-fixed-desktop.jpg`, `evidence/feedback-fixed-mobile.jpg`. This only verifies the display and interaction and does not indicate bus stability or that the walk has passed.
 
-## 舵机状态持续闪烁的刷新间隔修复
+## Fix the refresh interval of continuous flashing of servo status
 
-2026-11-06 后续修正：此前只调整了显示回读的 500 ms 有效期，却遗漏运动模式的 `robot.busStatus` 仍每 1 秒轮询，造成每次新数据到达后显示 15/15，半秒后又显示“等待有效回读”。首次连接时也有同样的 1 秒空档。
+2026-11-06 Subsequent correction: Previously, only the 500 ms validity period of the display readback was adjusted, but the sports mode was omitted. `robot.busStatus` Still polling every 1 second, causing 15/15 to be displayed every time new data arrives, and "Waiting for valid readback" to be displayed after half a second. There is the same 1 second gap when first connecting.
 
-现在各模式和首次连接统一以 10 Hz 查询主控缓存状态，保留 500 ms 过期与 RPC 失败处理，不额外操作串口、不改变主控采集或运动判据。已精确更新板端 `studio/robotd.py` 并仅重启 Studio；部署期间主控 PID9094 未改变，策略关闭、扭矩确认关闭，未修改标定。备份为 `/opt/microduck-studio/before-feedback-poll-20261106T072136097847Z/robotd.py`。
+Now all modes and the first connection query the main control cache status at 10 Hz, retaining 500 ms for expiration and RPC failure processing, without additional serial port operations, and no changes to the main control acquisition or motion criteria. The board end has been accurately updated `studio/robotd.py` And only restart Studio; the main control PID9094 has not changed during deployment, the policy is turned off, torque confirmation is turned off, and the calibration is not modified. Backup as `/opt/microduck-studio/before-feedback-poll-20261106T072136097847Z/robotd.py`.
 
-14 项适配测试和 78 项后端/舵机/启动状态测试通过。新增回归实际运行轮询调度，覆盖三种模式、首次连接和停止回读后的过期。原后端防忙循环测试同步调整为 10 Hz 预期，并继续断言失败查询退避。
+14 fitness tests and 78 rear end/servo/startup state tests passed. Added return to actual running polling schedule, covering three modes, first connection and expiration after stopping readback. The original backend anti-busy loop test synchronization was adjusted to 10 Hz expected and continued to assert failed query backoff.
 
-真实实机浏览器修复前 60 次采样中有 35 次等待回读、25 次 15/15；修复后 1440×900 和 390×844 各 200 次采样全部为 15/15，等待回读均为 0。截图和原始采样保存在 `evidence/feedback-poll-*-20261106.*`。这是显示层验收，不代表总线长期稳定性或运动验收。
+Of the 60 samples before the real browser was repaired, 35 were waiting for readback and 25 were 15/15; after the repair, all 200 samples of 1440×900 and 390×844 were all 15/15, and the wait for readback was all 0. Screenshots and original samples are saved in `evidence/feedback-poll-*-20261106.*`. This is a display layer acceptance and does not represent long-term bus stability or motion acceptance.
 
-## 关节跟踪调试入口（待板端安装）
+## Joint tracking debugging entrance (to be installed on the board end)
 
-舵机页新增“关节跟踪调试”。Studio 已接管串口、所有关节确认卸力，且操作者架稳鸭子的躯干、让双脚离地并清空活动范围后，在页面勾选关节，确认支撑，点“开始测试”。默认 ±3°，慢速斜坡与 0.25/0.5 Hz 正弦；可选左右同类关节反相配合。基础测试可一次选多颗，程序按顺序逐颗测；勾选“临时调整 P/D”时每轮只选一颗，空白参数保留当前值。请先采集原参数基线，再只改一个参数复测相同动作。结束自动卸力并恢复原 RAM P/D。页面记录目标角和位置、速度、负载、温度、电压、错误、总线 TX/RX 数据与时间戳，展示曲线、各阶段误差及历史对照，并可下载原始 `.jsonl` 和分析 `.json`。这些是串口寄存器与控制命令的记录，不是舵机线上的电压波形。
+Added "joint tracking debugging" to the servo page. After Studio has taken over the serial port, all joints have confirmed unloading force, and the operator has stabilized the duck's torso, let the feet off the ground and cleared the range of motion, check the joints on the page, confirm the support, and click "Start Test". Default is ±3°, slow ramp and 0.25/0.5 Hz sine; optional anti-phase coordination of left and right joints of the same type. For basic testing, multiple objects can be selected at one time, and the program tests each object in sequence; when "Temporarily adjust P/D" is checked, only one object is selected in each round, and the blank parameters retain the current values. Please collect the original parameter baseline first, then change only one parameter and retest the same action. End automatic unloading and restore original RAM P/D. The page records the target angle and position, speed, load, temperature, voltage, error, bus TX/RX data and timestamp, displays the curve, error at each stage and historical comparison, and can download the original `.jsonl` and analysis `.json`. These are records of serial port registers and control commands, not the voltage waveforms on the servo line.
 
-调试测得的是**空载跟踪**；它可定位明显滞后、振荡、总线异常，不能证明带载步态稳定。脚互踩等问题仍要复核机械零位、装配、供电和实际走路日志。程序不自动选 Kp/Kd，不写 EEPROM 或标定文件，不改 robotd 模型。按停止、急停、交还、离开页面或页面连接失联时会停止目标写入并尝试卸力、恢复 P/D；若回读无法确认，页面会显示失败，须现场核对扭矩与参数。
+The debugging measurement is**No-load tracking**; It can locate obvious lag, oscillation, and bus abnormalities, but cannot prove the stable gait under load. For issues such as feet stepping on each other, it is still necessary to review the mechanical zero position, assembly, power supply and actual walking log. The program does not automatically select Kp/Kd, does not write EEPROM or calibration files, and does not change the robotd model. When you press stop, emergency stop, return, leave the page or the page connection is lost, the target writing will stop and try to unload and restore P/D; if the readback cannot be confirmed, the page will display failure, and the torque and parameters must be checked on site.
 
-本地源码由 `a7z-leg-tracking.patch`、`tracking/studio/leg_tracking.py`、`tracking/web/leg-tracking.js` 及 `control/diagnostics/` 两个分析/探针模块组成。构建脚本只接受 `tracking-baseline.json` 中审过哈希的 A7Z Studio 源文件，输出 8 个文件的更新包。板端安装脚本默认预览，`--apply` 才会在主控策略关闭、扭矩确认关闭且 Studio 未接管总线时备份、仅重启 Studio；会校验主控 PID、二进制与标定文件不变，失败自动回滚 Studio 文件。完整包仍不进 Git。
+Local source code is provided by `a7z-leg-tracking.patch`, `tracking/studio/leg_tracking.py`, `tracking/web/leg-tracking.js` and `control/diagnostics/` Consists of two analysis/probe modules. The build script only accepts `tracking-baseline.json` The hashed A7Z Studio source files are reviewed and an update package of 8 files is output. The board end installation script is previewed by default.`--apply` Backup and Studio will only be restarted when the main control policy is turned off, torque confirmation is turned off and Studio does not take over the bus; it will be verified that the main control PID, binary and calibration files remain unchanged, and the Studio file will be automatically rolled back if it fails. The complete package is still not included in Git.
 
 ```sh
 python3 radxa-cubie-a7z/studio/prepare_tracking.py /path/to/clean-A7Z-studio-source radxa-cubie-a7z/studio/artifacts/leg-tracking-bundle
 ```
 
-在已有的 A7Z 终端登录会话里，把生成的 `.tar.gz` 和 `.sha256` 传到板端并校验，解包后先运行预览，再按现场状态使用 `--apply`。不要跳过脚本的哈希或扭矩检查。
+In the existing A7Z terminal login session, put the generated `.tar.gz` and `.sha256` Transfer to the board end and verify it. After unpacking, run the preview first, and then use it according to the on-site status. `--apply`. Don't skip hash or torque checks of scripts.
 
 ```sh
 sha256sum -c leg-tracking-bundle.tar.gz.sha256
@@ -94,4 +94,4 @@ python3 /tmp/leg-tracking-bundle/install_tracking.py /tmp/leg-tracking-bundle
 sudo python3 /tmp/leg-tracking-bundle/install_tracking.py /tmp/leg-tracking-bundle --apply
 ```
 
-本地已通过探针、分析器、Studio 协议级模拟舵机与 A7Z 适配测试；桌面和窄屏页面仅能在本机后端验收。**尚未在板端安装或让实物执行这套调试动作。**
+The local computer has passed the probe, analyzer, Studio protocol level simulation servo and A7Z adaptation test; desktop and narrow screen pages can only be accepted on the local backend.**This set of debugging actions has not been installed on the board side or allowed to be performed physically.**

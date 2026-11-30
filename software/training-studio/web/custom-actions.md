@@ -1,111 +1,111 @@
-# 动作实验室：从第一个动作开始
+# Movement Lab: Starting with the First Movement
 
-适用：HD1910 Microduck · 2026-10-23
+Applicable: HD1910 Microduck · 2026-10-23
 
-## 1. 零基础先这样玩
+## 1. Start by playing like this with zero foundation
 
-从左侧导航或训练台首页进入「动作实验室」。这是独立的动作配方库：可以搜索、按分类筛选、查看预览或文字说明。选择「单脚平衡」后使用这个配方，先用推荐目标：**左脚支撑、另一只脚抬高 1 厘米、保持 3 秒**。左右以机器人自身为准。
+Enter the "Motion Lab" from the left navigation or the training platform homepage. This is an independent action recipe library: you can search, filter by category, view preview or text description. Use this formula after selecting "One-Leg Balance", and use the recommended goals first:**Support the left foot, raise the other foot 1 cm, hold for 3 seconds**. The left and right are subject to the robot itself.
 
-1. **选一个动作目标。** 调整支撑脚、抬脚高度和保持时间。三维图帮助理解目标，不是物理仿真或训练结果。
-2. **点「开始短试跑」。** 使用 64 个环境、5 轮，确认环境、训练和保存正常工作。几轮试跑通常学不会这个动作。
-3. **试跑通过后开始正式训练。** 可以先保留推荐参数。轮数进度表示计算做了多少，不表示学会了多少。
-4. **选检查点，再点「评估」。** 平衡评估运行 8 次尝试，每次包含准备、抬脚、保持和落脚。查看成功次数和实际回放。
-5. **根据回放调整。** 先从低抬脚、短保持开始；改变目标后重新短试跑。保存不同实验，比较各自的目标和结果。
+1. **Select an action target.** Adjust the support foot, foot lift height and holding time. 3D diagrams help understand the target, not physical simulations or training results.
+2. **Click "Start Short Test Run".** Using 64 environments, 5 rounds, confirming environments, training and saving are working properly. This move usually won’t be learned after a few trial runs.
+3. **After passing the trial run, formal training begins.** You can keep the recommended parameters first. Round progress indicates how much calculation has been done, not how much has been learned.
+4. **Select the checkpoint and click "Evaluate".** The balance assessment runs for 8 attempts, each consisting of setup, foot lift, hold, and foot drop. View the number of successes and actual replays.
+5. **Adjust based on playback.** Start with a low foot lift and a short hold; change the goal and try again with a short test run. Save different experiments and compare their goals and results.
 
-没有检查点评估视频时，转动三维小鸭不能判断它是否已经学会。演示模式使用合成数据，只用于熟悉页面；练动作需要真实 GPU 模式。
+When there is no checkpoint evaluation video, turning the 3D duck cannot determine whether it has learned it. The demo mode uses synthetic data and is only used to familiarize yourself with the page; practicing actions requires real GPU mode.
 
-### 已训练好的模型与官方 V8
+### Trained model and official V8
 
-动作实验室的「预训练模型」页签收录官方 V8 策略集合和 kissqy V167 发布的 HD1910 模型。可以按来源、动作类型或关键词查找，查看版本、硬件、检查点编号、获取地址和许可。部分 kissqy 权重在其完整发布包内，详情列出包内位置。
+Action Lab's "Pre-training Models" tab includes the official V8 policy collection and the HD1910 model released by kissqy V167. You can search by source, action type or keyword, view version, hardware, checkpoint number, acquisition address and license. Part of kissqy's weight is in its complete release package, and the location in the package is listed in detail.
 
-**官方策略集合已到 V8，但本训练台新建实验仍从零训练，不会自动载入 V8。** 官方 V8 清单适配 XL330；kissqy 自训版本适配 HD1910，这两类权重不能仅凭名称或相同输入维度互换。V8 默认 VelStand 包含行走、零速站立和倒地恢复，集合中还保留早期独立行走/站立模型。[官方 V8 清单](https://huggingface.co/pollen-robotics/microduck-policies/blob/665ae4eb20bfe13bca1ef4ea6d4bb6b4a096e448/manifest.json)
+**The official policy collection has arrived in V8, but the new experiments on this training platform are still trained from scratch and will not be automatically loaded into V8.** The official V8 list is adapted to XL330; kissqy self-training version is adapted to HD1910. These two types of weights cannot be interchanged just by name or the same input dimension. V8's default VelStand includes walking, zero-speed standing and fall recovery, with early independent walking/standing models also retained in the collection.[Official V8 Listing](https://huggingface.co/pollen-robotics/microduck-policies/blob/665ae4eb20bfe13bca1ef4ea6d4bb6b4a096e448/manifest.json)
 
-「获取 ONNX」打开发布者的权重文件；「查看发布包」打开原始包页面，不会自动安装或修改机器人。当前目录尚未提供外部模型的本地仿真评估或续训。ONNX 用于推理，没有完整 PPO 训练状态；继续训练需要兼容的 PT 检查点、配置与归一化等数据，不能把 ONNX 当作同一个文件上传。
+"Get ONNX" opens the publisher's weight file; "View published package" opens the original package page, and the robot will not be automatically installed or modified. The current catalog does not yet provide local simulation evaluation or continued training of external models. ONNX is used for inference and does not have a complete PPO training status; continuing training requires compatible PT checkpoints, configuration and normalization data, and ONNX cannot be uploaded as the same file.
 
-### 训练时看哪些数据
+### What data to look at during training?
 
-详情页的「执行端资源」显示当前 GPU 型号、占用、温度、显存，CPU 型号、占用和温度，以及内存用量。约每 3 秒刷新；读取不到的项目会显示原因。WSL 的 CPU 温度通常不可读，CPU/内存是虚拟机可见范围，GPU 是整卡读数，包含其他进程。查看已结束实验时，资源数据仍是此刻的机器状态，不是那次训练的历史占用。
+The "Execution Side Resources" on the details page displays the current GPU model, occupancy, temperature, video memory, CPU model, occupancy and temperature, and memory usage. Refreshed approximately every 3 seconds; items that cannot be read will display the reason. WSL's CPU temperature is usually not readable, CPU/Memory is the visible range of the virtual machine, and GPU is the entire card reading, including other processes. When viewing the completed experiment, the resource data is still the current machine status, not the historical occupation of that training.
 
-训练轮数与采样速度来自该实验日志。刚启动、还没有输出第一轮时暂时没有吞吐量；结束实验保留最后一次已记录指标。轮数不是物理仿真步数，也不是动作成功率。
+The number of training rounds and sampling speed come from the experimental log. When it has just started and the first round has not yet been output, there is no throughput for the time being; when the experiment ends, the last recorded indicators will be retained. The number of rounds is not the number of physical simulation steps, nor is it the success rate of actions.
 
-## 2. 三个选项是什么意思
+## 2. What do the three options mean?
 
-| 选项 | 当前范围 | 含义 |
+| Options | Current range | Meaning |
 | --- | --- | --- |
-| 支撑脚 | 左脚 / 右脚 | 这只脚留在地面，另一只脚抬起 |
-| 抬脚高度 | 0.5–2 厘米 | 抬起脚的脚底相对地面的目标距离 |
-| 保持时间 | 1–5 秒 | 满足站稳条件时持续保持，不是整个动作总时长 |
+| Support feet | Left foot / Right foot | Keep this foot on the ground and lift the other foot |
+| Foot lift height | 0.5–2 cm | Target distance of the raised foot relative to the ground |
+| Hold time | 1–5 seconds | Continue to hold when the conditions for standing firm are met, not the total duration of the entire movement. |
 
-动作顺序为：双脚准备 → 抬脚 → 保持 → 落脚并恢复双脚支撑。完整周期约为「保持时间 + 3.5 秒」。这定义了任务目标；策略自己寻找关节控制方法，不照抄预览姿势。
+The sequence of actions is: prepare the feet → lift the feet → maintain → place the feet and restore the support of the feet. The complete cycle is approximately "hold time + 3.5 seconds". This defines the mission goal; the policy finds its own joint control methods and does not copy the preview poses.
 
-这是**实验性仿真配方**。模型可以达到这些抬脚高度，但不证明策略能够稳定完成，也不证明实物具有相同表现。质量、惯量、供电和舵机误差仍会影响结果。导入鸭子档案用于记录核对，当前不会自动改写物理模型。
+This is**Experimental Simulation Recipe**. The model can achieve these foot lift heights, but it does not prove that the policy can be completed stably, nor does it prove that the real thing performs the same. Mass, inertia, power supply and servo errors will still affect the results. Importing duck files is used for record verification. The physical model will not be automatically rewritten currently.
 
-## 3. 怎么判断真的学会了
+## 3. How to judge whether you have really learned it?
 
-奖励曲线上升表示策略更符合训练评分。动作验收另外检查：指定脚持续支撑、另一只脚离地、身体姿态和速度受控、保持足够时间，最后恢复双脚支撑。倒下后脚悬空、瞬间抬脚或保持后摔倒都不能算完整成功。
+A rising reward curve indicates that the policy is more consistent with the training score. Additional checks for movement acceptance: continuous support of the designated foot, lifting the other foot off the ground, controlled body posture and speed, maintaining for sufficient time, and finally returning to support of both feet. Falling down and then falling down cannot be considered a complete success.
 
-报告保留每次尝试的结果、保持时间和失败原因，视频包含所有尝试。**0/8 也会如实显示**。8 次是便于反复检查的小样本；部署前还需要更多初始姿态、扰动和实机验证。
+The report retains the results, hold times, and reasons for failure for each attempt, and the video contains all attempts.**0/8 will also be displayed faithfully**. 8 times is a small sample for repeated inspection; more initial attitude, perturbation and real-machine verification are needed before deployment.
 
-| 回放里的现象 | 下一步 |
+| Phenomenon in playback | Next step |
 | --- | --- |
-| 一开始就倒 | 检查模型、任务和数值；不要只增加轮数 |
-| 能站住，没有抬脚 | 检查目标与训练进展，尝试更低的目标 |
-| 抬起后很快放下 | 先缩短保持时间，检查支撑与倾斜条件 |
-| 保持完成，落脚时倒下 | 返回阶段尚未学好，完整动作仍算失败 |
-| 分数高，动作却不对 | 保留视频和配置，调整任务规则，不能用分数代替验收 |
+| Fell at the beginning | Check the model, tasks and values; don’t just increase the number of rounds |
+| Able to stand without lifting feet | Check goals and training progress, try lower goals |
+| Put it down quickly after lifting it up | First shorten the holding time and check the support and tilt conditions |
+| Stay finished, fall down when landing | The return stage has not been learned yet, and the complete action is still considered a failure. |
+| High score, but wrong movements | Keep the video and configuration, adjust the task rules, and cannot use scores to replace acceptance. |
 
-暂停会保留进程和显存。关闭浏览器不会结束训练；暂停也不会自动关闭云电脑或停止平台计费。停止后可以从已保存的检查点继续。
+Pause preserves processes and video memory. Closing the browser will not end training; pausing will not automatically shut down the cloud computer or stop platform billing. You can continue from a saved checkpoint after stopping.
 
-## 4. 想玩更多奇怪动作怎么办
+## 4. What to do if you want to play more strange actions?
 
-**不需要先学会写代码，也不必先用 AI。** 已接入的动作可以直接选模板、改参数、运行和看回放。完全新的动作需要先把任务规则接入引擎；现阶段不能输入一句话就自动训练任意动作。
+**You don’t need to learn to code first, and you don’t need to use AI first.** For connected actions, you can directly select templates, change parameters, run and watch playback. Completely new actions need to connect the task rules to the engine first; at this stage, it is not possible to automatically train any action by inputting a sentence.
 
-动作实验室的后续方向是社区共建的**动作配方库**：作者写好动作目标、训练规则和验证方法，经过审核后收录；其他用户选择配方并调整参数，就能自己训练。目前提供三个内置训练配方和二十个上游预训练模型条目。模型通过原发布方获取；社区网页投稿和自动安装还未实现。
+The follow-up direction of Action Lab is jointly built by the community**Action recipe library**: The author writes the action goals, training rules and verification methods, and they are included after review; other users can train by themselves by selecting the formula and adjusting the parameters. Currently three built-in training recipes and twenty upstream pre-trained model entries are provided. The model is obtained through the original publisher; community web page submission and automatic installation have not yet been implemented.
 
-| 想法 | 当前入口或下一步 |
+| Ideas | Current entry or next step |
 | --- | --- |
-| 左脚站、右脚站，改变高度和时间 | 动作实验室的单脚平衡 |
-| 平地行走、适应起伏地形 | 现有行走配方 |
-| 摆头、招手、固定顺序表演 | 可考虑关节关键帧编排；本训练台暂未提供这个编辑器 |
-| 跳一下再站稳 | 尚未接入；先检查舵机输出和落地条件 |
-| 精准转满一圈后停下 | 尚未接入；需累计转角与停止条件 |
-| 上传舞蹈视频让小鸭模仿 | 暂不支持；需要动作映射和模仿训练 |
+| Stand on the left foot, stand on the right foot, change height and time | One-Leg Balancing in the Movement Lab |
+| Walking on flat ground and adapting to undulating terrain | Existing walking recipe |
+| Head shaking, waving, fixed sequence performance | Joint keyframe arrangement can be considered; this editor is not currently available on this training platform. |
+| Jump and then stand still | Not connected yet; first check the servo output and landing conditions |
+| Stop after a full circle of precision | Not connected yet; need to accumulate corner and stop conditions |
+| Upload a dance video for ducklings to imitate | Not supported yet; action mapping and imitation training required |
 
-描述新动作时，写清：**从什么姿势开始 → 哪个部位怎么动 → 保持多久 → 最后停在哪个姿势 → 什么情况算失败**。例如：“双脚站好，右脚支撑，左脚抬起 1 厘米，保持 2 秒，再双脚站好，期间不能靠头撑地。”
+When describing a new action, write clearly:**What position to start from → How to move which part → How long to hold → Which position to stop at the end → What situation is considered a failure**. For example: "Stand with both feet, support your right foot, lift your left foot 1 cm, hold for 2 seconds, then stand with both feet straight, and do not support the ground with your head during this period."
 
-## 5. 官方是怎么训练的
+## 5. How the officials train
 
-官方使用 PPO 强化学习，在大量仿真环境里尝试动作，通过奖励调整策略，再导出 ONNX。开发新动作时，先选相近任务、确认物理条件、定义目标与验收，再做短试跑。[官方项目](https://github.com/pollen-robotics/microduck_rl) · [官方开发指南](https://github.com/pollen-robotics/microduck_rl/blob/develop/AGENTS.md#building-a-new-env--the-workflow)
+The official uses PPO reinforcement learning to try actions in a large number of simulation environments, adjust the policy through rewards, and then export ONNX. When developing a new action, first select a similar task, confirm the physical conditions, define goals and acceptance, and then do a short test run.[Official Project](https://github.com/pollen-robotics/microduck_rl) · [Official Development Guide](https://github.com/pollen-robotics/microduck_rl/blob/develop/AGENTS.md#building-a-new-env--the-workflow)
 
-训练台把已实现的任务包装成可选配方。单脚平衡是本仓库新增的 HD1910 实验任务。官方还有 SitStand、StandUp、BallKick、Roulade 等任务，但需要适配 HD1910；Spin 使用轮滑模型，不能直接套在当前脚掌上。[官方任务注册表](https://github.com/pollen-robotics/microduck_rl/blob/develop/src/mjlab_microduck/tasks/__init__.py)
+The training platform packages the realized tasks into optional recipes. One-leg balancing is a new HD1910 lab task in this repository. Officially, there are also SitStand, StandUp, BallKick, Roulade and other tasks, but they need to be adapted to HD1910; Spin uses a roller skating model and cannot be directly put on the current sole of the foot.[Official mission registration form](https://github.com/pollen-robotics/microduck_rl/blob/develop/src/mjlab_microduck/tasks/__init__.py)
 
-## 6. 进阶：自己添加动作
+## 6. Advanced: Add your own actions
 
-只想试已有动作，可以跳过这一节。
+If you just want to try existing actions, you can skip this section.
 
-1. 测量模型、关节范围、执行器和接触，确认目标可达，再验证扰动后能否站稳。
-2. 从 HD1910 配置复用执行器与观测接口，新增任务和独立实验名。
-3. 定义目标命令、奖励和失败条件；成功判定独立于奖励，并覆盖最后的恢复阶段。
-4. 测试配置、左右脚、边界值以及“错误动作不能成功”。
-5. 跑 64 环境、5 轮，检查日志、检查点、完整周期评估和导出。
-6. 先练容易的目标，再根据回放决定是否提高难度。
-7. 接入有限的动作参数，保证训练、续训、评估和导出使用同一目标。
+1. Measure the model, joint range, actuators and contacts to confirm that the target is reachable, and then verify whether it can stand firm after disturbance.
+2. Configure multiplexed actuators and observation interfaces from HD1910, add task and independent experiment names.
+3. Define the target command, reward, and failure conditions; success is determined independently of the reward and covers the final recovery phase.
+4. Test configuration, left and right feet, boundary values and "error action cannot succeed".
+5. Run 64 environments, 5 rounds, check logs, checkpoints, full cycle evaluation and export.
+6. Practice easy targets first, then decide whether to increase the difficulty based on replays.
+7. Access limited action parameters to ensure that training, continued training, evaluation and export use the same target.
 
-以下路径相对于 `software/training/`：
+The following paths are relative to `software/training/`:
 
-| 文件 | 作用 |
+| File | Function |
 | --- | --- |
-| `src/mjlab_microduck/balance_parameters.py` | 参数、周期、成功判定和命令约定 |
-| `src/mjlab_microduck/tasks/microduck_balance_env_cfg.py` | HD1910 平衡环境与实验配置 |
-| `src/mjlab_microduck/tasks/mdp.py` | 命令、奖励和物理测量 |
-| `src/mjlab_microduck/tasks/__init__.py` | 任务注册 |
-| `scripts/export.py` | 保留观测归一化与目标导出 |
+| `src/mjlab_microduck/balance_parameters.py` | Parameters, cycles, success determination and command conventions |
+| `src/mjlab_microduck/tasks/microduck_balance_env_cfg.py` | HD1910 balanced environment and experimental configuration |
+| `src/mjlab_microduck/tasks/mdp.py` | Commands, Rewards and Physical Measurements |
+| `src/mjlab_microduck/tasks/__init__.py` | Task registration |
+| `scripts/export.py` | Preserve observation normalization and target derivation |
 
-训练台配方在 `software/training-studio/training_studio/config.py`。日志与检查点按配方解析目录；只增加网页卡片不能形成可训练动作。
+The training table recipe is in `software/training-studio/training_studio/config.py`. Logs and checkpoints parse directories according to recipes; simply adding web cards cannot form trainable actions.
 
-## 7. 命令行短试跑
+## 7. Command line short test run
 
-适用于依赖已准备好的 Linux / WSL2，在 `software/training/` 目录执行。以下命令会真实占用 GPU。
+Applies to Linux/WSL2 with dependencies already prepared, in `software/training/` Directory execution. The following commands actually use the GPU.
 
 ```bash
 uv run --frozen list-envs
@@ -118,10 +118,10 @@ uv run --frozen train Mjlab-Balance-Flat-MicroDuck-HD1910 \
   --env.commands.twist.hold-seconds 3
 ```
 
-本地依赖冻结为 mjlab 1.3.0，上游版本见 `UPSTREAM.md`。网上最新文档中的任务名不代表本地支持，以当前 `list-envs` 为准。
+The local dependency is frozen to mjlab 1.3.0, see the upstream version `UPSTREAM.md`. The task names in the latest online documents do not represent local support and are based on the current `list-envs` Subject.
 
-## 8. 导出后还差什么
+## 8. What else is missing after exporting?
 
-导出包保留检查点、动作目标、训练配置、评估证据和带观测归一化的 ONNX。平衡策略仍使用 **61 维观测、14 维动作、50 Hz**，但目标命令的含义已经改变。
+Export package preserving checkpoints, action targets, training configurations, evaluation evidence and ONNX with observation normalization. The balancing policy still uses **61D observation, 14D motion, 50 Hz**, but the meaning of the target command has changed.
 
-**维度相同不代表能直接装进现有行走控制器。** 部署端需按包中的命令约定提供支撑侧、抬脚目标和动作阶段，并核对关节顺序、零位与输出。单脚平衡真机部署尚未完成验证；先确认仿真结果，再进行受控实机测试。
+**The same dimensions do not mean that they can be directly installed into the existing travel controller.** The deployment end needs to provide the supporting side, foot lifting target and action phase according to the command agreement in the package, and check the joint sequence, zero position and output. The single-legged balance real machine deployment has not yet been verified; the simulation results must be confirmed first, and then controlled real machine testing can be carried out.

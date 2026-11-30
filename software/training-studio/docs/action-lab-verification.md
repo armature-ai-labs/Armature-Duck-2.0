@@ -1,67 +1,67 @@
-# 动作实验室验收 · 2026-10-23
+# Action laboratory acceptance · 2026-10-23
 
-首版已在现有训练台接入实验性的 HD1910 单脚平衡：选择支撑脚、抬脚高度和保持时间，使用原有训练、暂停/继续、检查点、评估和导出流程。后续按用户要求增加独立的 `#/actions` 动作实验室，收录当前三个内置配方。社区发布与自动安装尚未实现。
+The first version now integrates the experimental HD1910 single-foot balance into existing trainers: select support foot, foot lift height and hold time, and use the original training, pause/resume, checkpoint, evaluation and export process. In the future, independent ones will be added according to user requirements. `#/actions` Action Lab, containing the current three built-in recipes. Community publishing and automatic installation are not yet implemented.
 
-## 独立动作库页面验收
+## Independent action library page acceptance
 
-目录元数据提交 `6ca4d5f`、界面提交 `109083a` 已通过 `a8e498f` 合入 `studio-dev`，入口仍为原来的 8094 服务。新增内容只涉及目录、导航和文档，没有改变已验证的训练引擎。
+Directory metadata submission `6ca4d5f`, interface submission `109083a` Passed `a8e498f` merge `studio-dev`, the entrance is still serving the original 8094. The new content only involves the table of contents, navigation and documentation, and does not change the proven training engine.
 
-- Node 状态与参数测试更新为 **21/21**；后端动作配方回归 **13/13**。
-- Edge / Playwright 分别在隔离演示服务和原真实服务检查：工作台入口、左侧导航、直接访问、刷新、浏览器前进/后退，以及分类、多关键词搜索、无结果清除。
-- 三个配方分别验证模型、文字和单脚目标示意。目录本身不创建 WebGL 视图，打开预览只加载一个视图，关闭后释放；关闭、Escape、Tab 焦点循环及焦点恢复通过。
-- 卡片和详情入口均打开正确配方的训练设置，默认短试跑。整个浏览与选择验收未发送任何创建任务的 POST 请求。
-- 检查 1440、768、390、320 像素宽度。手机五项导航无横向溢出，预览和训练抽屉的底部操作可见。几何断言等待抽屉入场动画结束；截图已人工检查。
-- 原服务确认 GPU 环境就绪、没有活动任务；旧平地实验 `caa6a1c5de10` 与单脚实验 `a930fbbab951` 保留，单脚结果仍为 0/8，实际视频可以播放。页面异常和失败资源均为零。
-- 独立代码审查无剩余 P1/P2。此次没有重复启动 GPU 训练，也未新增社区在线发布功能。
+- Node status and parameter test updated to **21/21**; Backend action recipe returns **13/13**.
+- Edge/Playwright checks the isolation demo service and the original real service respectively: workbench entrance, left navigation, direct access, refresh, browser forward/backward, as well as classification, multi-keyword search, and no result clearing.
+- The three recipes verify the model, text and single-leg target indication respectively. The directory itself does not create a WebGL view. Opening the preview only loads one view and releases it after closing; closing, Escape, Tab focus cycle and focus recovery pass.
+- Both the card and the details entrance open the training settings of the correct formula, and the default is a short test run. The entire browsing and selection acceptance did not send any POST request to create the task.
+- Check 1440, 768, 390, 320 pixel width. There is no horizontal overflow in the five-item navigation of the mobile phone, and the bottom operations of the preview and training drawer are visible. Geometry assertion waits for the drawer entry animation to end; screenshot has been manually checked.
+- The original service confirms that the GPU environment is ready and there are no active tasks; old flat earth experiment `caa6a1c5de10` Experimenting with one foot `a930fbbab951` Reserved, single foot result is still 0/8, actual video can be played. Page exceptions and failed resources are both zero.
+- No P1/P2 remaining from independent code review. This time there is no repeated launch of GPU training, and no new community online publishing function.
 
-证据位于外层 `本地记录/training-action-lab-20261023/catalog-browser.mjs`、`catalog-validation/` 与 `catalog-validation-stable/`，含报告和桌面、手机截图。收录流程见 [贡献配方](recipe-contribution.md)。
+Evidence is located in the outer layer `Local record/training-action-lab-20261023/catalog-browser.mjs`, `catalog-validation/` with `catalog-validation-stable/`, including reports and screenshots of desktop and mobile phones. See the inclusion process [Contribute recipe](recipe-contribution.md).
 
-## 验证范围
+## Verification scope
 
-- Windows 后端 73 项：70 通过、3 项 Linux 专属跳过；WSL 后端 73/73 通过。
-- Node 状态与参数测试 18/18 通过。
-- 引擎参数、配置、脚底几何、HD1910 与 NaN 回归 46/46 通过。
-- 真正 CUDA 的 4 环境、30 步测试通过：右脚命令、61 维 actor、14 维动作、50 Hz、critic/奖励有限、局部重置正常。
-- Edge / Playwright 在 1440 与 390 宽度检查目标编辑、厘米换算、配方独立草稿、复制、变参后短试跑门禁、演示评估标识和实际回放。无页面异常、横向溢出。
-- 独立规格与代码审查发现评估初始化随机种子问题，已修复并复测；没有剩余 P1/P2。
+- Windows backend 73 items: 70 passed, 3 Linux-specific skips; WSL backend 73/73 passed.
+- Node status and parameter test 18/18 passed.
+- Engine parameters, configuration, sole geometry, HD1910 and NaN regression 46/46 passed.
+- Real CUDA 4-environment, 30-step test passed: right foot command, 61D actor, 14D action, 50 Hz, limited critic/reward, local reset OK.
+- Edge / Playwright at 1440 vs. 390 width checking target editing, centimeter conversion, recipe independent draft, copying, short test run access after changing parameters, demo evaluation logo and actual playback. No page exceptions or horizontal overflow.
+- Independent specification and code review found an issue with evaluation initialization random seeds, which has been fixed and retested; no P1/P2 remaining.
 
-CPU 测试有原配置的 tuple/list 类型警告，GPU 测试有 actuator 名称也匹配 site 的提示，均未阻止执行。ONNX Runtime 的 CPU 推理会打印 WSL GPU 设备探测警告，CPU 推理实际完成；这些提示不能作为 GPU 训练失败的证据。
+The CPU test has a tuple/list type warning of the original configuration, and the GPU test has a prompt that the actuator name also matches site, but execution is not blocked. ONNX Runtime's CPU inference will print WSL GPU device detection warnings before CPU inference is actually completed; these prompts cannot be used as evidence of GPU training failure.
 
-## 真实训练与产物
+## Real training and products
 
-硬件为 RTX 5060 Ti 16 GB、WSL2 Ubuntu 22.04，torch 2.9.1+cu128、mjlab 1.3.0、rsl-rl-lib 5.0.1。没有改动依赖锁文件。
+Hardware is RTX 5060 Ti 16 GB, WSL2 Ubuntu 22.04, torch 2.9.1+cu128, mjlab 1.3.0, rsl-rl-lib 5.0.1. No changes have been made to the dependency lock file.
 
-| 实验 | 目标 | 结果 |
+| Experiment | target | Result |
 | --- | --- | --- |
-| `1eddca56e439`，隔离服务 | 左脚支撑、抬脚 1 cm、保持 3 秒 | 64 环境 × 5 轮，7,680 采样，5 个 PT；实际评估和 ONNX 导出完成 |
-| `a930fbbab951`，原 8094 服务 | 右脚支撑、抬脚 0.5 cm、保持 1 秒 | 64 环境 × 5 轮，7,680 采样，含启动 28.9 秒，5 个 PT；实际评估、近景视频与导出完成 |
+| `1eddca56e439`, isolation service | Support the left foot, lift the foot 1 cm, and hold for 3 seconds | 64 environments × 5 rounds, 7,680 samples, 5 PT; actual evaluation and ONNX export completed |
+| `a930fbbab951`, original 8094 service | Support the right foot, lift the foot 0.5 cm, and hold for 1 second | 64 environments × 5 rounds, 7,680 samples, including startup 28.9 seconds, 5 PT; actual evaluation, close-up video and export completed |
 
-正式入口实验 `a930fbbab951` 的最终验收：
+Official entrance experiment `a930fbbab951` Final acceptance of:
 
-- 8 次尝试均提前触发物理失败，**成功 0/8**，实际总计 250 步。每次预算包含完整 4.5 秒周期；失败会提前结束，并不是把每次固定裁成短视频。
-- 视频 960×540、50 FPS、250 帧、5 秒，保留全部 8 次尝试；浏览器实际播放成功。镜头从默认 3 m 调整为 0.7 m，能清楚看到脚部。
-- 初始化 seed 42；逐次 reset seed 42–49。修正后的两次评估，各次终止步数相同，平均奖励只存在约 3.43e-8 浮点差。8 次共享一个初始化电压/电阻样本，不代表覆盖全部硬件随机化分布。
-- 检查点 76 个张量全部有限，actor 权重和观测归一化严格加载成功。
-- ONNX checker、32 组零/随机输入 CPU 推理通过，输入 61 维、输出 14 维；PT/ONNX 最大绝对差 `4.0531158447265625e-6`，通过 `atol=1e-5, rtol=1e-4`。
-- 保存的环境 YAML、run.skill、skill.json、评估摘要、ONNX 命令元数据和导出 ZIP 的目标完全一致。
-- 导出契约明确标记 `runtime_adapter_required=true`、`hardware_validated=false`。输入输出维度相同不意味着可以直接用于原行走部署端。
+- 8 attempts triggered physical failure in advance,**Success 0/8**, actual total of 250 steps. Each budget includes a full 4.5-second period; failure will end early and is not a fixed cut into a short video each time.
+- Video 960×540, 50 FPS, 250 frames, 5 seconds, all 8 attempts are retained; the browser actually plays successfully. The lens is adjusted from the default 3 m to 0.7 m, allowing the feet to be clearly seen.
+- Initialize seed 42; reset seed 42–49 one after another. After the two revised evaluations, the number of termination steps is the same, and the average reward only has a floating point difference of about 3.43e-8. Sharing an initialization voltage/resistance sample 8 times does not mean covering the entire hardware randomization distribution.
+- Checkpoint 76 tensors are all limited, actor weights and observation normalization are strictly loaded successfully.
+- ONNX checker, 32 groups of zero/random input CPU inference passed, input 61 dimensions, output 14 dimensions; PT/ONNX maximum absolute difference `4.0531158447265625e-6`, passed `atol=1e-5, rtol=1e-4`.
+- The saved environment YAML, run.skill, skill.json, assessment summary, ONNX command metadata, and exported ZIP targets are exactly the same.
+- Export contract explicitly marked `runtime_adapter_required=true`, `hardware_validated=false`. The same input and output dimensions do not mean that they can be used directly on the original walking deployment end.
 
-最终代表产物 SHA-256：
+The final representative product SHA-256:
 
-- `model_4.pt`：`b785059649269a9f18065e18050122a3acd571d06f5a96b387d8883cffab3b1e`
-- `policy.onnx`：`2076ce787aaf20fc1b9c3dd83eba229d3d6dae09e6471739e7701c5b72e3c878`
-- `rl-video-step-0.mp4`：`f547716356ba95f66bb76bef357277fda04151fdc054ab8a3691d3d0a90d8da6`
+- `model_4.pt`: `b785059649269a9f18065e18050122a3acd571d06f5a96b387d8883cffab3b1e`
+- `policy.onnx`: `2076ce787aaf20fc1b9c3dd83eba229d3d6dae09e6471739e7701c5b72e3c878`
+- `rl-video-step-0.mp4`: `f547716356ba95f66bb76bef357277fda04151fdc054ab8a3691d3d0a90d8da6`
 
-## 集成与证据
+## Integration and Evidence
 
-在独立工作区开发，从 `9d0fe05` 开始；引擎 `2e5a3f1`、启动随机种子修复 `9261167`、近景镜头修复 `a168cc2` 已合入 `studio-dev`。同时保留了中控状态条的其他提交和 `software/studio/docs/` 未跟踪文件。仅在原服务没有活动任务时重启，继续使用原状态目录，旧行走实验 `caa6a1c5de10` 可读取。临时 8095/8096 服务已结束，用户继续使用 8094。
+Developed in a separate workspace, from `9d0fe05` start; engine `2e5a3f1`, start random seed repair `9261167`, close-up lens repair `a168cc2` Merged `studio-dev`. At the same time, other submissions and `software/studio/docs/` File not tracked. Only restart when the original service has no active tasks, continue to use the original state directory, and old walking experiment `caa6a1c5de10` Readable. Temporary 8095/8096 service has ended and users continue to use 8094.
 
-外层 `本地记录/training-action-lab-20261023/` 保存浏览器脚本、运行日志、截图及隔离验证；`stable-validation/` 保存正式入口的检查脚本、产物报告与最终截图。真实 run.json/产物仍保存在原 `本地记录/training-local-20261023/state/runs/a930fbbab951/`。模型和视频没有加入 Git。
+outer layer `Local record/training-action-lab-20261023/` Save browser scripts, running logs, screenshots and isolation verification;`stable-validation/` Save the inspection script, product report and final screenshot of the official entrance. The real run.json/product is still saved in the original `Local record/training-local-20261023/state/runs/a930fbbab951/`. Models and videos are not included in Git.
 
-Windows worktree 的 Git 路径不能由 WSL Git 直接解析，运行记录 git_commit 仍可能为 null；来源文件 SHA-256 保留。新记录已经把实际安装版本和锁文件中的平台候选版本分开保存，避免把 cu129 锁文件候选写成实际安装版本。
+The Git path of the Windows worktree cannot be parsed directly by WSL Git, and the run record git_commit may still be null; the source file SHA-256 is retained. The new record has kept the actual installed version and the platform candidate version in the lock file separately to avoid writing the cu129 lock file candidate as the actual installed version.
 
-## 结论边界
+## Conclusion boundary
 
-本轮证明可配置目标贯通真实训练、保存、完整周期尝试、实际回放与导出。**没有证明策略已经学会单脚平衡**。模型几何可达到 5–20 mm 抬脚，但未证明可靠静态平衡；短训练失败被如实展示。
+This round proves that the configurable goal goes through real training, saving, full cycle attempts, actual playback and export.**There is no proof that the policy has learned to balance on one foot.**. Model geometry allowed for 5–20 mm foot lift, but reliable static balance was not demonstrated; short training failures were faithfully demonstrated.
 
-长训练收敛、新任务的真实长训暂停/恢复、云平台和真机部署仍需分别验证。现有暂停/恢复回归在服务测试中通过，不应表述为完成了这些额外实测。跳跃、精准转圈、视频模仿及社区配方发布仍不在当前可运行范围。
+Long training convergence, real long training pause/resume of new tasks, cloud platform and real machine deployment still need to be verified separately. Existing pause/resume regressions passed in service testing should not be represented as completion of these additional live tests. Jumping, precise circles, video imitation and community recipe release are still not currently within the scope of operation.

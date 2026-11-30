@@ -1,5 +1,5 @@
 {
- "_note": "每颗舵机的方向：+1 = 读数变大就是模型里的正方向，-1 = 反的。页面上 ± 改的就是这个文件，3D、站姿、序列、灵动都按它算。2026-09-20 实机逐颗核对：15 颗全是 -1 —— HD-1910 的读数增大方向跟 XL330 相反，而飞特版照搬了 XL330 的装法，所以整体反了一次。",
+ "_note": "Direction of each servo: +1 = The larger the reading is, the positive direction in the model, -1 = Reverse. on page ± This is the file that was changed, 3D, Stance, sequence, and agility are all calculated according to this.2026-09-20 Check the actual machine one by one: 15 All of them -1 —— HD-1910 The reading increases in the direction of XL330 On the contrary, the Feetech version copied XL330 The installation method is different, so the whole thing is reversed..",
  "20": -1,
  "21": -1,
  "22": -1,

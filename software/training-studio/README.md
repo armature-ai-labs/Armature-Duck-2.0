@@ -1,31 +1,31 @@
 # Microduck Training Studio
 
-小鸭子的可视化训练工作台。默认使用推荐参数，进阶设置可以展开；支持训练曲线、三维模型、检查点评估回放、暂停/继续、实验比较和成果导出。
+A visual training workbench for Little Duck. Recommended parameters are used by default, and advanced settings can be expanded; it supports training curves, 3D models, checkpoint evaluation playback, pause/resume, experimental comparison and results export.
 
-界面沿用机器人中控 Studio 的浅灰配色、鸭子标识、黑色按钮和手机底部导航。
+The interface follows the light gray color scheme, duck logo, black buttons and bottom navigation of the mobile phone of the robot central control Studio.
 
-动作实验室提供「训练配方」和「预训练模型」两个页签。现成模型目录固定收录官方 V8 集合的 10 个 XL330 模型及 kissqy V167 的 10 个 HD1910 模型，显示来源、硬件、版本、许可和上游获取地址。这里不自动安装、评估或续训外部 ONNX，也不将它们记录成本机实验；新建配方实验仍从零训练。部分社区权重只能从作者完整固件发布包取得。
+Action Lab provides two tabs: "Training Recipe" and "Pre-training Model". The ready-made model catalog permanently includes 10 XL330 models from the official V8 collection and 10 HD1910 models from kissqy V167, showing the source, hardware, version, license and upstream acquisition address. External ONNX is not automatically installed, evaluated, or retrained here, nor are they recorded as native experiments; new recipe experiments are still trained from scratch. Some community weights can only be obtained from the author's complete firmware release package.
 
-训练详情含约每 3 秒刷新的执行端资源：GPU 型号/利用率/温度/显存、CPU 型号/利用率/温度、内存。Linux/WSL 使用 `/proc`、可用 CPU 温度传感器及有超时的 `nvidia-smi`，Windows 使用系统计数器及驱动工具；不需要安装监控依赖。缺失字段保留为空并解释原因。资源是当前执行端整体读数，WSL CPU/内存是子系统可见范围，不能当作单个实验独占或历史占用。
+Training details include execution-end resources refreshed approximately every 3 seconds: GPU model/utilization/temperature/video memory, CPU model/utilization/temperature, and memory. Linux/WSL use `/proc`, available CPU temperature sensor and timeout `nvidia-smi`, Windows uses system counters and driver tools; there is no need to install monitoring dependencies. Missing fields are left blank and explained why. The resource is the overall reading of the current execution end. WSL CPU/memory is the visible range of the subsystem and cannot be regarded as exclusive or historical occupation of a single experiment.
 
-训练引擎位于相邻的 [`../training`](../training/README.md)，机器人中控位于 [`../studio`](../studio/README.md)。本目录是独立服务，使用已有训练工程，不需要更新机器人镜像。
+The training engine is located adjacent to [`../training`](../training/README.md), the robot central control is located at [`../studio`](../studio/README.md). This directory is an independent service. It uses the existing training project and does not need to update the robot image.
 
-## 先在本机体验
+## Try it on this machine first
 
-需要 Python 3.12。服务本身使用标准库，网页没有构建步骤，也不从 CDN 加载依赖。请保留相邻的 `studio/web`，它提供已随仓库分发的网页库和三维模型。
+Requires Python 3.12. The service itself uses standard libraries, there are no build steps for web pages, and no dependencies are loaded from a CDN. Please keep adjacent `studio/web`, which provides web libraries and 3D models that are distributed with the repository.
 
 ```console
 cd software/training-studio
 python run.py --demo --open
 ```
 
-Windows 也可以双击 `start-demo.cmd`；Linux/macOS 可执行 `sh start-demo.sh`。默认地址：<http://127.0.0.1:8093>。
+Windows can also double-click `start-demo.cmd`;Linux/macOS executable `sh start-demo.sh`. Default address:<http://127.0.0.1:8093>.
 
-演示模式会启动独立的轻量子进程，生成**合成指标、文本检查点和明确标注的 SVG 示意回放**，用于体验操作流程。它不执行 GPU 策略训练。演示导出包只有记录，不包含可部署的 ONNX/PT 权重。
+Demonstration mode will start an independent lightweight quantum process to generate**Synthetic indicators, textual checkpoints and clearly annotated SVG schematic playback**, used to experience the operation process. It does not perform GPU policy training. The demo export package only contains records and does not contain deployable ONNX/PT weights.
 
-## 实际训练
+## Practical training
 
-在已准备好的 Linux NVIDIA GPU 电脑或 Windows WSL2 中，使用本仓库的训练工程及其锁定依赖。真实模式检查 MuJoCo 图形后端、mjlab 1.3.0、CUDA 和 HD1910 任务注册；不自动安装包、不申请云电脑，也不处理充值。本机操作见 [本机短试跑](docs/local-smoke.md)。
+On a prepared Linux NVIDIA GPU computer or Windows WSL2, use the training project of this repository and its locked dependencies. Real mode checks MuJoCo graphics backend, mjlab 1.3.0, CUDA and HD1910 task registration; does not automatically install packages, does not apply for cloud computers, and does not process recharges. See the operation of this machine [Short test run of local machine](docs/local-smoke.md).
 
 ```sh
 cd software/training
@@ -34,72 +34,72 @@ cd ../training-studio
 ../training/.venv/bin/python run.py
 ```
 
-在本机另开终端转发端口（用户名、地址按你的云电脑填写）：
+Open a new terminal forwarding port on this machine (fill in the user name and address according to your cloud computer):
 
 ```sh
-ssh -N -L 8093:127.0.0.1:8093 用户名@云电脑地址
+ssh -N -L 8093:127.0.0.1:8093 Username@Cloud computer address
 ```
 
-然后打开 <http://127.0.0.1:8093>。可用 `--training-root /路径/software/training` 指定引擎位置，`--state-dir /持久目录/training-studio` 指定记录目录。关闭网页不会停止训练；**关闭训练台服务会停止它拥有的子进程**。长时间运行时应通过云电脑上的终端会话管理器或服务管理器保持 `run.py` 运行。
+Then open <http://127.0.0.1:8093>. Available `--training-root /path/software/training` Specify engine location,`--state-dir /Persistent Directory/training-studio` Specify the recording directory. Closing the webpage will not stop training;**Closing the trainer service will stop the child processes it owns**. Long running times should be maintained via the Terminal Session Manager or Service Manager on the cloud computer `run.py` Running.
 
-服务默认只监听本机。确需通过其他网络入口使用时，可设置 `STUDIO_ACCESS_TOKEN` 后用 `--host 0.0.0.0` 启动；页面会要求输入令牌。从本机访问云电脑推荐使用上面的 SSH 转发；局域网直连需使用服务所在机器的监听地址。令牌仅保存在当前浏览器会话，API 和产物下载都需要 `X-Studio-Token`；Host/Origin 校验保持开启。
+The service only listens to the local machine by default. If you really need to use it through other network portals, you can set `STUDIO_ACCESS_TOKEN` For later use `--host 0.0.0.0` Start; the page will ask for a token. It is recommended to use the SSH forwarding above to access the cloud computer from the local machine; for direct LAN connection, you need to use the listening address of the machine where the service is located. The token is only saved in the current browser session and is required for API and product downloads `X-Studio-Token`;Host/Origin verification remains on.
 
-## 一次完整练习
+## A complete exercise
 
-导航中的「动作实验室」是独立的配方库页面（`#/actions`），首页保留入口。可以搜索、按类别筛选、查看模型预览或文字说明，再使用配方开始训练。现有平地行走、起伏地形和单脚平衡分别标注验证状态；社区贡献的收录方式见 [动作配方贡献说明](docs/recipe-contribution.md)。
+The "Action Lab" in the navigation is an independent recipe library page (`#/actions`), the entrance is reserved on the home page. You can search, filter by category, view model previews or text descriptions, and then use recipes to start training. Currently, walking on flat ground, undulating terrain, and single-foot balancing are marked with verification status; see the inclusion method of community contributions. [Action Recipe Contribution Instructions](docs/recipe-contribution.md).
 
-其中实验性的 **HD1910 单脚平衡**允许选择支撑脚、抬脚高度（0.5–2 cm）和保持时间（1–5 秒），无需改代码。完整周期包含准备、抬脚、保持与落脚恢复。三维目标示意不代表物理平衡或训练结果。跳跃、精准转圈和视频模仿尚未接入。
+Which is experimental **HD1910 single leg balance**Allows selection of support foot, foot lift height (0.5–2 cm) and holding time (1–5 seconds) without changing the code. The complete cycle includes preparation, lifting, holding and landing recovery. Three-dimensional target representation does not represent physical balance or training results. Jumping, precise circles and video imitation are not yet available.
 
-零基础操作、结果判断和新增动作的开发步骤见 [动作实验室上手指南](web/custom-actions.md)，也可从侧栏或新建训练窗口打开。
+See the development steps for zero-based operations, result judgment and new actions. [Getting started with Action Lab](web/custom-actions.md), can also be opened from the sidebar or the new training window.
 
-1. 在「计算环境」确认检测通过；安装依赖后可重新检测。
-2. 新建实验，先选 **HD1910 平地行走**。首次执行固定 **64 个环境、5 轮**的短试跑，检查加载、仿真步进和保存链路。短试跑不是训练成果。
-3. 试跑成功后进入正式训练。可展开并行环境数、训练轮数、保存间隔、种子、学习率；收起后仍显示改动摘要。修改动作目标、学习率、随机种子或导入档案后，需要重新完成匹配设置的短试跑；环境数和轮数可为正式训练放大。
-4. 查看原始训练指标、轮数和日志。百分比表示计划轮数进度，不表示动作掌握程度。三维模型可以旋转；**CAD 模型和演示动作不能用来判断策略表现**。
-5. 暂停、继续，或停止任务。选择检查点后进行评估：行走任务生成 250 步回放；平衡任务进行 8 次有种子记录的完整周期尝试，提前失败也会保留视频和失败原因。页面显示成功次数与保持、落脚情况。回放对应所选检查点，不是连续实时训练画面。
-6. 比较同任务、同模式的正式实验；确认需要的检查点后导出模型包，再走既有的仿真和真机验证流程。
+1. Confirm that the test passes in "Computing Environment"; you can retest after installing dependencies.
+2. Create a new experiment, select first **HD1910 Walking on flat ground**. First execution of pinning **64 environments, 5 rounds**A short test run to check the loading, simulation stepping and saving links. A short test run is not a training outcome.
+3. Enter formal training after successful trial run. The number of parallel environments, number of training rounds, save interval, seeds, and learning rate can be expanded; the summary of changes will still be displayed after collapsing. After modifying the action target, learning rate, random seed or importing the file, you need to complete the short trial run of the matching settings again; the number of environments and rounds can be enlarged for formal training.
+4. View raw training metrics, epochs, and logs. The percentage indicates the progress of the planned rounds and does not indicate the degree of mastery of the movements. 3D models can be rotated;**CAD models and demonstration actions cannot be used to judge policy performance**.
+5. Pause, continue, or stop the task. Evaluate after selecting a checkpoint: the walking task generates 250 step replays; the balancing task performs 8 complete cycle attempts with seed records, and early failure will also retain the video and failure reasons. The page displays the number of successes, retention, and landing status. Replays correspond to selected checkpoints, not continuous real-time training footage.
+6. Compare formal experiments with the same tasks and models; confirm the required checkpoints and export the model package, and then follow the existing simulation and real machine verification processes.
 
-| 操作 | 行为 |
+| Operation | Behavior |
 |---|---|
-| 暂停 | Linux 使用进程组 SIGSTOP，保留策略、优化器和显存；演示子进程确认暂停后才更新界面 |
-| 继续 | 暂停状态使用原进程继续；停止/完成状态从选定检查点新建实验并记录来源 |
-| 停止 | 结束拥有的训练进程，保留已完成写入的检查点；不保证保存尚未写入的迭代 |
-| 评估 | 训练停止后，对选定检查点运行有步数上限的推理并生成视频 |
-| 导出 | 调用引擎 `scripts/export.py`，保留其内置观测归一化，并打包 ONNX、检查点、配置及来源记录 |
+| Pause | Linux uses the process group SIGSTOP to retain the policy, optimizer and video memory; the demo child process updates the interface after confirming the suspension |
+| Continue | The paused state uses the original process to continue; the stopped/completed state creates a new experiment from the selected checkpoint and records the source |
+| Stop | End the owned training process, retaining checkpoints that have been written; there is no guarantee that unwritten iterations will be saved |
+| Assessment | After training is stopped, run step-capped inference on selected checkpoints and generate video |
+| Export | Call engine `scripts/export.py`, retains its built-in observation normalization, and packages ONNX, checkpoint, configuration, and provenance records |
 
-暂停仍占用显存，**不会自动关停云电脑或停止平台计费**。同一服务一次只执行一个训练、评估或导出操作。重新启动服务会将未结束的旧任务标记为中断，不凭记录中的 PID 操作其他进程。
+Pause still occupies video memory.**Will not automatically shut down the cloud computer or stop platform billing**. The same service performs only one training, evaluation, or export operation at a time. Restarting the service will mark the old unfinished tasks as interrupted and operate other processes without relying on the PID in the record.
 
-## 档案与结果
+## Archives and Results
 
-支持导入 `microduck-studio-duck-profile/v1` JSON（最多 64 KiB）。档案随实验保存用于核对，**不会自动覆盖训练中的质量、惯量、关节零位或舵机配置**。当前 HD1910 配方是仿真基线，仍需独立验证自己的实物。
+Support import `microduck-studio-duck-profile/v1` JSON (up to 64 KiB). The files are saved with the experiment for verification.**Will not automatically overwrite mass, inertia, joint zero position or servo configuration during training**. The current HD1910 formula is a simulation baseline and still needs to be independently verified with its own physical product.
 
-服务记录默认在 `state/runs/<id>/`，引擎原始日志和 PT 检查点仍在 `../training/logs/rsl_rl/`。备份或迁移时保留这两处；界面记录引用引擎检查点的原路径。导出的 ZIP 可单独保存，但本版没有“上传 ZIP 恢复训练”入口。
+The service record defaults to `state/runs/<id>/`, the engine raw log and PT checkpoint are still `../training/logs/rsl_rl/`. Keep these two points during backup or migration; the interface records the original path of the reference engine checkpoint. The exported ZIP can be saved separately, but there is no "Upload ZIP to restore training" entry in this version.
 
-平衡任务使用独立的 `microduck_hd1910_balance` 实验目录，并把 `skill.json` 用于训练、续训、评估和导出。导出包包含命令约定。虽然策略仍是 61 维观测、14 维动作、50 Hz，它的命令槽位含义已经改变，现有行走部署端需要适配阶段调度；单脚平衡尚未完成真机验证。
+Balance tasks using independent `microduck_hd1910_balance` Experiment directory and put `skill.json` Used for training, continued training, evaluation and export. Export packages contain command conventions. Although the policy is still 61-dimensional observation, 14-dimensional action, and 50 Hz, the meaning of its command slots has changed, and the existing walking deployment end needs to adapt to phase scheduling; single-leg balancing has not yet completed real-machine verification.
 
-单脚平衡已完成左右两组真实 GPU 短试跑、8 次评估和 ONNX 一致性检查。当前 5 轮策略成功率为 0/8，只证明链路可用。详见 [动作实验室验收](docs/action-lab-verification.md)。社区动作配方库的定位和贡献流程见 [设计说明](docs/action-lab-design.md#后续定位社区动作配方库)，分享与自动安装尚未实现。
+One-legged balancing has completed two sets of real GPU short test runs, 8 evaluations, and ONNX consistency checks on the left and right. The current success rate of the 5-round policy is 0/8, which only proves that the link is available. See details [Action Laboratory Acceptance](docs/action-lab-verification.md). For the positioning and contribution process of the community action recipe library, see [Design Notes](docs/action-lab-design.md#follow-up-positioning-community-action-recipe-library), sharing and automatic installation have not been implemented yet.
 
-HD1910 平地任务已在 WSL2 / RTX 5060 Ti 上完成真实 64 环境、5 轮训练、PT 保存、250 步视频评估及 ONNX 导出，并独立核对 PT/ONNX 推理一致性。详见 [验收记录](docs/verification.md)。起伏地形、长训练、目标云电脑和真机部署仍需分别验收；短试跑不证明动作已经训练成熟。
+The HD1910 flatland task has completed the real 64 environment, 5 rounds of training, PT saving, 250-step video evaluation and ONNX export on WSL2 / RTX 5060 Ti, and independently checked the PT/ONNX inference consistency. See details [Acceptance record](docs/verification.md). Undulating terrain, long training, target cloud computer and real machine deployment still need to be separately inspected; short test runs do not prove that the movements have been matured.
 
-## 开发验证
+## Development verification
 
 ```console
 python -m unittest discover -s tests -v
 node --test tests/state.test.mjs
 ```
 
-浏览器验收使用 Playwright，脚本自行启动一个隔离的演示服务、设置测试令牌，实际调用接口并保存截图。设置 `PLAYWRIGHT_MODULE_ROOT` 为现有 `node_modules` 路径即可复用已安装的 Playwright；也可在开发环境安装 Playwright。`BROWSER_EXECUTABLE` 可指定 Chrome/Edge 可执行文件，`PYTHON` 可指定 Python 3.12。无需安装浏览器依赖即可运行前面的单元测试。
+Browser acceptance uses Playwright. The script starts an isolated demo service by itself, sets the test token, actually calls the interface and saves the screenshot. settings `PLAYWRIGHT_MODULE_ROOT` for existing `node_modules` The path can be used to reuse the installed Playwright; Playwright can also be installed in the development environment.`BROWSER_EXECUTABLE` Chrome/Edge executable file can be specified,`PYTHON` Python 3.12 can be specified. There is no need to install browser dependencies to run the previous unit tests.
 
 ```console
 node dev/browser-check.mjs
 ```
 
-验收输出默认写入系统临时目录，可用 `BROWSER_CHECK_OUTPUT` 指定目录。测试不会连接云平台、GPU 或机器人。设计与 API 约定见 [design.md](docs/design.md)，实现验收清单见 [implementation-plan.md](docs/implementation-plan.md)，本次测试与审核结果见 [verification.md](docs/verification.md)。
+The acceptance output is written to the system temporary directory by default and is available. `BROWSER_CHECK_OUTPUT` Specify directory. Testing does not connect to cloud platforms, GPUs, or robots. See design and API conventions [design.md](docs/design.md), see the implementation acceptance list [implementation-plan.md](docs/implementation-plan.md), please see the results of this test and review [verification.md](docs/verification.md).
 
-动作指南以 `web/custom-actions.md` 为源文件。修改后，在安装了 Python-Markdown 的文档编辑环境运行 `python dev/build-guide.py`，同步提交生成的 `web/guide.html`。网页直接使用已生成文件；运行训练台无需安装 Markdown 或执行构建。
+Action Guide with `web/custom-actions.md` is the source file. After modification, run it in the document editing environment with Python-Markdown installed. `python dev/build-guide.py`, generated by synchronous submission `web/guide.html`. Web pages use generated files directly; there is no need to install Markdown or perform a build to run the training bench.
 
-## 署名
+## Signature
 
-本目录原创代码采用仓库 Apache-2.0；文档按仓库对应文档许可保留。共享模型、网页库和训练引擎遵循各自许可证，见 [NOTICE.md](NOTICE.md)。
+The original code in this directory uses the repository Apache-2.0; the documents are retained according to the corresponding document license of the repository. Shared models, web libraries and training engines are subject to their respective licenses, see [NOTICE.md](NOTICE.md).
 
-同类项目对比与下一步优先级见 [kissqy 训练中控对比](docs/reference-comparison-2026-10-23.md)。
+Comparison of similar projects and next step priorities see [kissqy training control comparison](docs/reference-comparison-2026-10-23.md).

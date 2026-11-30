@@ -2,11 +2,11 @@
 
 > **For agentic workers:** Use superpowers:subagent-driven-development. Each task receives specification and code quality review.
 
-**Goal:** R3 单击开关持续语音，停顿后自动处理口令或复读。
+**Goal:** R3 Click the switch to continue speaking, and automatically process the password or repeat it after a pause.
 
-**Architecture:** 新增有界分句器和持续 ALSA 输入控制器，复用 VoiceControl 与现有播放模块；保留 hold 路径用于回退。单一流接口为后续音乐分析提供入口。
+**Architecture:** Add bounded segmenter and persistent ALSA input controller, reuse VoiceControl and existing playback module; retain hold path for fallback. A single stream interface provides an entry point for subsequent music analysis.
 
-**Tech Stack:** Python 标准库、ALSA arecord/aplay、现有 Vosk、evdev、unittest。
+**Tech Stack:** Python standard library, ALSA arecord/aplay, existing Vosk, evdev, unittest.
 
 ### Task 1: Continuous input and toggle
 

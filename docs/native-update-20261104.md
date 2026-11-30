@@ -1,27 +1,27 @@
-# 2026-11-04 原生配套驱动更新与旧事务恢复
+# 2026-11-04 Native supporting driver update and old transaction recovery
 
-本版软件包绑定 robotd `replica-imu-verify-control.48`（IPC API 43）与已发布的 padd 映射构建。
-更新网页软件后，仍须在软件更新页明确确认原生配套驱动安装；网页版本变化不能证明驱动已更新。
-本版新镜像已预装固定配套驱动；只有完整磁盘组件与实际运行健康检查一致时才报告已安装，且不声称有旧驱动恢复备份。
+This version of the software package is bound to robotd `replica-imu-verify-control.48`(IPC API 43) Build with published padd mapping.
+After updating the web software, you must still clearly confirm the installation of the native supporting driver on the software update page; changes in the web version do not prove that the driver has been updated.
+This version of the new image has pre-installed fixed supporting drivers; only the complete disk components are reported to be installed if they are consistent with the actual running health check, and it does not claim to have old driver recovery backups.
 
-已有 `2026.10.31-r1` 配套驱动事务的卡按以下顺序操作：
+Already `2026.10.31-r1` The card supporting the driver transaction operates in the following sequence:
 
-1. 用手或支架承托鸭子，关闭策略并卸力，关闭语音、音乐与活动会话。
-2. 在软件更新页的配套驱动区域，重新确认后点 **恢复旧配套驱动**。这一步恢复原 `.47`
-   配套驱动事务保存的完整旧组件与服务配置；保留自己的参数、标定与手柄持久映射配置。
-3. 确认恢复成功后，再明确确认并安装本版配套驱动。更新器先保存旧事务原始记录，再建立新事务。
-4. 只有本次完整组件向量及实际运行进程通过核验后，页面才会报告本版配套驱动已安装。
+1. Support the duck with your hands or a stand, turn off the policy and remove the force, turn off the voice, music and active sessions.
+2. In the supporting driver area of the software update page, reconfirm and click **Restore the old supporting driver**. This step restores the original `.47`
+   The complete old component and service configuration saved by the supporting driver transaction; retains its own parameters, calibration and handle persistent mapping configuration.
+3. After confirming that the recovery is successful, confirm and install the supporting driver of this version. The updater first saves the original record of the old transaction and then creates a new transaction.
+4. Only after the complete component vector and actual running process pass the verification, the page will report that this version of the supporting driver has been installed.
 
-若第 2 步由本版更新器明确发起的恢复中断，继续承托卸力，在同页重新确认并点 **恢复未完成的配套驱动更新**。
-本版在开始恢复前保存原始已完成记录；只有该固定恢复起点与原组件记录完全匹配时，才允许本版继续恢复。
-本版目标组件安装完成后的明确恢复也使用同一检查，避免中断发生在记录提交与运行基线写入之间时失去恢复入口。
+If the recovery explicitly initiated by this version of the updater in step 2 is interrupted, continue to support the unloading force, reconfirm on the same page and click **Resume unfinished companion driver updates**.
+This version saves the original completed record before starting recovery; this version is allowed to continue recovery only if the fixed recovery starting point completely matches the original component record.
+The same check is also used for explicit recovery after the target component is installed in this version to avoid losing the recovery entry when the interruption occurs between record submission and running baseline writing.
 
-旧 `.47` 事务已完成时，新更新器只允许上述明确恢复步骤，不会把旧目标当作本版已安装，
-也不会直接覆盖它拥有的服务配置。若旧 `.47` 事务仍在进行、待恢复、待清理，或留有保护文件，
-须由维护者使用原 `2026.10.31-r1` 已签名软件包中的更新器先恢复；保留记录与保护文件，不要手动删除或启动控制服务。
+old `.47` When the transaction is completed, the new updater only allows the explicit recovery steps above and will not treat the old target as if this version is installed.
+Nor will it directly overwrite the service configuration it owns. If old `.47` The transaction is still in progress, needs to be restored, needs to be cleaned up, or there are protection files left.
+Must be used by the maintainer using the original `2026.10.31-r1` Updaters in signed software packages are restored first; keep records and protection files, and do not manually delete or start control services.
 
-robotd 单独更新产生的已完成或已回退 `.45`、`.46`、`.47` 事务，只接受明确登记的前驱 SHA256 组合。
-其终态身份与当前磁盘字节核验一致后可以保存历史并升级；未完成事务仍由原签名版本恢复。
-未知二进制、修改过的备份、用户文件或服务配置、错误的 IPC API、缺件或被篡改的软件包继续拒绝。
+Robotd separate update has been completed or rolled back `.45`, `.46`, `.47` Transaction, only accepts explicitly registered predecessor SHA256 combinations.
+After its final state identity is consistent with the current disk byte verification, the history can be saved and upgraded; unfinished transactions are still restored by the original signed version.
+Unknown binaries, modified backups, user files or service configurations, incorrect IPC APIs, missing or tampered packages continue to be rejected.
 
-本机制说明与自动化测试不代替实物运行验收。
+This mechanism description and automated testing do not replace physical operation acceptance.

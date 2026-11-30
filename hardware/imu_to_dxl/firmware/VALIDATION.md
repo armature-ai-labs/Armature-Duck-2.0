@@ -1,101 +1,101 @@
-# 固件验证记录
+# Firmware verification record
 
-对象：imu_to_dxl 0.2.0（飞特协议），STM32G031F8P6 + LSM6DSV16X。0.1.0（Dynamixel 2.0）的记录保留在后面。
-本页区分桌面测试与真实硬件结果。
+Object: imu_to_dxl 0.2.0 (Freetech protocol), STM32G031F8P6 + LSM6DSV16X. Records for 0.1.0 (Dynamixel 2.0) remain behind.
+This page distinguishes between desktop testing and real hardware results.
 
-## 0.2.0 · 飞特协议（2026-09-22）
+## 0.2.0 · Feetech Protocol (2026-09-22)
 
-只改了协议层（`protocol.c/.h`、`control_table.c/.h`、`main.c` 接口、`board_reboot`、版本号）；IMU、板级初始化、启动文件和 Keil 工程未改。
+Only the protocol layer has been changed (`protocol.c/.h`, `control_table.c/.h`, `main.c` interface,`board_reboot`, version number); the IMU, board-level initialization, startup file and Keil project have not been changed.
 
-| 项目 | 结果 |
+| Project | Result |
 |---|---|
-| Keil MDK 5.41 + Arm Compiler 6.22 重建 | 0 错误，0 警告（`-Wall -Wextra`） |
-| Flash | 10,724 / 65,536 字节（0.1.0 为 11,612：不再需要 CRC16 和字节填充） |
-| RAM，包括 2 KiB 栈 | 4,664 / 8,192 字节 |
-| HEX 解码镜像 SHA-256 | `66bc7c532f5a1ad87e3dfff71a4b51f8c4f20840a8f62436874fa5b7c665938e` |
-| MAP 核对 | `sample=0x2000006C`（60 字节，imu.o）、`tick_ms=0x20000A34`（4 字节，board.o）；`tools/servo-web/imu_bridge.py` 已按此更新并用它自己的 MAP 校验逻辑复核 |
+| Keil MDK 5.41 + Arm Compiler 6.22 rebuild | 0 errors, 0 warnings (`-Wall -Wextra`) |
+| Flash | 10,724 / 65,536 bytes (11,612 for 0.1.0: CRC16 and byte padding no longer needed) |
+| RAM, including 2 KiB stack | 4,664 / 8,192 bytes |
+| HEX decoding image SHA-256 | `66bc7c532f5a1ad87e3dfff71a4b51f8c4f20840a8f62436874fa5b7c665938e` |
+| MAP check | `sample=0x2000006C`(60 bytes, imu.o),`tick_ms=0x20000A34`(4 bytes, board.o);`tools/servo-web/imu_bridge.py` Updated as per this and reviewed with its own MAP verification logic |
 
-| 桌面测试（MSVC，无硬件） | 结果 | 覆盖 |
+| Desktop test (MSVC, no hardware) | Result | Cover |
 |---|---|---|
-| 协议 C 测试 `Tests/protocol_test.c`（重写） | 104 checks，0 failures | 总线协议 §10 测试向量逐字节比对、各指令应答、sync_read 排队（等前序应答 / 跳过不在线设备 / 被别的流量取消 / 事务超时）、名单校验、校验和重同步、载荷里的假帧头、字节间隙、应答让位与过期、时间戳回绕 |
-| 变异测试 | 9/9 个人为植入的 bug 被抓到 | ERROR 字节、排队、重同步、广播 PING、让位、长度识别、T_resp、跳过空档、把主控指令当成前序应答 |
-| 寄存器 C 测试 `Tests/control_table_test.c`（重写） | 32 checks 通过 | 块布局、未就绪全 0、状态位 BIT0–3、BIT3 跨读取计数与 IMU 重新初始化、诊断区、越界 |
-| IMU C 模拟测试 | 16 场景通过 | 未改动 |
-| **真协议代码上模拟总线** `Tests/bus_sim_test.py` | **24/24** | protocol.c + control_table.c 编成 DLL，挂到 `sim_bus` 的 15 颗模拟舵机中间，`tools/imu200/imu200.py check` 的主控判据全过（计数每帧 +2~3、12 字节窗口最长相同 3~4 帧、约 75/80 帧会被主控接受，每次跑略有出入）；别的设备说话和总线空着时逐微秒 poll 固件，**抢话 0 次**；16 个设备的 sync_read 在虚拟总线上 p99 约 3.9 ms（模拟舵机 T_resp 取 30 µs；check 自己的「事务耗时」量的是 Python 墙钟，模拟里不计）；协议逻辑的 T_resp 为 50 µs（CPU 耗时未计）；200 排在中间、前面有设备不在线时应答顺序正确；调试台 `--imu-bus` 轮询 live |
+| Protocol C Test `Tests/protocol_test.c`(rewrite) | 104 checks, 0 failures | Bus protocol §10 test vector byte-by-byte comparison, response to each command, sync_read queuing (waiting for pre-order response / skipping offline equipment / canceled by other traffic / transaction timeout), list verification, checksum resynchronization, false frame header in the payload, byte gap, response yield and expiration, timestamp wraparound |
+| Mutation Test | 9/9 human-implanted bugs were caught | ERROR byte, queuing, resynchronization, broadcast PING, giving way, length identification, T_resp, skipping gaps, treating master control instructions as pre-order responses |
+| Register C test `Tests/control_table_test.c`(rewrite) | 32 checks passed | Block layout, not ready all 0s, status bits BIT0–3, BIT3 across read count and IMU reinitialization, diagnostic area, out of bounds |
+| IMU C simulation test | 16 scenes passed | unchanged |
+| **True protocol code on analog bus** `Tests/bus_sim_test.py` | **24/24** | protocol.c + control_table.c compiled into DLL, linked to `sim_bus` In the middle of the 15 analog servos,`tools/imu200/imu200.py check` The master control criteria have all passed (the count per frame is +2~3, the maximum length of the 12-byte window is the same 3~4 frames, and about 75/80 frames will be accepted by the master, with slight differences each time); other devices poll the firmware microseconds when talking and the bus is empty,**0 times of chatter**; The sync_read of 16 devices on the virtual bus p99 is about 3.9 ms (the simulated servo T_resp takes 30 µs; the check's own "transaction time" is measured by the Python wall clock, which is not included in the simulation); the T_resp of the protocol logic is 50 µs (the CPU time is not counted); 200 is in the middle and the response sequence is correct when the device in front is not online; debugging platform `--imu-bus` Poll live |
 
-**审查（subagent，2026-09-22）**：protocol.c 没发现会在错误时刻发送或该答不答的问题。按审查改了：①排队时第 5 字节是指令码的帧不算前序应答（主控不等本板就给前面的舵机发同长度指令时会撞包，只在调试时出现）；②`board.c` 接收中断只有溢出才清空，噪声/帧错只计数（原来一个噪声标志就丢掉整个 tick）—— 这条是寄存器级改动，**主机测试覆盖不到，要上真总线验**；③模拟总线测试补了抢话检测、改用虚拟总线时间。
+**Review (subagent, 2026-09-22)**: protocol.c No questions were found that would be sent at the wrong time or should be answered or not. Modified according to the review: ① When queuing, the 5th byte is the frame of the command code, which is not counted as a pre-sequence response (when the main control sends the same length command to the previous servo without waiting for the board, it will cause a packet collision, which only occurs during debugging); ②`board.c` The receive interrupt is cleared only when it overflows, and the noise/frame error is only counted (originally a noise flag will lose the entire tick) - this is a register-level change,**The host test cannot cover it, so it needs to be tested on the real bus.**; ③ The analog bus test adds call grabbing detection and switches to virtual bus time.
 
-**实板（原开发板，ST-LINK/V2，2026-09-22）**：CubeProgrammer 烧录并读回校验通过；断电重启后 pyOCD 读 RAM：WHO_AM_I=0x70、ready=1、约 121 Hz、SPI/FIFO/四元数错误 0；协议上下文空闲，收发计数全 0（没接总线）。**真总线、舵机、T_resp 实测、DE 释放时序都还没测。** 注意：板上现在是审查前那一版 0.2.0，要用 SWD/J-Link 观察器得先重新烧仓库里的 HEX（观察器按哈希只认这一版）。
+**Real board (original development board, ST-LINK/V2, 2026-09-22)**: CubeProgrammer is programmed and read back and the verification is passed; after power off and restart, pyOCD reads RAM: WHO_AM_I=0x70, ready=1, about 121 Hz, SPI/FIFO/quaternion error 0; the protocol context is idle, and the transceiver count is all 0 (the bus is not connected).**The real bus, servo, T_resp actual measurement, and DE release timing have not been tested yet.** Note: The board is currently version 0.2.0 before the review. To use the SWD/J-Link observer, you must first re-burn the HEX in the repository (the observer only recognizes this version according to the hash).
 
-注意：G0 空片首次烧录后软件复位会进 ST 自带的 Bootloader（`FLASH_ACR.EMPTY` 只在上电时更新），要断电重启一次才会跑用户程序，见仓库《踩坑记录》。
+Note: After the G0 blank chip is burned for the first time, the software reset will enter ST’s own Bootloader (`FLASH_ACR.EMPTY` Only updated when power is on), the user program will not run until the power is turned off and restarted. See the "Travel Record" in the repository.
 
 ---
 
-以下为 0.1.0（Dynamixel Protocol 2.0）的记录。
+The following is the record for 0.1.0 (Dynamixel Protocol 2.0).
 
-## 预编译基线（2026-09-15）
+## Precompiled baseline (2026-09-15)
 
-| 项目 | 结果 |
+| Project | Result |
 |---|---|
-| Keil µVision 5.43.1 + Arm Compiler 6.24 重建 | 0错误，0警告 |
-| `Tools/build.ps1` CLI构建 | 成功；随工程 BIN/HEX 来自此入口 |
-| Flash | 11,612 / 65,536 字节 |
-| RAM，包括2KiB栈 | 5,096 / 8,192 字节 |
-| 静态数据 | 3,048 字节 |
-| 初始栈指针 | `0x20002000` |
-| SysTick / USART1 / USART2 向量 | 有效 Flash Thumb 入口 |
+| Keil µVision 5.43.1 + Arm Compiler 6.24 Rebuild | 0 errors, 0 warnings |
+| `Tools/build.ps1` CLI build | Success; with project BIN/HEX from this entry |
+| Flash | 11,612 / 65,536 bytes |
+| RAM, including 2KiB stack | 5,096 / 8,192 bytes |
+| Static data | 3,048 bytes |
+| Initial stack pointer | `0x20002000` |
+| SysTick / USART1 / USART2 vector | Valid Flash Thumb entry |
 
-本目录保留对应源码及一个 `Build/imu_to_dxl.hex`。从 HEX 解码 `0x08000000` 起的11,612字节
-Flash 镜像，其 SHA-256（与原 BIN 相同）：
+This directory retains the corresponding source code and a `Build/imu_to_dxl.hex`. Decode from HEX `0x08000000` Starting from 11,612 bytes
+Flash image, its SHA-256 (same as original BIN):
 
 `69bdaea7224900addd6eb5bd28001e26e07073c129383d9c1ece380d2bfce19a`
 
-原 MAP 审核得到 `sample=0x20000064`、大小60字节；`tick=0x20000BE0`、大小4字节。
-这份布局只适用于上述镜像。`tools/servo-web` 的 J-Link 观察器从 HEX 得到 Flash 基线并严格校验，
-不依赖已提交的 BIN/MAP，也不接受任意重新编译产物。
-开发时仍可生成 `.axf` 断点调试，并用本地 `.map` 核对符号；修改固件后应重新审核读取布局和校验值。
+Original MAP review obtained `sample=0x20000064`, size 60 bytes;`tick=0x20000BE0`, size 4 bytes.
+This layout only applies to the above image.`tools/servo-web` The J-Link observer gets the Flash baseline from HEX and strictly verifies it,
+Do not rely on submitted BIN/MAP, nor accept arbitrary recompilation products.
+Can still be generated during development `.axf` Breakpoint debugging and use local `.map` Check symbols; read layout and check values should be re-examined after modifying the firmware.
 
-## 桌面测试（2026-09-15）
+## Desktop test (2026-09-15)
 
-| 测试 | 结果 | 覆盖 |
+| Test | Result | Cover |
 |---|---|---|
-| 协议 C 测试 | 106 checks，0 failures | CRC、字节填充、损坏包、应答顺序、只读字段、超时/回绕、边界/噪声恢复 |
-| IMU C 模拟测试 | 16场景通过 | 身份错误、缺件、配置回读失败、FIFO、浮点边界、数据冻结、自动恢复、快照过期 |
-| 寄存器 C 测试 | 14项通过 | 小端、有符号边界、诊断映射、越界、只读保护、有限命令 |
-| Python采集工具测试 | 4项通过 | 已知 Ping 帧、填充、诊断解码、非法姿态 |
+| Protocol C Test | 106 checks, 0 failures | CRC, byte stuffing, damaged packets, acknowledgment sequence, read-only fields, timeout/wraparound, boundary/noise recovery |
+| IMU C simulation test | 16 scenes passed | Identity error, missing parts, configuration readback failure, FIFO, floating point boundaries, data freeze, automatic recovery, snapshot expiration |
+| Register C test | 14 items passed | little endian, signed boundaries, diagnostic mapping, out of bounds, read-only protection, limited commands |
+| Python collection tool test | 4 passed | Known Ping Frames, Padding, Diagnostic Decodes, Illegal Gestures |
 
-可用 `Tools/test.ps1` 重复主机测试；需要自己的 MSVC 与 Python。SPI/FIFO 测试使用模拟寄存器和时间，不代表总线与传感器电气验收。
+Available `Tools/test.ps1` Repeat host test; requires own MSVC and Python. SPI/FIFO testing uses simulated registers and timing and does not represent electrical acceptance of the bus and sensors.
 
-2026-09-21 发布整理后，使用显式传入的 MSVC 环境重新运行以上四组测试，结果仍为106项协议检查、16个IMU场景、14项寄存器检查、4项Python测试全部通过。另检查 PowerShell/Python 脚本语法和缺少编译器时的报错；未重新编译固件，也未连接硬件。HEX 校验值与原分享包一致。
+After the release and consolidation on 2026-09-21, the above four sets of tests were re-run using the explicitly passed in MSVC environment. The results still showed that 106 protocol checks, 16 IMU scenarios, 14 register checks, and 4 Python tests all passed. Also check the PowerShell/Python script syntax and errors when a compiler is missing; the firmware is not recompiled and the hardware is not connected. The HEX check value is consistent with the original shared package.
 
-同日按 PR #32 评审迁移到 `hardware/imu_to_dxl/firmware/` 后，再次从新路径运行
-`Tools/test.ps1`，以上四组测试全部通过；两份 PowerShell 脚本语法和两份 Keil 工程的相对路径检查通过。
-迁移未改动 Core、Drivers、Startup、测试、构建工具及 HEX；没有重新编译或连接实板。
+Review moved to PR #32 on the same day `hardware/imu_to_dxl/firmware/` After that, run again from the new path
+`Tools/test.ps1`, all the above four sets of tests passed; two PowerShell script syntax and two Keil project relative path checks passed.
+Migration did not change Core, Drivers, Startup, tests, build tools, and HEX; no recompiling or connecting to the real board was done.
 
-## 合并到串口调试台（2026-09-21）
+## Merged into serial port debugging station (2026-09-21)
 
-- 固件移至本目录后重新运行 `Tools/test.ps1`：106项协议检查、16个IMU场景、14项寄存器检查、4项Python测试全部通过；未重编译或烧录固件。
-- `tools/servo-web/selftest.py`：全部通过，原有协议级舵机模拟测试保留。
-- `python -m pytest test_imu_bridge.py test_imu_server.py`：45项测试及59个子场景通过，包含HEX解析/校验、RAM和探针保护、同一WebSocket同时发送舵机与IMU、未启用IMU、生命周期和统一日志。
-- `node --test test_imu_attitude.cjs`：13项通过，覆盖默认Y+90°安装方向、四元数归零/原始姿态、数据过期与断连。
-- 浏览器以 `--fake --imu-demo` 验证同一模型：模拟30号关节从2048调至2300，回读到2297时IMU躯干姿态仍持续更新；安装方向、原始姿态、归零和IMU分类日志正常。停止服务后显示断连并冻结姿态；以不带IMU参数重启，面板隐藏且原调试台显示15/15模拟舵机在线。没有使用真舵机或真板。
-- J-Link DLL调用、SWD速度与传感器样本解码沿用此前实现；新路径下从唯一HEX解码Flash，固定哈希绑定原MAP审核的RAM布局，连接后仍比对实板Flash。
-- 上述为无硬件回归检查，尚未验证真舵机和真IMU同时运行、现场安装轴向或整机平衡。
+- Move the firmware to this directory and re-run it. `Tools/test.ps1`: 106 protocol checks, 16 IMU scenes, 14 register checks, and 4 Python tests all passed; no firmware was recompiled or burned.
+- `tools/servo-web/selftest.py`: All passed, the original protocol-level servo simulation test is retained.
+- `python -m pytest test_imu_bridge.py test_imu_server.py`: 45 tests and 59 sub-scenarios passed, including HEX parsing/verification, RAM and probe protection, the same WebSocket sending the servo and IMU at the same time, IMU not enabled, life cycle and unified logs.
+- `node --test test_imu_attitude.cjs`: 13 items passed, covering the default Y+90° installation direction, quaternion zeroing/original attitude, data expiration and disconnection.
+- The browser starts with `--fake --imu-demo` Verify the same model: the simulated No. 30 joint is adjusted from 2048 to 2300, and the IMU trunk posture continues to update when it is read back to 2297; the installation direction, original posture, zeroing, and IMU classification logs are normal. After stopping the service, the disconnection and frozen attitude are displayed; when restarting without IMU parameters, the panel is hidden and the original debugging station shows that the 15/15 analog servo is online. No real servos or real boards are used.
+- J-Link DLL calling, SWD speed and sensor sample decoding follow the previous implementation; under the new path, the Flash is decoded from the unique HEX, the fixed hash is bound to the RAM layout of the original MAP review, and the real board Flash is still compared after connection.
+- The above is a non-hardware regression check, and it has not been verified that the real servo and the real IMU are running at the same time, the axial installation on site or the balance of the whole machine has not been verified.
 
-## 原开发板验证（2026-09-20）
+## Original development board verification (2026-09-20)
 
-- J-Link 100kHz SWD 连接、固件烧录及读回校验通过；Keil 可停在 `main`。
-- 64MHz 系统时钟和 IMU 采样已验证；WHO_AM_I=`0x70`、ready=1、SPI/FIFO 错误计数为0。
-- 浏览器可通过 J-Link 读取真实姿态，约20Hz刷新。参考电压约3.29V；这不是输入电流、纹波或温升测量。
-- 已观察到 J-Link 9.78 建连会重启板上程序；网页归零仅改变显示参考，不写入校准参数。
+- J-Link 100kHz SWD connection, firmware burning and readback verification passed; Keil can stop at `main`.
+- 64MHz system clock and IMU sampling verified; WHO_AM_I=`0x70`, ready=1, SPI/FIFO error count is 0.
+- The browser can read the real posture through J-Link and refresh at about 20Hz. The reference voltage is about 3.29V; this is not an input current, ripple or temperature rise measurement.
+- It has been observed that J-Link 9.78 will restart the on-board program; resetting the web page only changes the display reference and does not write the calibration parameters.
 
-以上结果仅属于原开发板，其他板卡仍需自己的接线与首次上电检查。
+The above results only belong to the original development board. Other boards still require their own wiring and first power-on inspection.
 
-## 尚未完成的验收
+## Acceptance not completed yet
 
-- 外部单线半双工总线与舵机尚未实测：USART波特率误差、DE释放时序、电平、共线抗干扰和最坏应答延迟均需现场验证。
-- 0.2.0 已实现地址 56 的 15 字节飞特协议契约，模拟总线上 `tools/imu200` 验收通过；真板上还要跑 `imu200.py check --port`，并先量飞特舵机自己的 T_resp（总线协议 §5）。
-- 安装坐标、温漂、SFLP长期收敛、栈高水位、看门狗恢复及长期稳定性仍需专门测试。
-- 正式运动前，主控需读取诊断状态并处理数据过期；单板返回全零姿态不等于整机已经具有自动停车能力。
+- The external single-wire half-duplex bus and servo have not been tested yet: USART baud rate error, DE release timing, level, collinear anti-interference and worst-case response delay all need to be verified on site.
+- 0.2.0 Implemented 15-byte Feetech protocol contract at address 56, on the analog bus `tools/imu200` Acceptance passed; still need to run on the real board `imu200.py check --port`, and first measure the T_resp of the Feetech servo (bus protocol §5).
+- Installation coordinates, temperature drift, long-term convergence of SFLP, stack high water level, watchdog recovery and long-term stability still require special testing.
+- Before formal movement, the main control needs to read the diagnostic status and process data expiration; returning the single board to the all-zero attitude does not mean that the entire machine has the ability to automatically stop.
 
-不声称已经完成整机站立、运动或飞特真总线验收。
+Does not claim to have completed stand-up, motion, or Flying True bus acceptance.

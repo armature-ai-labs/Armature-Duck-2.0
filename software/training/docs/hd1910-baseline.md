@@ -1,55 +1,55 @@
-# HD1910 M6 仿真训练基线
+# HD1910 M6 simulation training baseline
 
-本基线采用 **[LuwuDynamics/xgoduck_rl](https://github.com/LuwuDynamics/xgoduck_rl)
-公开的 1910 BAM M6 动力学参数**，不是本项目自行辨识的数据。
-[来源记录](../src/mjlab_microduck/robot/hd1910/README.md)包含固定提交、原文件
-SHA-256、配套配置和 Apache-2.0 许可证副本。感谢 LuwuDynamics、
-[Pollen Robotics](https://github.com/pollen-robotics/microduck_rl) 和
-[Rhoban/BAM](https://github.com/Rhoban/bam) 的开源工作。
+This baseline uses **[LuwuDynamics/xgoduck_rl](https://github.com/LuwuDynamics/xgoduck_rl)
+Published 1910 BAM M6 kinetic parameters**, is not the data identified by this project.
+[Source record](../src/mjlab_microduck/robot/hd1910/README.md)Contains fixed commits and original files
+SHA-256, accompanying configuration, and a copy of the Apache-2.0 license. Thanks LuwuDynamics,
+[Pollen Robotics](https://github.com/pollen-robotics/microduck_rl) and
+[Rhoban/BAM](https://github.com/Rhoban/bam) Open source work.
 
-## 已接入的内容
+## Accessed content
 
-| 项目 | 当前配置 |
+| Project | Current configuration |
 |---|---|
-| 平地入口 | `Mjlab-Velocity-Flat-MicroDuck-HD1910` |
-| 地形入口 | `Mjlab-Velocity-Rough-MicroDuck-HD1910` |
-| 舵机参数 | LuwuDynamics 的 `1910_m6.json`，原样保留 |
-| 增益 / 电压 | `kp_fw=5`，7.4–8.0 V 随机电压，压降下限 7.0 V |
-| 控制延迟 | 3–6 个仿真步；当前仿真步长 5 ms，即 15–30 ms |
-| 策略接口 | 50 Hz，61 维观测，14 维动作；保留原 Microduck 顺序 |
-| 模型 | 本地 Microduck 几何、质量、惯量和默认站姿 |
-| 日志 | 独立 `microduck_hd1910_velocity` 目录，默认 TensorBoard 本地记录 |
+| Level entrance | `Mjlab-Velocity-Flat-MicroDuck-HD1910` |
+| Terrain Entrance | `Mjlab-Velocity-Rough-MicroDuck-HD1910` |
+| Servo parameters | LuwuDynamics `1910_m6.json`, leave it as is |
+| Gain/Voltage | `kp_fw=5`, 7.4–8.0 V random voltage, lower voltage drop limit 7.0 V |
+| Control delay | 3–6 simulation steps; current simulation step is 5 ms, or 15–30 ms |
+| Policy interface | 50 Hz, 61-dimensional observation, 14-dimensional action; retain the original Microduck order |
+| Model | Native Microduck geometry, mass, inertia and default stance |
+| Log | Independent `microduck_hd1910_velocity` Directory, default TensorBoard local record |
 
-原 XL330 训练入口仍可用。HD1910 工厂复制机器人配置后替换执行器，不影响
-其他任务。没有把 XgoDuck 的 0.8 kg 模型、编码器零位、方向或 ONNX 搬到本机。
-现有 Microduck 质量惯量仍是原版仿真值，后续需要按飞特实机数据校正。
+The original XL330 training portal is still available. HD1910 factory copies the robot configuration and replaces the actuator without affecting the
+Other tasks. There is no porting of XgoDuck's 0.8 kg model, encoder zero, direction or ONNX to this unit.
+The existing Microduck mass inertia is still the original simulation value, and needs to be corrected according to the actual data of Feetech.
 
-### 本地兼容修复
+### Local compatibility fix
 
-这里修的是仿真控制器的运行状态初始化，不是重新初始化神经网络，也没有重新
-拟合舵机参数。飞特模型用 `q_target_smooth` 保存上一时刻的目标角度，以限制
-目标每一步变化的幅度；计算下一步之前，这份历史必须存在。
+What is repaired here is the initialization of the running status of the simulation controller, not re-initialization of the neural network, nor re-initialization of the neural network.
+Fitting servo parameters. For free model `q_target_smooth` Save the target angle at the last moment to limit
+The magnitude of the change of the target at each step; this history must exist before calculating the next step.
 
-锁定的 BAM `62bd8ce` 中，飞特控制器的 `q_target_smooth` 只在读辨识日志时创建，
-mjlab 训练不走这条路径。实际 GPU 仿真在首次 reset 时复现了缺少该字段的错误。
+Locked BAM `62bd8ce` Medium, for Feetech controller `q_target_smooth` Created only when reading the identification log,
+mjlab training does not follow this path. Actual GPU simulation reproduced the error of missing this field on first reset.
 
 ```text
 AttributeError: 'STS3215Actuator' object has no attribute 'q_target_smooth'
 ```
 
-`actuator/feetech_bam.py` 补齐状态初始化，并在每个环境重置后的第一次计算时，
-从该环境当前关节位置重新开始目标限速，避免前一轮历史影响新姿态。
-重置某一个环境时，只清理它自己的历史；其他并行环境继续保留各自状态。
-选择当前关节位置作为起点，是为了避免把上轮目标或统一的零角度带进新一轮。
-这个适配不改 LuwuDynamics 参数，也不修改系统安装的 BAM。
+`actuator/feetech_bam.py` Complement state initialization and on the first calculation after each environment reset,
+Restart the target speed limit from the current joint position of the environment to avoid the previous round of history affecting the new posture.
+When resetting an environment, only its own history is cleared; other parallel environments continue to retain their respective states.
+Select the current joint position as the starting point to avoid bringing the previous round target or unified zero angle into the new round.
+This adaptation does not change the LuwuDynamics parameters, nor does it modify the BAM installed on the system.
 
-该问题是在本项目锁定的 BAM/mjlab 组合中复现的，不据此推断对方实机运行时
-存在同样问题。回归检查覆盖了首次启动、连续计算和单环境重置后的历史隔离。
+This problem is reproduced in the BAM/mjlab combination locked in this project, and the actual running time of the other party cannot be inferred based on this.
+The same problem exists. Regression checks cover historical isolation after first startup, continuous calculations, and single-environment resets.
 
-## 获取代码
+## Get code
 
-训练代码、模型和参数统一放在 [microduck-replica 的 software/training](../README.md)。
-使用 Linux CUDA 机器或已配置 GPU 的 WSL2，在其终端执行：
+Training code, model and parameters are unified in [software/training of microduck-replica](../README.md).
+Using a Linux CUDA machine or WSL2 with a GPU configured, execute in its terminal:
 
 ```bash
 git clone https://github.com/fanhao375/microduck-replica.git
@@ -57,82 +57,82 @@ cd microduck-replica/software/training
 uv sync --frozen --python 3.12
 ```
 
-如果已克隆或下载本仓库，直接进入 `software/training/` 即可，无需子模块或另一个训练仓库。
-固定导入版本与许可证见 [UPSTREAM.md](../UPSTREAM.md)。
+If you have cloned or downloaded this repository, enter directly `software/training/` That's it, no need for submodules or another training repository.
+Fixed import version and license see [UPSTREAM.md](../UPSTREAM.md).
 
-## 怎么运行
+## How it works
 
-以下命令均在 `software/training/` 目录执行，日志默认保存在该目录下：
+The following commands are in `software/training/` Directory execution, logs are saved in this directory by default:
 
 ```bash
-# 列出已注册任务
+# List registered tasks
 uv run --frozen list-envs
 
-# 先做短训练，检查训练和保存流程
+# Do a short training first, check the training and saving process
 uv run --frozen train Mjlab-Velocity-Flat-MicroDuck-HD1910 \
   --env.scene.num-envs 64 --agent.max-iterations 5 \
   --agent.logger tensorboard --agent.run-name hd1910_m6_smoke
 
-# 接入与回归检查（包含 GPU 实际步进）
+# Access and regression check (including GPU actual step)
 uv run --frozen --with pytest python -m pytest -q \
   tests/test_hd1910_cfg.py tests/test_hd1910_rollout.py \
   tests/test_ground_pick_cfg.py tests/test_nan_guard.py tests/test_obs_nan_guard.py \
   tests/test_hf_source_snapshot.py
 ```
 
-uv 默认在 `software/training/.venv/` 建环境。如果将源码放在 Windows 磁盘上，
-可在首次 `uv sync` 前设置 `UV_PROJECT_ENVIRONMENT`，把虚拟环境放到 WSL 的 Linux
-文件系统中；后续命令使用同一个环境路径。飞特版使用上面的 HD1910 任务，
-[原 README](../README.upstream.md) 中的默认任务面向 XL330。
+uv defaults to `software/training/.venv/` Build environment. If you put the source code on a Windows disk,
+Available for the first time `uv sync` Preset `UV_PROJECT_ENVIRONMENT`, put the virtual environment on WSL Linux
+In the file system; subsequent commands use the same environment path. The free version uses the HD1910 task above,
+[Original README](../README.upstream.md) The default task in is for the XL330.
 
-可选的 `--hf-jobs` 云端提交功能需要 Git checkout；ZIP 下载只用于本地训练。
-迁移后打包以训练项目为根，不包含复刻仓库中的硬件文件、照片等其他目录。
-本次只验证本地打包行为，没有提交付费云端任务。
+optional `--hf-jobs` The cloud submission function requires Git checkout; ZIP download is only used for local training.
+After migration, the package is based on the training project and does not include hardware files, photos and other directories in the clone repository.
+This time only the local packaging behavior is verified, and no paid cloud tasks are submitted.
 
-## 验证记录
+## Verification record
 
-2026-09-24，迁移前在 WSL Ubuntu-22.04、Python 3.12.14、RTX 5060 Ti 上，
-已完成 64 个环境、5 轮 PPO 短训练，共 7,680 个环境步，
-训练日志中 `Episode_Termination/nan_state` 每轮均为 0。模型日志确认加载
-`kt=0.6238`、`R=4.9102`、14 个 HD1910 执行器。
+2026-09-24, on WSL Ubuntu-22.04, Python 3.12.14, RTX 5060 Ti before migration,
+Completed 64 environments, 5 rounds of PPO short training, a total of 7,680 environment steps,
+Training log `Episode_Termination/nan_state` 0 every round. Model log confirms loading
+`kt=0.6238`, `R=4.9102`, 14 HD1910 actuators.
 
-- 26 项配置、回归与 GPU 步进测试通过；包含只重置一个环境时的目标历史检查。
-- 短训练检查点已通过项目的标准导出脚本生成 ONNX，观测归一化包含在图中。
-- ONNX 检查及 CPU 推理通过：输入 `[1, 61]`、输出 `[1, 14]`，输出为有限值，
-  关节元数据与本地 Microduck 顺序一致。
-- mjlab 对宽泛的关节匹配正则发出一条匹配到 site 的提示；实际执行器数检查为
-  14，没有增加 site 执行器。该正则沿用上游的 `^(?!passive_).*` 约定。
-- 独立代码审查核对了 reset 顺序、目标历史隔离、原 XL330 配置隔离及来源校验，
-  没有提出需要修复的正确性问题；这不代替实机一致性验证。
-- 默认站姿测量：4 个环境，固定 7.4 V，无推力、无自动 reset；关节和躯干
-  roll/pitch 初始扰动均为 ±0.01 rad，连续保持 3 秒。最大倾角分别为
-  4.47° / 6.17° / 5.94° / 5.03°，末端躯干高度约 0.1153–0.1156 m；
-  该有限样本未倒下，不表示所有电压、扰动或真实硬件均稳定。
+- 26 configuration, regression and GPU stepping tests passed; includes target history check when resetting only one environment.
+- Short training checkpoints have been generated for ONNX via the project's standard export script, and observation normalization is included in the graph.
+- ONNX check and CPU inference passed: input `[1, 61]`, output `[1, 14]`, the output is a limited value,
+  Joint metadata is consistent with local Microduck order.
+- mjlab issues a prompt matching site for a broad joint matching regular; the actual number of executors is checked as
+  14, no site executor added. This regularity follows the upstream `^(?!passive_).*` Agreement.
+- Independent code review verified reset sequence, target history isolation, original XL330 configuration isolation and source verification,
+  No correctness issues were raised that need fixing; this does not replace actual machine consistency verification.
+- Default standing measurement: 4 environments, fixed 7.4 V, no thrust, no auto reset; joints and torso
+  The initial disturbance of roll/pitch is ±0.01 rad, maintained continuously for 3 seconds. The maximum inclination angles are
+  4.47° / 6.17° / 5.94° / 5.03°, terminal trunk height approximately 0.1153–0.1156 m;
+  This finite sample is not down and does not mean that all voltages, perturbations, or real hardware are stable.
 
-上述测量脚本、JSON、日志与导出产物保留在迁移前本地工作区的忽略目录
-`artifacts/hd1910/`，短训练检查点位于该工作区的
-`logs/rsl_rl/microduck_hd1910_velocity/2026-09-24_20-40-50_hd1910_m6_smoke/`。
-这些本地验证产物未随源码快照发布。短训练检查点只是接入测试产物，
-尚未学会走路，不能作为实机步态使用。
+The above measurement scripts, JSON, logs and exported products remain in the ignored directory of the local workspace before migration.
+`artifacts/hd1910/`, the short training checkpoint is located in the workspace
+`logs/rsl_rl/microduck_hd1910_velocity/2026-09-24_20-40-50_hd1910_m6_smoke/`.
+These local verification products are not released with the source code snapshot. Short training checkpoints are just access test artifacts,
+It has not learned to walk yet and cannot be used as a real machine gait.
 
-### 迁入 microduck-replica 后的复验
+### Retest after migrating microduck-replica
 
-同日在 `software/training/` 路径按锁文件新建独立环境，安装成功；上述 26 项
-测试再次通过。另有 4 项离线源码打包测试通过，覆盖训练独立仓库/子目录布局、
-当前未提交改动、新源码和忽略产物。迁移后的 64 环境、5 轮 PPO 短训练再次完成，
-共 7,680 个环境步，5 轮 `nan_state` 均为 0；加载参数仍为 `kt=0.6238`、`R=4.9102`。
-参数原文件 SHA-256 与引用来源一致。
+On the same day `software/training/` Create a new independent environment according to the path and lock file, and the installation is successful; the above 26 items
+Test passed again. Another 4 offline source code packaging tests passed, covering training independent repository/subdirectory layout,
+Changes, new source code, and ignored products are currently uncommitted. The migrated 64 environment and 5 rounds of PPO short training were completed again.
+7,680 environment steps in total, 5 rounds `nan_state` Both are 0; the loading parameters are still `kt=0.6238`, `R=4.9102`.
+The parameter original file SHA-256 is consistent with the reference source.
 
-独立审查发现的 HF Jobs 打包路径和几何许可文案问题，由第二位审查者确认后修正，
-最终复核未发现新的可执行问题。该轮未重复站姿测量或 ONNX 导出，前述相关数据
-属于迁移前记录。复验日志和检查点仍只保留在本地忽略目录。
+HF Jobs packaging path and geometry license copywriting issues discovered by independent review, corrected after confirmation by the second reviewer,
+Final review found no new executable issues. This round did not repeat stance measurements or ONNX exports, and the aforementioned related data
+Belongs to pre-migration records. Revalidation logs and checkpoints remain only in the local ignore directory.
 
-## 实机到手后
+## After receiving the actual machine
 
-先确认 15 颗舵机状态并完成逐关节零位、方向和限位，再接入主控 IMU。
-记录实际 P/D、运行模式、供电和总线时序，做小幅阶跃实验对比模型。
-本基线 P=5 是上游训练设定；上游 Arduino 运行时使用 P=6、D=20，不能直接
-视为同一套已验证的实机参数。本次没有连接或控制实机，也没有写 EEPROM。
+First confirm the status of the 15 servos and complete the zero position, direction and limit of each joint, and then connect to the main control IMU.
+Record the actual P/D, operating mode, power supply and bus timing, and conduct a small step experiment to compare the model.
+This baseline P=5 is the upstream training setting; the upstream Arduino uses P=6 and D=20 when running and cannot be directly
+regarded as the same set of verified real machine parameters. This time I did not connect or control a real machine, nor did I write EEPROM.
 
-自行训练出的策略与采用的舵机模型是两个来源层次：只要仍使用这份 M6 参数，
-发布模型或训练结果时就继续保留 LuwuDynamics 的引用。
+The self-trained policy and the adopted servo model are two source levels: as long as this M6 parameter is still used,
+Keep the reference to LuwuDynamics when publishing the model or training results.

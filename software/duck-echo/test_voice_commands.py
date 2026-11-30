@@ -18,23 +18,23 @@ class ParserTests(unittest.TestCase):
             self.assertIsNone(voice.parse_command(text, 1.0), text)
 
     def test_low_confidence_and_nonfinite_results_are_rejected(self):
-        # 门槛从 0.75 降到 0.50：上机实测同一句「站起来」有时 1.00、有时 0.54，
-        # 0.75 会把真实口令整片卡掉（日志 2026-11-01 09:15:43）。
+        # Threshold from 0.75 down to 0.50: Sometimes the same sentence ”stand up” is tested on the computer 1.00, Sometimes 0.54,
+        # 0.75 The real password will be blocked entirely (log 2026-11-01 09:15:43).
         for score in [0.1, 0.49, float('nan'), float('inf')]:
             self.assertIsNone(voice.parse_command('坐下', score))
         self.assertEqual(voice.parse_command('坐下', 0.54), 'sit')
 
     def test_repeated_and_clear_commands_still_resolve(self):
         cases = [
-            ('起立 起立 起立', 0.56, 'stand'),      # 连说几遍被并成一句
+            ('起立 起立 起立', 0.56, 'stand'),      # Said several times and merged into one sentence
             ('前 滚 翻', 0.73, 'roulade'),
-            ('站起来', 0.54, 'stand'),               # 低置信度但确实是这句
+            ('站起来', 0.54, 'stand'),               # Low confidence but it’s true
         ]
         for text, score, want in cases:
             self.assertEqual(voice.parse_command(text, score), want, text)
 
     def test_several_commands_in_one_utterance_split_on_address(self):
-        # 端点检测不总在停顿处切断，连说的几句会并成一段（2026-11-01 上机实录）
+        # Endpoint detection does not always cut off at the pause, and several consecutive sentences will be merged into one paragraph.(2026-11-01 On-board recording)
         cases = [
             ('点头 鸭 鸭 摇头 鸭 鸭 歪头', 0.69, ['nod', 'shake', 'tilt']),
             ('鸭 鸭 前 滚 翻 鸭 鸭 低头 捡 东 西', 1.00, ['roulade', 'ground_pick']),
@@ -68,12 +68,12 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(voice.parse_commands(text + ' 鸭 鸭 停下', 1.0), ['stop'])
 
     def test_wake_word_duckduck_prefix_is_the_same_as_bare_command(self):
-        # 手机中控约定的唤醒词：说「鸭鸭站起来」跟说「站起来」是一个意思
+        # The wake-up word agreed by the central control of the mobile phone: saying ”Ducky duck stand up” means the same thing as saying ”stand up”
         self.assertEqual(voice.parse_command('鸭鸭站起来', 0.95), 'stand')
         self.assertEqual(voice.parse_command('鸭鸭，坐下。', 0.95), 'sit')
         self.assertEqual(voice.parse_command('鸭鸭走一小步', 0.95), 'walk')
         self.assertEqual(voice.parse_command('鸭鸭停下', 0.95), 'stop')
-        # 原来的两个称呼还在
+        # The original two titles are still there
         self.assertEqual(voice.parse_command('小鸭子站起来', 0.95), 'stand')
         self.assertEqual(voice.parse_command('鸭子停下', 0.95), 'stop')
 
@@ -85,7 +85,7 @@ class ParserTests(unittest.TestCase):
             self.assertIsNone(voice.parse_command(text, 1.0), text)
 
     def test_every_mobile_action_is_recognised(self):
-        # 手机中控 web/m/actions.js 里的动作，板载这条路要认同一套说法
+        # Mobile phone central control web/m/actions.js For the actions in the board, you need to agree with a set of opinions on this road.
         cases = {
             '走一小步': 'walk', '停下': 'stop',
             '前滚翻': 'roulade', '翻跟头': 'roulade',
@@ -120,7 +120,7 @@ class FakeRobot:
         self.refuse = None
 
     def notify(self, method, params=None):
-        # robot.head 是通知：不回话（lib.rs:522-529），只记下来
+        # robot.head Notification: No reply(lib.rs:522-529), Just write it down
         self.calls.append((method, params or {}))
         self.notified.append(method)
 
@@ -189,7 +189,7 @@ class MotionTests(unittest.TestCase):
     def test_limp_standing_request_uses_init_and_starts_policy(self):
         robot = FakeRobot(torque=False, homed=False, enabled=False)
         self.assertTrue(voice.PostureCommands(robot).execute('stand')['accepted'])
-        # 站起来之后顺手把走策略开起来，下一条「点头 / 走一小步」不用再点按钮
+        # After standing up, activate the walking policy. The next article is ”Nod. / Take a small step without clicking the button
         self.assertEqual(robot.mutations(), [
             ('robot.init', {}), ('robot.stop', {}),
             ('robot.enable', {'on': True, 'toggle': False}),
@@ -228,7 +228,7 @@ class MotionTests(unittest.TestCase):
 
 
 def fake_clock():
-    """假时钟：sleep 把时间往前推，头 / 嘴那类按时序发的通知不用真的等。"""
+    """Fake clock: sleep Push time forward, head / You don’t have to wait for notifications that are sent in a timely manner.."""
     now = [0.0]
     return now, lambda seconds: now.__setitem__(0, now[0] + seconds), lambda: now[0]
 
@@ -256,7 +256,7 @@ class SoundSkillTests(unittest.TestCase):
             result = voice.PostureCommands(robot).execute(command)
             self.assertTrue(result['accepted'], command)
             self.assertEqual(robot.mutations(), [('robot.sound', {'tag': tag})], command)
-            # 叫一声本身就是声音，别再补一声「收到了」
+            # The call itself is a sound, don’t add another ”Roger it”’
             self.assertTrue(result['quiet'], command)
 
     def test_sound_works_without_policy_running(self):
@@ -278,7 +278,7 @@ class SoundSkillTests(unittest.TestCase):
                 self.assertEqual(robot.mutations(), [], command)
 
     def test_skill_and_head_start_policy_when_upright_without_manual_step(self):
-        # 站起来之后策略往往还停着。技能 / 头部命令应像手机页「开始走策略」那样自己开起来。
+        # Strategies often remain inactive after standing up. Skills / The header command should be opened by itself like ”Start Strategy” on the mobile page.
         _, sleep, clock = fake_clock()
         for command in ('roulade', 'ground_pick'):
             robot = FakeRobot(enabled=False)
@@ -308,7 +308,7 @@ class SoundSkillTests(unittest.TestCase):
 
 
 class PolicyStartTests(unittest.TestCase):
-    """robot.enable 的回执不等于策略真的启动：home_start_guard 会先拒几次，必须回读 policy_enabled。"""
+    """robot.enable The receipt does not mean that the policy is actually activated.: home_start_guard It will be rejected several times and must be read back. policy_enabled."""
 
     def test_transient_home_guard_refusal_is_retried_until_policy_starts(self):
         class Guarded(FakeRobot):
@@ -328,7 +328,7 @@ class PolicyStartTests(unittest.TestCase):
         _, sleep, clock = fake_clock()
         result = voice.PostureCommands(robot, sleep=sleep, clock=clock).execute('nod')
         self.assertTrue(result['accepted'], result)
-        self.assertEqual(robot.refusals, 0)                 # 拒了两次之后真的开起来了
+        self.assertEqual(robot.refusals, 0)                 # After being rejected twice, I really started to open it.
         heads = [params for method, params in robot.mutations() if method == 'robot.head']
         self.assertTrue(heads and heads[-1] == voice.HEAD_ZERO)
 
@@ -346,7 +346,7 @@ class PolicyStartTests(unittest.TestCase):
         result = voice.PostureCommands(robot, sleep=sleep, clock=clock).execute('nod')
         self.assertFalse(result['accepted'])
         self.assertIn('不能进入保持', result['reason'])
-        # 策略没跑起来就绝不能往策略里喂头部观测
+        # You must not feed head observations into the policy before it is running.
         self.assertEqual([m for m, _ in robot.calls if m == 'robot.head'], [])
 
     def test_accepted_ack_without_actual_start_reports_bus_refusal(self):
@@ -354,7 +354,7 @@ class PolicyStartTests(unittest.TestCase):
             def call(self, method, params=None):
                 if method == 'robot.enable':
                     self.calls.append((method, params or {}))
-                    return {'accepted': True}               # 只是收下请求，策略没开
+                    return {'accepted': True}               # Just accepting the request, the policy is not enabled
                 if method == 'robot.busStatus':
                     self.calls.append((method, params or {}))
                     return {'phase': 'control', 'mode': 'motion',
@@ -372,7 +372,7 @@ class PolicyStartTests(unittest.TestCase):
 
 
 class _FakeSock:
-    """假的 unix socket：只记下写了什么，fail=True 时连不上 / 写不进。"""
+    """fake unix socket: Just write down what is written, fail=True Unable to connect / Failed to write."""
 
     def __init__(self, fail=False):
         self.fail, self.written, self.closed = fail, b'', False
@@ -394,7 +394,7 @@ class _FakeSock:
 
 
 class NotifyTests(unittest.TestCase):
-    """robot.head 是通知：不带 id、不回话（lib.rs:522-529）。拿 call 去发会等到超时。"""
+    """robot.head Yes notification: without id, No reply(lib.rs:522-529).take call Going to hair will wait until timeout."""
 
     def test_notify_writes_idless_lines_over_one_kept_connection(self):
         made = []
@@ -402,10 +402,10 @@ class NotifyTests(unittest.TestCase):
                                    opener=lambda: made.append(_FakeSock()) or made[-1])
         client.notify('robot.head', {'head_pitch': 0.25})
         client.notify('robot.head', voice.HEAD_ZERO)
-        self.assertEqual(len(made), 1)                       # 常驻一条，复用
+        self.assertEqual(len(made), 1)                       # Permanent one, multiplexing
         sent = [json.loads(line) for line in made[0].written.decode().splitlines()]
         self.assertEqual(len(sent), 2)
-        self.assertNotIn('id', sent[0])                      # 通知不带 id：robotd 不回话
+        self.assertNotIn('id', sent[0])                      # Notification not included id: robotd No reply
         self.assertEqual(sent[0]['method'], 'robot.head')
         self.assertEqual(sent[0]['params'], {'head_pitch': 0.25})
 
@@ -414,7 +414,7 @@ class NotifyTests(unittest.TestCase):
         pending = iter(made)
         client = voice.RobotClient('/run/robotd.sock', opener=lambda: next(pending))
         client.notify('robot.head', voice.HEAD_ZERO)
-        self.assertTrue(made[0].closed)                      # 断掉的那条丢掉
+        self.assertTrue(made[0].closed)                      # Throw away the broken one
         self.assertTrue(made[1].written.endswith(b'\n'))
 
     def test_head_command_reports_failure_instead_of_crashing_when_robotd_is_gone(self):
@@ -436,23 +436,23 @@ class HeadTests(unittest.TestCase):
             _, sleep, clock = fake_clock()
             result = voice.PostureCommands(robot, sleep=sleep, clock=clock).execute(command)
             self.assertTrue(result['accepted'], command)
-            # 走 notify（通知），不是 call（等回话的请求）
+            # Go notify(notification), no call(Request waiting for reply)
             self.assertEqual(set(robot.notified), {'robot.head'}, command)
             heads = [params for method, params in robot.mutations() if method == 'robot.head']
             self.assertTrue(len(heads) > 4, command)
             self.assertTrue(any(abs(params[axis]) > 0.01 for params in heads), command)
-            # robot.head 是锁存的：最后一定回到全 0，不然头就一直歪着
+            # robot.head It is latched: it will eventually return to full 0, Otherwise, the head will always be tilted
             self.assertEqual(heads[-1], voice.HEAD_ZERO, command)
 
     def test_head_command_recentres_when_cancelled_midway(self):
         robot = FakeRobot()
         _, sleep, clock = fake_clock()
-        left = [8]          # allowed() 每问一次就少一次：发几帧之后「人松手了」
+        left = [8]          # allowed() Every time you ask, you lose one: after sending a few frames, ”The person let go.”’
         motion = voice.PostureCommands(robot, sleep=sleep, clock=clock)
         motion.execute('nod', allowed=lambda: left.__setitem__(0, left[0] - 1) or left[0] > 0)
         heads = [params for method, params in robot.mutations() if method == 'robot.head']
         self.assertTrue(len(heads) >= 2, heads)
-        # 头已经歪出去了，就算中途「松手」也必须收回来
+        # The head has been tilted out. Even if you ”let go” midway, you must take it back.
         self.assertEqual(heads[-1], voice.HEAD_ZERO)
 
     def test_head_command_keeps_the_other_axes_at_zero(self):

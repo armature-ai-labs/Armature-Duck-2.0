@@ -1,71 +1,71 @@
-# 训练台验收记录 · 2026-10-22
+# Training platform acceptance record · 2026-10-22
 
-## 通过的验证
+## Passed verification
 
-| 环境 | 检查 | 结果 |
+| Environment | Check | Result |
 |---|---|---|
-| Windows / Python 3.12 | `python -m unittest discover -s tests -v` | 54 项：51 通过，3 项 Linux 专用测试跳过 |
-| WSL Ubuntu 22.04 / Python 3.11 | 同一后端测试命令 | 54/54 通过 |
-| Node.js | `node --test tests/state.test.mjs` | 11/11 通过 |
-| Edge / Playwright | `node dev/browser-check.mjs` | 1440×1000 桌面、390×844 手机流程通过，无页面异常与横向溢出 |
+| Windows / Python 3.12 | `python -m unittest discover -s tests -v` | 54 items: 51 passed, 3 Linux-specific tests skipped |
+| WSL Ubuntu 22.04 / Python 3.11 | Same backend test command | 54/54 passed |
+| Node.js | `node --test tests/state.test.mjs` | 11/11 Passed |
+| Edge / Playwright | `node dev/browser-check.mjs` | 1440×1000 desktop, 390×844 mobile phone process passed, no page exception or horizontal overflow |
 
-浏览器验收启动隔离的演示服务，实际调用 HTTP API，没有模拟接口，也没有绕过 CSP。覆盖访问令牌、共享 CAD 加载、固定 64 环境/5 轮短试跑、进阶设置折叠保留、正式实验、保存检查点后的暂停、轮数冻结、刷新后继续、停止、旧检查点评估、认证下载、导出包内容、从选定检查点新建续训、实验比较、搜索、模型列表、环境重新检测和手机抽屉。修改学习参数会重新短试跑，原正式训练草稿仍保留。
+Browser acceptance starts the isolated demo service, actually calling the HTTP API, without mocking the interface, and without bypassing the CSP. Covers access tokens, shared CAD loads, fixed 64 environments/5-run short runs, advanced settings fold retention, formal experiments, pause after saving checkpoints, round freeze, continue after refresh, stop, old checkpoint evaluation, certification download, export package content, new retraining from selected checkpoints, experiment comparison, search, model list, environment retest and mobile drawer. Modifying the learning parameters will result in a new short trial run, and the original formal training draft will still be retained.
 
-Linux 专用测试使用真实操作系统信号与 CPU 子进程，未模拟 `killpg` 或 `waitid`：
+Linux-specific tests use real operating system signals and CPU subprocesses, not simulated `killpg` or `waitid`:
 
-- SIGSTOP 后主进程及后代的计数器均冻结；SIGCONT 后继续增长。
-- 暂停时关闭服务，拥有的进程组被清理。
-- 主进程退出但后代仍持有 stdout 时，训练与评估任务都能结束并清理后代。
+- The counters of the main process and its descendants are frozen after SIGSTOP; they continue to grow after SIGCONT.
+- The service is shut down during suspension and the owned process group is cleaned up.
+- When the main process exits but the descendants still hold stdout, both the training and evaluation tasks can end and clean up the descendants.
 
-## 审核与修正
+## Review and Correction
 
-前后端分别经过独立规格审核与代码质量审核，最终均无阻塞项。审核中修复了配置不匹配仍可正式训练、检查点匹配不精确、暂停控制错误携带检查点参数、环境检测缓存不刷新、退出清理竞态、未完整写入的检查点、日志管道导致任务不结束、续训名称超长、导出遗漏评估证据和来源信息等问题。
+The front and back ends have been independently reviewed for specifications and code quality, and there are no blocking items in the end. During the review, issues such as configuration mismatch can still be officially trained, checkpoint matching is inaccurate, pause control error carries checkpoint parameters, environment detection cache is not refreshed, exit cleanup race state, incompletely written checkpoints, log pipeline causes the task to not end, continued training name is too long, export of missing evaluation evidence and source information, etc.
 
-## 验证边界
+## Validation boundaries
 
-上述 2026-10-22 验证没有启动 NVIDIA GPU 训练。2026-10-23 已追加下面的本机 GPU 实测；目标云电脑、长训练和真机仍需单独验收。适配已对照锁定的 mjlab 1.3.0 与 rsl-rl-lib 5.0.1 调用接口；短测试不等于证明机器人已经学会走路。
+The above 2026-10-22 verification did not start NVIDIA GPU training. 2026-10-23 The following local GPU actual measurement has been added; the target cloud computer, long training and real machine still need to be accepted separately. Adapt the locked mjlab 1.3.0 and rsl-rl-lib 5.0.1 calling interfaces; a short test does not mean that the robot has learned to walk.
 
-演示 ZIP 包不包含 PT/ONNX 权重。鸭子档案用于归档核对，不会自动改写物理模型。暂停不会关闭云电脑或停止云平台计费。
+Demo ZIP package does not contain PT/ONNX weights. The duck file is used for archiving and verification and will not automatically rewrite the physical model. Pausing does not shut down the cloud computer or stop cloud platform billing.
 
-## 中控风格对齐复核 · 2026-10-23
+## Central control style alignment review · 2026-10-23
 
-- 采用中控实际颜色、字体、鸭标、浅侧栏、黑色胶囊按钮、白卡和灰色三维舞台；手机改为四项底部导航。
-- `node --test tests/state.test.mjs`：11/11 通过。修改后的真实演示浏览器全流程通过，包含鉴权、CAD、任务控制、评估导出、比较和手机抽屉；无页面异常或失败资源。
-- 独立审查在 1440、1024、960、840、701、700、390、320 px 八种宽度检查四个路由，无页面横向溢出，导航选中项正确。手机抽屉提交按钮不被底栏遮挡，正反 Tab 焦点留在对话框。
-- 修复审查发现的手机图表缩放：SVG 按容器实际宽度布局，320/390 px 坐标保持 12 px；空数据、单点、多点和窗口宽度切换均通过。
-- 风格对齐这一轮只改前端和文档，未更改训练后端；以下是之后追加的真实本机验证。
+- Adopt the actual color, font, duck logo, light sidebar, black capsule button, white card and gray three-dimensional stage of the central control; the mobile phone is changed to four bottom navigation.
+- `node --test tests/state.test.mjs`: Passed on 11/11. The modified real demo browser passed the entire process, including authentication, CAD, task control, assessment export, comparison and mobile drawer; there were no page exceptions or failed resources.
+- Independent review checks four routes in eight widths of 1440, 1024, 960, 840, 701, 700, 390, and 320 px. There is no horizontal overflow of the page, and the navigation selection is correct. The mobile drawer submit button is not blocked by the bottom bar, and the front and back tab focus remains in the dialog box.
+- Fix the mobile chart scaling discovered by the review: SVG is laid out according to the actual width of the container, 320/390 px coordinates remain 12 px; empty data, single point, multi-point and window width switching all pass.
+- In this round of style alignment, only the front end and documents were changed, and the training back end was not changed; the following is the real native verification added later.
 
-## 本机 GPU 短试跑 · 2026-10-23
+## Native GPU short test run · 2026-10-23
 
-环境：Windows / WSL2 Ubuntu 22.04，NVIDIA GeForce RTX 5060 Ti 16 GB，驱动 617.14，Python 3.12.14，实际安装 torch 2.9.1+cu128、mjlab 1.3.0、rsl-rl-lib 5.0.1。使用当前 `software/training` 与锁文件，通过离线缓存准备隔离虚拟环境，没有更改训练引擎参数定义或锁文件。
+Environment: Windows/WSL2 Ubuntu 22.04, NVIDIA GeForce RTX 5060 Ti 16 GB, driver 617.14, Python 3.12.14, actual installation of torch 2.9.1+cu128, mjlab 1.3.0, rsl-rl-lib 5.0.1. Use current `software/training` With the lock file, the isolated virtual environment was prepared through offline caching, with no changes to the training engine parameter definition or the lock file.
 
-通过 Edge / Playwright 操作真实模式页面，创建 `caa6a1c5de10`：HD1910 平地、64 个环境、5 轮、每轮保存、seed 42、学习率 0.001。没有模拟 API 或训练数据。
+Manipulate the real mode page through Edge / Playwright, create `caa6a1c5de10`: HD1910 flatland, 64 environments, 5 rounds, save each round, seed 42, learning rate 0.001. There is no simulation API or training data.
 
-| 检查 | 实测结果 |
+| Check | Actual measurement results |
 |---|---|
-| CUDA 仿真和 PPO 更新 | 5 轮完成，7,680 条采样，含启动加载耗时 40.54 秒 |
-| 指标和检查点 | 5 个指标点，`model_0.pt` 至 `model_4.pt`；最后文件用 `torch.load(weights_only=True)` 成功读取，递归检查 76 个张量全部有限 |
-| 策略评估 | 最后检查点完成 250 步，生成 H.264、960×540、50 FPS、250 帧、5 秒视频；首尾帧解码通过 |
-| 导出与推理 | 引擎正常导出 ONNX 和模型包；ONNX checker 通过，CPU Runtime 输入 61 维、输出 14 维 |
-| PT/ONNX 一致性 | 使用已安装 rsl-rl 的 MLPModel 严格加载全部 actor 权重及归一化；零输入 + 固定种子的 31 组随机输入比较，最大绝对差 `1.9073486328125e-6`，通过 `atol=1e-5, rtol=1e-4` |
-| 重启后的浏览器 | 真实模式就绪；已保存实验重新加载，评估视频实际播放、模型包下载成功，无页面异常 |
-| 回归验证 | Windows Python 3.12：56 项中 53 通过、3 跳过；WSL Python 3.12：56/56 通过；独立代码审核无阻塞项 |
+| CUDA emulation and PPO updates | 5 rounds completed, 7,680 samples, including startup loading which took 40.54 seconds |
+| Metrics and Checkpoints | 5 indicator points,`model_0.pt` to `model_4.pt`;Used for the last file `torch.load(weights_only=True)` Read successfully, recursively check 76 tensors all finite |
+| Policy Assessment | The last checkpoint completed 250 steps, generating H.264, 960×540, 50 FPS, 250 frames, 5 seconds video; the first and last frame decoding passed |
+| Derivation and inference | The engine exports ONNX and model packages normally; ONNX checker passes, CPU Runtime inputs 61 dimensions and outputs 14 dimensions |
+| PT/ONNX conformance | Use MLPModel with rsl-rl installed to strictly load all actor weights and normalization; 31 sets of random input comparisons with zero input + fixed seed, maximum absolute difference `1.9073486328125e-6`, passed `atol=1e-5, rtol=1e-4` |
+| Browser after restarting | Real mode is ready; the saved experiment is reloaded, the evaluation video is actually played, the model package is downloaded successfully, and there is no page exception. |
+| Regression verification | Windows Python 3.12: 53 out of 56 passed, 3 skipped; WSL Python 3.12: 56/56 passed; independent code review, no blocking entries |
 
-实际操作发现并修复两项环境问题：任务冷导入约 24 秒，原预检 20 秒会误报，现改为 60 秒；预检与训练使用不同 GL 环境，缺 EGL 时仍显示就绪，现统一运行环境并实际导入所选图形后端。Ubuntu 补装 `libegl1` 后真实视频成功生成。显式设置的 `MUJOCO_GL` 会保留。修复后的服务已重启，实际 EGL/CUDA/任务预检通过，原实验与产物仍可读取。
+Two environmental problems were discovered and fixed in actual operations: task cold import takes about 24 seconds, and the original pre-check of 20 seconds will give false alarms, now changed to 60 seconds; pre-check and training use different GL environments, and the display is still ready when EGL is missing. The running environment is now unified and the selected graphics backend is actually imported. Ubuntu reinstallation `libegl1` The post-real video is successfully generated. explicitly set `MUJOCO_GL` Will be retained. The repaired service has been restarted, the actual EGL/CUDA/task preflight passed, and the original experiments and products can still be read.
 
-来源边界：运行基线为 Windows Git 提交 `adfb878cf944853aaa720dff4554fdab2dcaadb8` 加本次预检修复。此 Windows worktree 的 `.git` 路径不能由 WSL Git 直接解析，所以运行记录的 `git_commit` 为 null，文件 SHA-256 已保留。记录内 `dependency_versions` 是多平台锁文件的摘要，其中 torch 显示 cu129；上文 cu128 来自实际解释器读取。该摘要不能作为安装版本证明。
+Source Boundary: Running baseline for Windows Git commits `adfb878cf944853aaa720dff4554fdab2dcaadb8` Add this pre-check repair. of this Windows worktree `.git` The path cannot be parsed directly by WSL Git, so the recorded `git_commit` is null, file SHA-256 reserved. in record `dependency_versions` is a summary of the multi-platform lock file, where torch shows cu129; above cu128 is from the actual interpreter read. This summary does not serve as proof of the installed version.
 
-本机证据保存在工作区外层 `本地记录/training-local-20261023/`：原始日志、运行快照、截图、产物核对脚本及 `artifact-verification.json`。大体积日志和模型不纳入 Git。代表产物 SHA-256：
+Local evidence is saved outside the workspace `Local record/training-local-20261023/`: Original logs, running snapshots, screenshots, product verification scripts and `artifact-verification.json`. Large logs and models are not included in Git. Representative product SHA-256:
 
-- `model_4.pt`：`0caa0e69f38533d1694960aaa4e7d260625bc6dc803852b15f1e3df82015f9ac`
-- `policy.onnx`：`673bc7e787a084df1f3a8593a43ce987d2a05472ee12097b393e1ddb7311da57`
-- `rl-video-step-0.mp4`：`e967b6d33b4debc28a10a88fe026dbb2250f3cf51bae44b6c197aa1cc2119f3d`
+- `model_4.pt`: `0caa0e69f38533d1694960aaa4e7d260625bc6dc803852b15f1e3df82015f9ac`
+- `policy.onnx`: `673bc7e787a084df1f3a8593a43ce987d2a05472ee12097b393e1ddb7311da57`
+- `rl-video-step-0.mp4`: `e967b6d33b4debc28a10a88fe026dbb2250f3cf51bae44b6c197aa1cc2119f3d`
 
-此结果覆盖一组平地短试跑。PT/ONNX 一致性是本次独立验收，尚未自动加入每次导出流程；不包含 GPU 长训暂停/恢复实测、起伏地形训练、云平台或真机验证。操作步骤见 [本机短试跑](local-smoke.md)。
+This result covers a set of short test runs on flat ground. PT/ONNX consistency is an independent acceptance this time and has not been automatically added to each export process; it does not include GPU long training pause/resume actual measurement, undulating terrain training, cloud platform or real machine verification. See the operating steps [Short test run of local machine](local-smoke.md).
 
-## 自定义动作说明入口 · 2026-10-23
+## Custom action description entry · 2026-10-23
 
-- 增加中文自定义动作指南，涵盖官方开发流程、现有能力边界、单腿站立需求示例、跳跃可行性和转圈验收。源码为 `web/custom-actions.md`，静态阅读页为 `web/guide.html`。
-- 侧栏和新建训练窗口提供入口，在新标签页阅读。独立源码审核核对了上游 XL330 与本地 HD1910、Spin 轮滑模型、尚未实现的新任务、已有命令以及固定实验目录的接入限制，无明确问题。
-- 在当前真实服务上用 Edge 验收 1440×1000 与 390×844：入口打开成功、原表单名称保留、目录锚点全部存在、返回训练台与源文件访问正常，无页面异常与横向溢出。
-- 本轮只新增文档、静态样式、文档生成工具和阅读链接，没有启动新训练或改变引擎与服务端逻辑。截图及验收记录在 `本地记录/training-custom-guide-20261023/`。
+- Added Chinese custom action guide, covering the official development process, existing ability boundaries, examples of one-leg standing requirements, jumping feasibility and circle acceptance. The source code is `web/custom-actions.md`, the static reading page is `web/guide.html`.
+- The sidebar and the new training window provide access to read in a new tab. An independent source code review checked the upstream XL330 and local HD1910, Spin roller skating model, new tasks that have not yet been implemented, existing commands, and access restrictions to the fixed experimental directory, and found no clear issues.
+- Use Edge to accept 1440×1000 and 390×844 on the current real service: the portal is opened successfully, the original form name is retained, all directory anchors exist, return to the training platform and source file access are normal, and there are no page exceptions or horizontal overflows.
+- This round only adds new documents, static styles, document generation tools and reading links, without starting new training or changing the engine and server logic. Screenshots and acceptance records are in `Local record/training-custom-guide-20261023/`.

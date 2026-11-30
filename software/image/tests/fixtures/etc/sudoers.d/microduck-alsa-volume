@@ -1,2 +1,2 @@
-# 测试用 sudoers 条目
+# For testing sudoers Entry
 radxa ALL=(root) NOPASSWD: /usr/bin/alsa

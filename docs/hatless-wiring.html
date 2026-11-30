@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microduck Replica · without fabricating HAT Wiring Diagram</title>
+<!--
+  This is the source file: Wiring topology is inline SVG, The rest are HTML.
+  Change module, change pin position, change price —— Change this file directly, and the browser will open it as a new image..
+  Package instructions: ../docs/hatless-build.md
+  Print: Browser Ctrl+P, Paper selection A3 Horizontal, margin 0.
+-->
+<style>
+  body { margin: 0; background: #e6e3dd; }
+  .page { margin: 28px auto; box-shadow: 0 3px 16px rgba(0,0,0,.18); }
+  a { color: #1f5f7a; } a:hover { color: #164659; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; box-shadow: none; }
+    @page { size: A3 landscape; margin: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page" style="width: 1587px; height: 1123px; box-sizing: border-box; background: #f6f4f0; color: #1a1815; font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; padding: 34px 40px 28px; display: flex; flex-direction: column; gap: 18px;">
+
+  <!-- ═══ Title ═══ -->
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 3px solid #1a1815; padding-bottom: 12px;">
+    <div>
+      <div style="font-size: 38px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.1;">Microduck Replica · Whole machine wiring diagram</div>
+      <div style="font-size: 19px; color: #57524a; margin-top: 7px;">Feetech servo route · <strong style="color:#1a1815;">without fabricating HAT</strong>, Use buck module + Half-duplex adapter board replacement</div>
+    </div>
+    <div style="text-align: right; font-family: ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace; font-size: 13px; color: #6b655c; line-height: 1.7;">
+      Master control Radxa Zero 3W (RK3566)<br>
+      servo Feetech HD-1910-C001 × 15<br>
+      Battery NP-F550 2S
+    </div>
+  </div>
+
+  <!-- ═══ Two warnings ═══ -->
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;">
+
+    <div style="background: #fbf0e4; border: 2px solid #b3452f; border-left-width: 9px; padding: 15px 19px; display: flex; flex-direction: column; gap: 7px;">
+      <div style="font-size: 20px; font-weight: 700; color: #8f3524; display: flex; align-items: center; gap: 9px;">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#8f3524" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        Battery fully charged = Upper limit of servo voltage, zero margin
+      </div>
+      <div style="font-family: ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace; font-size: 15px; line-height: 1.85; background: #fff8ef; border: 1px solid #e0c3ab; padding: 9px 12px;">
+        NP-F550 Fully charged &nbsp;<strong style="color:#8f3524;">8.4 V</strong><br>
+        HD-1910 Upper limit <strong style="color:#8f3524;">8.4 V</strong> &nbsp;(Range 4 – 8.4 V)
+      </div>
+      <div style="font-size: 15px; line-height: 1.65; color: #4a443c;">
+        It sticks to the servo just after it’s fully charged.<strong>Absolute upper limit</strong>Run. The load voltage drops to 6.6–8.2 V Just returned to the safe zone.
+        <strong style="color:#8f3524;">Do not directly stall the test when fully charged</strong>; Long-term storage button 3.8 V/cell Save.
+      </div>
+    </div>
+
+    <div style="background: #fbf0e4; border: 2px solid #b3452f; border-left-width: 9px; padding: 15px 19px; display: flex; flex-direction: column; gap: 7px;">
+      <div style="font-size: 20px; font-weight: 700; color: #8f3524; display: flex; align-items: center; gap: 9px;">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#8f3524" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        Flying sequence and Dynamixel Completely opposite
+      </div>
+      <div style="font-family: ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace; font-size: 14px; line-height: 1.85; background: #fff8ef; border: 1px solid #e0c3ab; padding: 9px 12px;">
+        Feetech AMP2.0-3P&nbsp;&nbsp;<span style="color:#1f5f7a;">1=Signal</span> &nbsp;2=Vcc &nbsp;<span style="color:#4a443c;">3=GND</span><br>
+        DXL &nbsp;JST EH&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#4a443c;">1=GND</span> &nbsp;&nbsp;&nbsp;&nbsp;2=Vcc &nbsp;<span style="color:#1f5f7a;">3=Signal</span>
+      </div>
+      <div style="font-size: 15px; line-height: 1.65; color: #4a443c;">
+        Two different spacings(<strong>2.0 vs 2.5 mm</strong>)<strong style="color:#8f3524;">Can’t penetrate the other party</strong> —— Physically preventing wrong insertion, the only possibility left is ”reverse the wire when pressing it”.
+        <strong>After pressing the wire, use a multimeter to click it again before turning on the power..</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ Main wiring diagram ═══ -->
+  <div style="flex-grow: 1; background: #fffefb; border: 2px solid #1a1815; padding: 16px 20px 10px; display: flex; flex-direction: column;">
+
+    <div style="display: flex; align-items: center; gap: 26px; margin-bottom: 6px;">
+      <div style="font-size: 17px; font-weight: 700;">Wiring topology</div>
+      <div style="display: flex; gap: 20px; font-family: ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace; font-size: 13px; color: #57524a;">
+        <span style="display:flex; align-items:center; gap:7px;"><span style="width:24px; height:5px; background:#b3452f; display:inline-block;"></span>Battery original pressure 6.6–8.4 V</span>
+        <span style="display:flex; align-items:center; gap:7px;"><span style="width:24px; height:5px; background:#c07818; display:inline-block;"></span>+5 V</span>
+        <span style="display:flex; align-items:center; gap:7px;"><span style="width:24px; height:5px; background:#1f5f7a; display:inline-block;"></span>Signal 3.3 V</span>
+        <span style="display:flex; align-items:center; gap:7px;"><span style="width:24px; height:5px; background:#3d3a35; display:inline-block;"></span>GND(Must share ground)</span>
+      </div>
+    </div>
+
+    <svg viewBox="0 0 1500 452" style="width: 100%; height: auto;" font-family="ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/>
+        </marker>
+      </defs>
+
+      <!-- ── Battery ── -->
+      <rect x="8" y="150" width="196" height="132" rx="4" fill="#fbeeea" stroke="#b3452f" stroke-width="2.5"/>
+      <text x="106" y="180" text-anchor="middle" font-size="19" font-weight="600" fill="#1a1815">NP-F550</text>
+      <text x="106" y="203" text-anchor="middle" font-size="14" fill="#57524a">2S Lithium battery</text>
+      <text x="106" y="234" text-anchor="middle" font-size="17" font-weight="600" fill="#8f3524">6.6 – 8.4 V</text>
+      <text x="106" y="258" text-anchor="middle" font-size="12.5" fill="#6b655c">Fully charged 8.4 · Load 6.6–8.2</text>
+      <text x="106" y="275" text-anchor="middle" font-size="12.5" fill="#6b655c">With battery compartment + Take out the power plate</text>
+
+      <!-- Battery → Pressure reduction (5V Branch Road) -->
+      <path d="M 204 186 H 246 V 74 H 300" stroke="#b3452f" stroke-width="4" fill="none" marker-end="url(#ar)"/>
+      <!-- Battery → switch → Fuse → Servo bus (Original pressure direct supply) -->
+      <path d="M 204 246 H 246 V 432 H 936" stroke="#b3452f" stroke-width="5.5" fill="none" marker-end="url(#ar)"/>
+      <rect x="180" y="306" width="132" height="72" rx="4" fill="#fff" stroke="#b3452f" stroke-width="2.5"/>
+      <text x="246" y="330" text-anchor="middle" font-size="14" font-weight="600" fill="#8f3524">Power switch</text>
+      <text x="246" y="352" text-anchor="middle" font-size="14" font-weight="600" fill="#8f3524">+ Fuse 5 A</text>
+      <text x="246" y="370" text-anchor="middle" font-size="11.5" fill="#6b655c">A short circuit in a lithium battery will cause fire.</text>
+      <text x="258" y="400" font-size="12.5" font-weight="600" fill="#8f3524">Trunk 18–20 AWG</text>
+      <text x="258" y="416" font-size="12.5" font-weight="600" fill="#8f3524">Silicone wire, don’t use DuPont wire</text>
+
+      <!-- ── Buck module ── -->
+      <rect x="300" y="26" width="212" height="96" rx="4" fill="#fdf4e6" stroke="#c07818" stroke-width="2.5"/>
+      <text x="406" y="52" text-anchor="middle" font-size="17" font-weight="600" fill="#1a1815">Buck module</text>
+      <text x="406" y="75" text-anchor="middle" font-size="14" fill="#57524a">6–9 V → 5 V ／ ≥2 A</text>
+      <text x="406" y="97" text-anchor="middle" font-size="12.5" fill="#6b655c">UBEC or MP1584 Synchronous voltage reduction</text>
+      <text x="406" y="114" text-anchor="middle" font-size="12.5" fill="#8f3524">Don’t use LM2596 · Enter and 470µF</text>
+
+      <!-- Pressure reduction → Radxa 5V -->
+      <path d="M 512 74 H 596" stroke="#c07818" stroke-width="4" fill="none" marker-end="url(#ar)"/>
+      <text x="554" y="63" text-anchor="middle" font-size="12.5" font-weight="600" fill="#a06412">+5 V</text>
+
+      <!-- ── Radxa ── -->
+      <rect x="600" y="26" width="286" height="220" rx="4" fill="#eef4f7" stroke="#1f5f7a" stroke-width="2.5"/>
+      <text x="743" y="53" text-anchor="middle" font-size="18" font-weight="600" fill="#1a1815">Radxa Zero 3W</text>
+      <text x="743" y="73" text-anchor="middle" font-size="12.5" fill="#57524a">RK3566 · 40 Pin header (needs self-soldering)</text>
+      <line x1="618" y1="86" x2="868" y2="86" stroke="#b9cdd7" stroke-width="1.5"/>
+
+      <text x="620" y="110" font-size="13.5" fill="#1a1815"><tspan font-weight="600" fill="#a06412">pin 2 / 4</tspan>  +5V input</text>
+      <text x="620" y="135" font-size="13.5" fill="#1a1815"><tspan font-weight="600" fill="#1f5f7a">pin 8</tspan>  UART2_TX  GPIO0_D1</text>
+      <text x="620" y="160" font-size="13.5" fill="#1a1815"><tspan font-weight="600" fill="#1f5f7a">pin 10</tspan> UART2_RX  GPIO0_D0</text>
+      <text x="620" y="183" font-size="13.5" fill="#1a1815"><tspan font-weight="600" fill="#1f5f7a">pin 3 / 5</tspan> I2C SDA / SCL</text>
+      <text x="620" y="205" font-size="13.5" fill="#1a1815"><tspan font-weight="600" fill="#8f3524">pin 1</tspan>  3.3V → Adapter board logic</text>
+      <text x="620" y="227" font-size="13.5" fill="#1a1815"><tspan font-weight="600" fill="#8f3524">pin 17</tspan> 3.3V → ToF</text>
+      <text x="620" y="243" font-size="12" fill="#6b655c">pin 3/5 Onboard pull-up is installed, external I²C No need to add more</text>
+
+      <!-- Radxa → ToF -->
+      <path d="M 886 150 H 936" stroke="#1f5f7a" stroke-width="3.5" fill="none" marker-end="url(#ar)"/>
+      <text x="911" y="140" text-anchor="middle" font-size="12" fill="#1f5f7a">I²C</text>
+
+      <!-- ── ToF ── -->
+      <rect x="940" y="98" width="196" height="120" rx="4" fill="#eef4f7" stroke="#1f5f7a" stroke-width="2.5"/>
+      <text x="1038" y="124" text-anchor="middle" font-size="16" font-weight="600" fill="#1a1815">VL53L8CX</text>
+      <text x="1038" y="146" text-anchor="middle" font-size="13" fill="#57524a">8×8 Multiple zones ToF</text>
+      <text x="1038" y="166" text-anchor="middle" font-size="12.5" fill="#6b655c">Address 0x29 / 0x52 · 400 kHz</text>
+      <text x="1038" y="185" text-anchor="middle" font-size="12.5" fill="#1a1815">SDA←pin3 &nbsp;SCL←pin5</text>
+      <text x="1038" y="203" text-anchor="middle" font-size="12.5" font-weight="600" fill="#8f3524">3V3←pin 17 &nbsp;GND←pin 6</text>
+
+      <!-- Radxa → Adapter Board: Signal + 3.3V Logic power supply -->
+      <path d="M 700 246 V 292" stroke="#1f5f7a" stroke-width="3.5" fill="none" marker-end="url(#ar)"/>
+      <text x="712" y="268" font-size="12.5" fill="#1f5f7a">pin 8 / 10 / 6</text>
+      <text x="712" y="284" font-size="12" fill="#6b655c">TX↔RX Cross</text>
+      <path d="M 840 246 V 292" stroke="#1f5f7a" stroke-width="3" stroke-dasharray="5 4" fill="none" marker-end="url(#ar)"/>
+      <text x="852" y="276" font-size="12.5" font-weight="600" fill="#8f3524">pin 1 · 3.3V</text>
+
+      <!-- ── Half-duplex adapter board ── -->
+      <rect x="600" y="296" width="286" height="118" rx="4" fill="#eef4f7" stroke="#1f5f7a" stroke-width="2.5"/>
+      <text x="743" y="322" text-anchor="middle" font-size="17" font-weight="600" fill="#1a1815">Half-duplex adapter board</text>
+      <text x="743" y="344" text-anchor="middle" font-size="13" fill="#57524a">ST/SC Series · TTL version or USB Edition ¥22</text>
+      <text x="743" y="366" text-anchor="middle" font-size="12.5" fill="#6b655c">Substitution HAT on 1G125+1G126 Direction circuit</text>
+      <text x="743" y="386" text-anchor="middle" font-size="12.5" font-weight="600" fill="#8f3524">Logic power supply can only take 3.3V, Take 5V Will destroy the main control</text>
+      <text x="743" y="405" text-anchor="middle" font-size="12" fill="#6b655c">USB The version is more trouble-free, but the serial port changes /dev/ttyUSB0</text>
+
+      <!-- Adapter board → Bus DATA -->
+      <path d="M 886 356 H 936" stroke="#1f5f7a" stroke-width="4" fill="none" marker-end="url(#ar)"/>
+      <text x="911" y="346" text-anchor="middle" font-size="12" fill="#1f5f7a">DATA</text>
+
+      <text x="620" y="423" text-anchor="middle" font-size="13" font-weight="600" fill="#8f3524">VDD 6.6–8.4 V ← The servo consumes the original battery pressure</text>
+
+      <!-- ── Servo bus ── -->
+      <rect x="940" y="296" width="552" height="146" rx="4" fill="#fbeeea" stroke="#b3452f" stroke-width="2.5"/>
+      <text x="1216" y="322" text-anchor="middle" font-size="17" font-weight="600" fill="#1a1815">Feetech servo bus 1 Mbps Half-duplex single line</text>
+      <line x1="958" y1="334" x2="1474" y2="334" stroke="#e0c3ab" stroke-width="1.5"/>
+      <text x="958" y="358" font-size="13.5" fill="#1a1815">HD-1910-C001 × 15 Daisy Chain</text>
+      <text x="958" y="380" font-size="12.5" fill="#6b655c">Rated 690 mA@6V · stalled 1.6 A@6V · static 20 mA</text>
+      <text x="958" y="404" font-size="13.5" fill="#1a1815">imu_to_dxl Homemade board No. 1 on the bus 16 devices</text>
+      <text x="958" y="426" font-size="12.5" fill="#6b655c">J4 / J5 = PH 2.0 mm, The sequence has been drawn according to Feetech(1=DATA 2=VDD 3=GND)</text>
+
+      <!-- GND Common ground bus -->
+      <path d="M 106 282 V 452" stroke="#3d3a35" stroke-width="3" fill="none"/>
+      <path d="M 106 452 H 1216" stroke="#3d3a35" stroke-width="3" fill="none"/>
+      <path d="M 406 122 V 452" stroke="#3d3a35" stroke-width="2" stroke-dasharray="6 5" fill="none"/>
+      <path d="M 743 414 V 452" stroke="#3d3a35" stroke-width="2" stroke-dasharray="6 5" fill="none"/>
+      <path d="M 1216 442 V 452" stroke="#3d3a35" stroke-width="3" fill="none"/>
+      <text x="150" y="446" font-size="13" font-weight="600" fill="#3d3a35">GND Common ground bus —— Battery negative pole · Buck output ground · Master control · Servo bus, the four must be connected together</text>
+    </svg>
+  </div>
+
+  <!-- ═══ Bottom four columns ═══ -->
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;">
+
+    <div style="background: #fffefb; border: 2px solid #1a1815; padding: 12px 15px;">
+      <div style="font-size: 15.5px; font-weight: 700; margin-bottom: 8px;">To buy (approx. ¥70)</div>
+      <div style="font-family: ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace; font-size: 12px; line-height: 1.95; color: #33302b;">
+        Buck module 5V/2A Synchronization ··· ¥15<br>
+        Half-duplex adapter board ········ ¥22<br>
+        Fuse holder + 5A tube ····· ¥5<br>
+        Power switch ≥5A ········ ¥5<br>
+        2×20 2.54 Pin header ······ ¥1<br>
+        18AWG Silicone wire (trunk)·· ¥10<br>
+        Dupont Line / JST Wire ···· ¥10
+      </div>
+      <div style="font-size: 12px; color: #57524a; margin-top: 8px; line-height: 1.55;">
+        Comparison HAT Proofing patch(4 Layer · Double sided · 110 Device) Thousands of Yuan.
+      </div>
+    </div>
+
+    <div style="background: #fbf0e4; border: 2px solid #b3452f; padding: 12px 15px;">
+      <div style="font-size: 15.5px; font-weight: 700; margin-bottom: 8px; color: #8f3524;">⚠ Sanjo who knows how to burn things</div>
+      <div style="display: grid; grid-template-columns: 15px minmax(0, 1fr); gap: 7px 8px; font-size: 12.5px; line-height: 1.5; color: #33302b;">
+        <strong style="color:#8f3524;">1</strong><span><strong>The logic power supply of the adapter board can only be 3.3V</strong>(pin 1).Take 5V its TX Can use it 5V Level enters the master control 3.3V of RX feet.</span>
+        <strong style="color:#8f3524;">2</strong><span><strong>5V Fill in 40 Needle is unprotected</strong>, Bypass the board’s own input protection, <strong>If the connection is reversed, the board will be burned on the spot.</strong>.Check polarity and voltage before plugging in.</span>
+        <strong style="color:#8f3524;">3</strong><span><strong>Do not use Dupont wire for the main body of the servo..</strong>15 The peak value is several amps, Dupont line 24–28AWG Only carry 1A Around, it will get hot or even melt the skin..</span>
+      </div>
+    </div>
+
+    <div style="background: #fffefb; border: 2px solid #1a1815; padding: 12px 15px;">
+      <div style="font-size: 15.5px; font-weight: 700; margin-bottom: 8px;">without fabricating HAT Will lose</div>
+      <div style="font-size: 12.5px; line-height: 1.75; color: #33302b;">
+        · Onboard audio(codec + Amplifier + Mai)<br>
+        · <strong style="color:#8f3524;">Shutdown detection signal LM5050-1 · IO_06</strong><br>
+        · Pi HAT+ Identification(EEPROM Not posted at all)<br>
+        · Onboard BMI088(Official software is not used at all.)
+      </div>
+      <div style="font-size: 12px; color: #8f3524; margin-top: 8px; line-height: 1.55; border-top: 1px solid #e2ddd4; padding-top: 7px;">
+        No shutdown signal + microSD ＝ Hard power outage can easily damage the file system.<strong>Shut down the software first and then cut off the power.</strong>
+      </div>
+    </div>
+
+    <div style="background: #fffefb; border: 2px solid #1a1815; padding: 12px 15px;">
+      <div style="font-size: 15.5px; font-weight: 700; margin-bottom: 8px;">Pass each item one by one before powering on.</div>
+      <div style="display: grid; grid-template-columns: 15px minmax(0, 1fr); gap: 5px 8px; font-size: 12.5px; line-height: 1.45; color: #33302b;">
+        <strong>1</strong><span>Are the four common grounds connected (multimeter on and off))</span>
+        <strong>2</strong><span>Buck no-load output 5.0 V ±0.2, <strong>Polarity</strong></span>
+        <strong>3</strong><span>Servo cable Signal / Vcc / GND Is it reverse pressure?</span>
+        <strong>4</strong><span>Adapter board TX / RX Whether to cross<br><span style="color:#6b655c; font-size:11.5px;">Module silk screen RX Connected to the main control TX</span></span>
+        <strong>5</strong><span><span style="font-family: ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace; font-size: 11.5px;">systemctl mask serial-getty@ttyS2</span><br><span style="color:#6b655c; font-size:11.5px;">Otherwise agetty Occupying the serial port, the servo does not move.</span></span>
+        <strong>6</strong><span>servo ID Whether it has been set up one by one using the debugging board</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: #8a847a; font-family: ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;">
+    <span><strong style="color:#8f3524;">⚠ This picture has not been physically verified</strong> —— Deduced from documentation and specifications: pin data Radxa Official hardware documentation, servo parameters data‘HD-1910-C001 serial specifications’A/0(2026-09-07)</span>
+    <span>Third-party reproduction information, and Pollen Robotics No affiliation · github.com/fanhao375/microduck-replica</span>
+  </div>
+
+</div>
+</body>
+</html>

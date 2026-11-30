@@ -6,6 +6,6 @@ edition = "2021"
 [dependencies]
 serialport = "4"
 
-# 发布构建时保留一定调试信息，Pi 上编译也更快
+# Keep certain debugging information when releasing the build, Pi Compilation is also faster
 [profile.release]
 debug = false

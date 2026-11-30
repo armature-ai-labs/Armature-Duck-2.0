@@ -82,7 +82,7 @@ before replacement. Actual robotd API 41 and the patched, installed Studio modul
 then reported:
 
 - Servo summary: **15/15**, no missing rows; all fifteen raw position/voltage values present.
-- Wait: **等待 IMU 数据（来源：lsm6dsv16x）**.
+- Wait: **Waiting for IMU data (source: lsm6dsv16x)**.
 - Phase: `waiting_for_bus`; control ticks: zero; IMU ready: false.
 - Native torque confirmation: false (OFF); physical controller service remains paused.
 - Servo voltage range at verification: approximately 7.1–7.5 V; temperatures: 29–32 °C.

@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""飞特舵机网页调试台：串口 + 网页滑块 + 3D 鸭子跟着动。
+"""Feetech servo web debugging station: serial port + Web page slider + 3D Duck follows.
 
-用法：
-  python server.py --port COM5                      # Windows，URT-2
-  python server.py --port /dev/ttyUSB0              # 板子上，URT-2 插 USB
-  python server.py --port /dev/ttyS2                # 板子上，走半双工转接板（先 sudo systemctl stop robotd）
-  python server.py --fake                           # 没舵机，看界面
-然后浏览器开 http://<主机>:8080
+Usage:
+  python server.py --port COM5                      # Windows, URT-2
+  python server.py --port /dev/ttyUSB0              # On the board, URT-2 Insertion USB
+  python server.py --port /dev/ttyS2                # On the board, use the half-duplex adapter board (first sudo systemctl stop robotd)
+  python server.py --fake                           # No servo, see the interface
+Then the browser opens http://<Host>:8080
 """
 import argparse
 import asyncio
@@ -32,8 +32,8 @@ import feetech
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# 调试台版本。改了前端或后端就加一：index.html 里的 PAGE_VERSION 要跟这里一样，
-# 页面连上后会比对，不一样就提示"页面是旧的，Ctrl+F5"。改动记在 README 的「版本」一节。
+# Debug bench version. If you change the front end or back end, add one: index.html Inside PAGE_VERSION It should be the same as here,
+# The pages will be compared after being connected. If they are different, a prompt will appear."The page is old, Ctrl+F5".Changes noted in README The ”version” section of.
 VERSION = "0.15.6"
 DEFAULT_IDS = "20-24,30-34,10-14"
 JOINT_NAMES = {
@@ -58,31 +58,31 @@ def parse_ids(text):
 
 
 class FakeBus:
-    """没舵机时的替身（模拟模式）：虚拟舵机按真舵机的速度 / 加速度寄存器走梯形曲线到目标，
-    所以姿势、滑块、序列、灵动在 3D 里的快慢跟真机一样。扭矩默认开，没接串口也能直接看它动；
-    扭矩关了就停在原地（没有重力，不会往下掉）。"""
+    """Stand-in without servo (simulation mode): The virtual servo moves at the speed of the real servo / The acceleration register takes a trapezoidal curve to the target,
+    So poses, sliders, sequences, and animations are all there 3D The speed inside is the same as the real machine. The torque is on by default, and you can watch it move directly without connecting to the serial port.;
+    When the torque is turned off, it will stop in place (there is no gravity and it will not fall down))."""
 
-    MAX_SPEED = 3000                  # 步/秒：HD-1910 满速约这么多，跟 MAX_SPEED_REG 一致
-    ACC_UNIT = 8.7 * 4096 / 360       # 寄存器 41 一个单位 = 8.7°/s²，换成 步/s²
-    ACC_MAX = 254 * ACC_UNIT          # 41 写 0 = 不限加速度，按最大算
+    MAX_SPEED = 3000                  # step/seconds: HD-1910 So many appointments at full speed, follow MAX_SPEED_REG consistent
+    ACC_UNIT = 8.7 * 4096 / 360       # Register 41 One unit = 8.7°/s², Replace with step/s²
+    ACC_MAX = 254 * ACC_UNIT          # 41 Write 0 = No acceleration limit, calculated according to the maximum
 
     def __init__(self, ids):
         self.pos = {i: 2048.0 for i in ids}
         self.vel = {i: 0.0 for i in ids}
         self.goal = {i: 2048 for i in ids}
-        self.speed_reg = {i: 0 for i in ids}   # 46：0 = 不限速
-        self.acc_reg = {i: 0 for i in ids}     # 41：0 = 不限加速度
+        self.speed_reg = {i: 0 for i in ids}   # 46: 0 = No speed limit
+        self.acc_reg = {i: 0 for i in ids}     # 41: 0 = Unlimited acceleration
         self.torque = {i: 1 for i in ids}
         self.offset = {i: 0 for i in ids}
-        self.locked = {i: 1 for i in ids}   # 出厂锁着
-        self.regs = {}                      # 其它寄存器随便写随便读，(id, 地址) -> 值
+        self.locked = {i: 1 for i in ids}   # Factory locked
+        self.regs = {}                      # Other registers can be written and read at will., (id, Address) -> value
         self.stats = {"tx": 0, "rx_ok": 0, "timeout": 0, "bad_checksum": 0, "bad_id": 0}
-        self.imu200 = None                  # 模拟 IMU 时挂一个 imu_bus.FakeImu200，答 ID 200
+        self.imu200 = None                  # Simulation IMU One when hanging imu_bus.FakeImu200, Answer ID 200
         self._t = time.monotonic()
 
     def _advance(self):
-        """按墙钟推进每颗虚拟舵机：朝目标加速，离目标近了按 v² = 2·a·d 减速，跟舵机自己的梯形曲线一样。
-        写寄存器之前先推进一次：不然上次读到这次写之间的时间，会按新目标补走。"""
+        """Press the wall clock to advance each virtual servo: accelerate towards the target, press when you are close to the target v² = 2·a·d Deceleration, the same as the servo’s own trapezoidal curve.
+        Advance once before writing the register: otherwise, the time between the last read and this write will be made up according to the new target.."""
         now = time.monotonic()
         dt, self._t = min(0.2, now - self._t), now
         if dt <= 0:
@@ -102,7 +102,7 @@ class FakeBus:
             dv = max(-amax * dt, min(amax * dt, want - self.vel[i]))
             self.vel[i] += dv
             step = self.vel[i] * dt
-            if step * err > 0 and abs(step) >= abs(err):   # 朝着目标走、这一步就到：停在目标上。背着目标（刚换向）不算
+            if step * err > 0 and abs(step) >= abs(err):   # Walk towards the goal, and that’s it: stop on the goal. Carrying the target on your back (just changing direction) does not count
                 self.pos[i], self.vel[i] = float(self.goal[i]), 0.0
             else:
                 self.pos[i] += step
@@ -126,7 +126,7 @@ class FakeBus:
         return out
 
     def write_u16(self, sid, addr, v):
-        # 42 目标、46 速度、31 偏移跟真舵机一样是符号-幅值（BIT15 = 负），server 用 enc_sm 编好再写
+        # 42 Target, 46 Speed, 31 The offset is the same symbol as the real servo.-Amplitude(BIT15 = Negative), server use enc_sm Edit it and then write it
         self._advance()
         v &= 0xFFFF
         self.regs[(sid, addr)] = v
@@ -136,7 +136,7 @@ class FakeBus:
             self.speed_reg[sid] = v & 0x7FFF
         elif addr == 31:
             off = feetech.sign15(v)
-            self.pos[sid] += off - self.offset[sid]       # 读数 = 原始 + 偏移（OFFSET_SIGN = +1）
+            self.pos[sid] += off - self.offset[sid]       # Reading = Original + Offset(OFFSET_SIGN = +1)
             self.offset[sid] = off
         return 0
 
@@ -148,7 +148,7 @@ class FakeBus:
             self.locked[sid] = 1 if v else 0
         elif addr != 40:
             self.regs[(sid, addr)] = v & 0xFF
-        if addr == 40 and v != 128:          # 写 128 跟 HD-1910 一样：回成功，什么都不做
+        if addr == 40 and v != 128:          # Write 128 Follow HD-1910 Same: return success, do nothing
             self.torque[sid] = 1 if v == 1 else 0
         return 0
 
@@ -174,12 +174,12 @@ class FakeBus:
                 continue
             if addr == 42:
                 self.goal[sid] = feetech.sign15(struct.unpack("<H", bytes(data[:2]))[0])
-            if addr == 41:                   # 加速度（+ 目标位置 + 时间 + 速度）
+            if addr == 41:                   # Acceleration(+ target position + Time + Speed)
                 self.acc_reg[sid] = data[0]
                 if length >= 3:
                     self.goal[sid] = feetech.sign15(struct.unpack("<H", bytes(data[1:3]))[0])
                 if length >= 7:
-                    self.speed_reg[sid] = struct.unpack("<H", bytes(data[5:7]))[0] & 0x7FFF   # 符号-幅值，取幅值
+                    self.speed_reg[sid] = struct.unpack("<H", bytes(data[5:7]))[0] & 0x7FFF   # Symbol-Amplitude, take the amplitude
             if addr == 46:
                 self.speed_reg[sid] = struct.unpack("<H", bytes(data[:2]))[0] & 0x7FFF
             if addr == 40:
@@ -188,7 +188,7 @@ class FakeBus:
     def sync_read(self, ids, addr, n):
         out = {i: (0, bytes([self.torque[i]]) + bytes(n - 1) if addr == 40 else bytes(n)) if i in self.pos else None
                for i in ids}
-        imu = self.imu200                    # 页面随时可能拔掉虚拟小板：取一次，别判断完再读时变成 None
+        imu = self.imu200                    # The page may unplug the virtual board at any time: take it once, don’t judge it and then read it again. None
         if imu is not None and 200 in out and addr == 56 and n == 15:
             out[200] = (0, imu.block())
         return out
@@ -235,29 +235,29 @@ class FakeBus:
 
 
 BUS = None
-PORT = None        # 当前串口名；None = 假总线
+PORT = None        # Current serial port name; None = Fake bus
 BAUD = 1_000_000
 IDS = []
 PRESENT = []
 CLIENTS = set()
-IMU_SERVICE = None  # 可选 IMU 读取器（J-Link DLL 或 pyOCD）；与舵机状态共用 /ws，不接受网页控制探针
-LOG = []           # [{"n": 序号, "t": "时:分:秒", "cat": 分类, "level": info/warn/error, "msg": 正文}]
+IMU_SERVICE = None  # optional IMU Reader(J-Link DLL or pyOCD); Shared with servo status /ws, Do not accept web control probe
+LOG = []           # [{"n": serial number, "t": "hour:points:seconds", "cat": Classification, "level": info/warn/error, "msg": Text}]
 LOG_N = 0
 LOG_DIR = os.path.join(HERE, "logs")
-LOG_CATS = ["系统", "总线", "运动", "校准", "寄存器", "姿态", "方向", "IMU"]   # 页面自己还有一类「页面」
-LEVEL_TAG = {"info": "", "warn": "[警告]", "error": "[错误]", "debug": "[调试]"}
+LOG_CATS = ["System", "Bus", "Movement", "Calibration", "Register", "Posture", "Direction", "IMU"]   # The page itself also has a type of ”page’
+LEVEL_TAG = {"info": "", "warn": "[Warning]", "error": "[Error]", "debug": "[Debug]"}
 _log_io = threading.Lock()
 STREAM_HZ = 50
-FAKE_STREAM_HZ = 30    # 模拟模式不占总线，推快一点，3D 动起来顺
-SPEED_UNIT = 1.0   # 速度寄存器 46 一个单位 = 多少步/秒：相位 18 BIT2=1 → 1（0.0146 rpm），BIT2=0 → 50（0.732 rpm）
-MAX_SPEED_REG = 3000   # "不限速"写多少：相位 BIT3=1 时 0 = 最快；BIT3=0 时 0 = 停，得写个大数（HD-1910 满速约 3000 步/秒）
-STREAM_LAST = {}       # goals_stream 上一帧给每颗的目标，用来算这一帧该多快
+FAKE_STREAM_HZ = 30    # Simulation mode does not occupy the bus, push faster, 3D Move smoothly
+SPEED_UNIT = 1.0   # Speed register 46 One unit = How many steps/Seconds: Phase 18 BIT2=1 → 1(0.0146 rpm), BIT2=0 → 50(0.732 rpm)
+MAX_SPEED_REG = 3000   # "No speed limit"How much to write: Phase BIT3=1 hour 0 = Fastest; BIT3=0 hour 0 = Stop, you have to write a large number(HD-1910 Full speed appointment 3000 step/seconds)
+STREAM_LAST = {}       # goals_stream The target given to each star in the previous frame is used to calculate how fast this frame should be.
 
 
 def release_speed(ids):
-    """把速度上限放开、加速度设最大（41 = 0，46 = MAX_SPEED_REG）。只写这两个，**不碰目标位置 42**：
-    以前一包写 41..47 连目标一起，目标取自回读的 67。校准收尾刚把目标对准当前读数，
-    67 要是还没跟上，就把旧目标写回去了，下次开扭矩关节被拉走。"""
+    """Release the upper limit of speed and set the maximum acceleration(41 = 0, 46 = MAX_SPEED_REG).Just write these two, **Do not touch target location 42**:
+    Written in the previous package 41..47 Together with the target, the target is taken from the readback 67.The calibration is completed and the target is aligned with the current reading.,
+    67 If you haven’t caught up yet, write the old goal back, and the torque joint will be pulled away next time.."""
     ids = list(ids)
     if ids:
         BUS.sync_write(41, 1, [(i, bytes([0])) for i in ids])
@@ -265,7 +265,7 @@ def release_speed(ids):
 
 
 def read_phase():
-    """连接时只读相位 18，确定速度单位；保留舵机现有的速度、加速度和目标。"""
+    """Read only phase when connected 18, Determine the speed unit; retain the existing speed, acceleration and target of the servo."""
     global SPEED_UNIT, MAX_SPEED_REG
     if is_fake() or not PRESENT:
         return
@@ -273,37 +273,37 @@ def read_phase():
         ph = BUS.read_u8(PRESENT[0], 18)
         SPEED_UNIT = 1.0 if ph & 0x04 else 50.0
         MAX_SPEED_REG = 0 if ph & 0x08 else int(3000 / SPEED_UNIT)
-        log(f"相位 18 = {ph}（BIT2={'1' if ph & 4 else '0'} → 速度单位 {SPEED_UNIT:g} 步/秒；BIT3={'1 速度0=最快' if ph & 8 else '0 速度0=停'} → 不限速写 {MAX_SPEED_REG}）")
+        log(f"Phase 18 = {ph}(BIT2={'1' if ph & 4 else '0'} → Speed unit {SPEED_UNIT:g} step/seconds; BIT3={'1 Speed 0=Fastest' if ph & 8 else '0 Speed 0=Stop'} → No limit to sketching {MAX_SPEED_REG})")
     except Exception as e:
-        log(f"读相位失败，速度单位按 1 步/秒：{type(e).__name__}: {e}", "系统", "warn", exc=True)
+        log(f"Failed to read phase, speed unit press 1 step/seconds: {type(e).__name__}: {e}", "System", "warn", exc=True)
 
 
 def list_ports():
-    """系统里现在有哪些串口。拔插 USB 后口号会变，页面上直接选，不用重启服务。"""
+    """What serial ports are currently in the system. unplug USB The slogan will change afterward. You can select it directly on the page without restarting the service.."""
     try:
         from serial.tools import list_ports as lp
         return [{"device": p.device, "desc": (p.description or "").strip()} for p in lp.comports()]
     except Exception as e:
-        log(f"列串口失败：{type(e).__name__}: {e}", "总线", "warn")
+        log(f"Failed to list serial port: {type(e).__name__}: {e}", "Bus", "warn")
         return []
 
 
 def bus_trace(line):
-    """串口收发的原始字节，只进日志文件（页面不显示，不然刷屏）。
-    出问题时 grep 日志文件里的 → / ← 就能还原当时总线上到底发生了什么。"""
-    log(line, "总线", "debug")
+    """The original bytes sent and received by the serial port are only entered into the log file (the page will not be displayed, otherwise the screen will be refreshed)).
+    When something goes wrong grep in the log file → / ← You can restore what happened on the bus at that time."""
+    log(line, "Bus", "debug")
 
 
 def open_bus(port, baud=None):
-    """打开串口并接管总线。失败不抛异常，返回 {ok, msg}，页面照样能用（假总线）。"""
+    """Open the serial port and take over the bus. Failure does not throw an exception and returns {ok, msg}, The page can still be used (fake bus)."""
     global BUS, PORT, BAUD, PRESENT
     baud = baud or BAUD
     try:
         bus = feetech.FeetechBus(port, baud)
     except Exception as e:
-        ports = "、".join(p["device"] for p in list_ports()) or "一个都没有"
-        msg = f"打不开 {port}：{type(e).__name__}: {e}；现在能看到的串口：{ports}"
-        log(msg, "总线", "error")
+        ports = ", ".join(p["device"] for p in list_ports()) or "None"
+        msg = f"Can’t open {port}: {type(e).__name__}: {e}; The serial port that can be seen now: {ports}"
+        log(msg, "Bus", "error")
         return {"ok": False, "msg": msg}
     bus.trace = bus_trace
     old = BUS
@@ -313,32 +313,32 @@ def open_bus(port, baud=None):
             old.close()
         except Exception:
             pass
-    log(f"串口 {port} @ {baud} 已打开", "总线")
-    drop_sim_imu("接上真串口")
+    log(f"Serial port {port} @ {baud} Opened", "Bus")
+    drop_sim_imu("Connect to the real serial port")
     do_scan(IDS)
     read_phase()
-    return {"ok": True, "msg": f"{port} 已连上，在线 {len(PRESENT)} 颗"}
+    return {"ok": True, "msg": f"{port} Connected, online {len(PRESENT)} pellets"}
 
 
 def fallback_fake(why):
-    """没有串口时退到假总线：页面照开，能看界面、看 3D，就是不动真舵机。"""
+    """Return to the false bus when there is no serial port: the page opens and you can see the interface and 3D, The real servo just won’t move.."""
     global BUS, PORT, PRESENT
     BUS, PORT = FakeBus(IDS), None
     PRESENT = list(IDS)
-    if imu_backend(IMU_SERVICE) == "bus":   # 启动参数 --imu-bus 但没串口：假总线上挂一块虚拟小板答 ID 200
+    if imu_backend(IMU_SERVICE) == "bus":   # Startup parameters --imu-bus But there is no serial port: a virtual small board is hung on the fake bus. ID 200
         import imu_bus
         BUS.imu200 = imu_bus.FakeImu200()
-    log(f"{why}，先用假总线把页面起起来；插好 USB 后在页面顶栏选串口点「连接」", "总线", "warn")
+    log(f"{why}, First use the dummy bus to lift up the page; plug it in USB Then select the serial port in the top bar of the page and click ”Connect’", "Bus", "warn")
 
 
 def log_path():
     return os.path.join(LOG_DIR, f"servo-web-{time.strftime('%Y-%m-%d')}.log")
 
 
-def log(msg, cat="系统", level="info", exc=False):
-    """cat：系统 / 总线 / 运动 / 校准 / 寄存器 / 姿态 / 方向 / IMU。level：info / warn / error / debug。
-    每行都追加到 logs/servo-web-日期.log（debug 只进文件，不上页面）；exc=True 把当前异常的 traceback 一起写进文件。
-    出问题时这个文件就是现场，发过来或者让 Claude 直接读。"""
+def log(msg, cat="System", level="info", exc=False):
+    """cat: System / Bus / Movement / Calibration / Register / Posture / Direction / IMU.level: info / warn / error / debug.
+    Each line is appended to logs/servo-web-Date.log(debug Only enter files, not page); exc=True Change the current exception traceback Write to file together.
+    This file is the scene when a problem occurs. Send it or ask it to Claude Direct reading."""
     global LOG_N
     t = time.strftime("%H:%M:%S")
     line = f"{t} [{cat}]{LEVEL_TAG.get(level, '')} {msg}"
@@ -359,18 +359,18 @@ def log(msg, cat="系统", level="info", exc=False):
 
 
 def _ack(err):
-    """写指令的应答：0 = 正常；None = 没回包（应答级别 0，或者丢了）；别的 = 舵机状态位有报警。"""
-    return "✓" if err == 0 else ("（没应答）" if err is None else f"（状态 0x{err:02X}）")
+    """Response to write command: 0 = normal; None = No reply (response level 0, or lost); others = There is an alarm in the servo status bit."""
+    return "✓" if err == 0 else ("(No answer)" if err is None else f"(Status 0x{err:02X})")
 
 
 def fmt_off(v):
-    """偏移寄存器 31：HD-1910 第 15 位是符号位，34279 = -1511。
-    传进来的可能是原始寄存器值，也可能是已经解过符号的负数，两种都得印对。"""
+    """Offset register 31: HD-1910 No. 15 bit is sign bit, 34279 = -1511.
+    What is passed in may be the original register value, or it may be a negative number whose sign has been solved. Both must be printed correctly.."""
     if v is None:
         return "?"
     if v < 0:
-        return str(v)                                  # 已经是带符号的，直接印
-    return f"{feetech.sign15(v)}（原始{v}）" if v & 0x8000 else str(v)
+        return str(v)                                  # Already signed, print directly
+    return f"{feetech.sign15(v)}(Original{v})" if v & 0x8000 else str(v)
 
 
 def is_fake():
@@ -378,7 +378,7 @@ def is_fake():
 
 
 async def index(request):
-    # 不让浏览器缓存页面：改了前端以后，缓存里的旧页面会用旧逻辑跑，现象像"改了没生效"
+    # Prevent the browser from caching the page: After changing the front end, the old pages in the cache will run using the old logic. The phenomenon is like"The change did not take effect"
     return FileResponse(os.path.join(HERE, "index.html"),
                         headers={"Cache-Control": "no-store, max-age=0"})
 
@@ -394,7 +394,7 @@ async def model_file(request):
         return JSONResponse({"error": "not found"}, status_code=404)
     path = os.path.join(HERE, "model", name)
     if not os.path.exists(path):
-        return JSONResponse({"error": "model 目录没生成，跑 build_model.py"}, status_code=404)
+        return JSONResponse({"error": "model The directory is not generated, run build_model.py"}, status_code=404)
     return FileResponse(path)
 
 
@@ -403,7 +403,7 @@ DIRS_FILE = os.path.join(HERE, "directions.json")
 
 
 def load_dirs():
-    """每颗舵机的方向 +1 / -1。文件里没写的按 +1。"""
+    """Direction of each servo +1 / -1.Click if it is not written in the file +1."""
     try:
         with open(DIRS_FILE, encoding="utf-8") as f:
             raw = json.load(f)
@@ -411,7 +411,7 @@ def load_dirs():
     except FileNotFoundError:
         return {}
     except Exception as e:
-        log(f"directions.json 读不了，全部按 +1：{e}", "方向", "warn")
+        log(f"directions.json Unable to read, press all +1: {e}", "Direction", "warn")
         return {}
 
 
@@ -430,12 +430,12 @@ def save_dirs(dirs):
 
 
 CALIB_DIR = os.path.join(HERE, "calib")
-SIM_CALIB_DIR = None   # 模拟模式的校准备份：放临时目录，服务一关就没了
+SIM_CALIB_DIR = None   # Calibration backup of simulation mode: put it in the temporary directory, and the service will be gone as soon as it is turned off.
 
 
 def calib_dir():
-    """校准备份放哪。模拟模式不能用真的 calib/：虚拟舵机的偏移要是混进去，
-    接上真舵机点「撤销」，会把虚拟的偏移写进真舵机。"""
+    """Where to put the calibration backup. Simulation mode cannot be used for real calib/: If the offset of the virtual servo is mixed in,
+    Connect the real servo and click ”Undo” to write the virtual offset into the real servo.."""
     global SIM_CALIB_DIR
     if not is_fake():
         return CALIB_DIR
@@ -445,7 +445,7 @@ def calib_dir():
 
 
 def backup_calibration(ids):
-    """中位校准前把每颗的偏移（寄存器 31）、读数、扭矩、锁标志、固件版本记下来，撤销用。"""
+    """The offset of each chip (register 31), Write down the reading, torque, lock mark, and firmware version for cancellation.."""
     rows = {}
     for i in ids:
         try:
@@ -454,10 +454,10 @@ def backup_calibration(ids):
                             "torque": BUS.read_u8(i, 40), "lock": BUS.read_u8(i, 55), "firmware": f"{ver[0]}.{ver[1]}"}
         except Exception as e:
             rows[str(i)] = {"error": f"{type(e).__name__}: {e}"}
-            log(f"#{i} 备份时读不到：{type(e).__name__}: {e}", "校准", "warn", exc=True)
+            log(f"#{i} Unable to read during backup: {type(e).__name__}: {e}", "Calibration", "warn", exc=True)
     d = calib_dir()
     os.makedirs(d, exist_ok=True)
-    now = time.time()                                  # 带毫秒：同一秒点两次也不撞名，字典序 = 时间顺序
+    now = time.time()                                  # With millisecond: the same second point will not conflict with the name twice, dictionary order = Chronological order
     fn = f"eeprom-{time.strftime('%Y%m%d-%H%M%S', time.localtime(now))}{int(now * 1000) % 1000:03d}.json"
     with open(os.path.join(d, fn), "w", encoding="utf-8") as f:
         json.dump({"time": time.strftime("%Y-%m-%d %H:%M:%S"), "servos": rows}, f, ensure_ascii=False, indent=1)
@@ -465,9 +465,9 @@ def backup_calibration(ids):
 
 
 def shift_saved_poses(deltas, sign=1, only=None, exclude=()):
-    """重新校准后，同一个物理姿势的读数变了 delta。把 poses/ 里存的原始读数跟着挪，免得发旧数字摆错。
-    only：只挪这些文件（撤销时用：只把当次挪过的挪回来，之后新存的姿态不碰）；exclude：不挪的（当基准的那个姿态）。
-    序列文件只存"相对某个姿态几度"，不用挪。返回挪过的文件名列表。"""
+    """Readings for the same physical posture changed after recalibration delta.put poses/ The original reading stored in it is moved accordingly to avoid sending the old numbers incorrectly..
+    only: Only move these files (used when undoing: only move the files that were moved back, and the newly saved files will not be touched.); exclude: Not moving (the posture that serves as the benchmark)).
+    Sequence file only saved"How many degrees relative to a certain posture", No need to move. Returns the list of moved file names."""
     changed = []
     if not os.path.isdir(POSES_DIR) or not any(deltas.values()):
         return changed
@@ -494,24 +494,24 @@ def shift_saved_poses(deltas, sign=1, only=None, exclude=()):
     return changed
 
 
-CALIB_TOLERANCE = 2      # 校准后读数离目标多少步算到位
-DROOP_TOLERANCE = 3      # 关扭矩那几毫秒关节垂了多少步以内就不补偿
-OFFSET_LIMIT = 2047      # 偏移寄存器 31 的安全量程：手册说 0~2047 表示正、2048~4095 表示负，
-                         # 只有 |偏移| ≤ 2047 这一段几种编码理解都一致，超出就不写
-CALIB_LOCK = threading.Lock()   # 校准期间不让状态轮询抢总线：一次 sync_read 卡住能占几百毫秒，
-                                # 正好落在关扭矩的窗口里，关节就垂下去了
-OFFSET_SIGN = None       # +1：读数 = 原始 + 偏移；-1：读数 = 原始 − 偏移。手册没写死，开机探一次
-CALIB_BIG_DEG = 30       # 摆好的位置离目标差这么多度以上：页面再确认一次，日志单独列出来（不拦）
+CALIB_TOLERANCE = 2      # How many steps is the reading from the target after calibration?
+DROOP_TOLERANCE = 3      # During the few milliseconds when the torque is turned off, the joint will not be compensated within the number of steps when the joint hangs down.
+OFFSET_LIMIT = 2047      # Offset register 31 Safety range: the manual says 0~2047 means positive, 2048~4095 means negative,
+                         # only |Offset| ≤ 2047 The understanding of several codes in this paragraph is consistent. If it exceeds the limit, it will not be written.
+CALIB_LOCK = threading.Lock()   # Do not allow status polling to grab the bus during calibration: once sync_read Stuck can take hundreds of milliseconds,
+                                # Just falls in the window of turning off torque, and the joint hangs down.
+OFFSET_SIGN = None       # +1: Reading = Original + Offset; -1: Reading = Original − Offset. The manual is not written down, just turn it on and check it out.
+CALIB_BIG_DEG = 30       # The set position is more than this many degrees away from the target: Confirm the page again, and the log will be listed separately (without blocking)
 
 
 def enc_sm(v):
-    """符号-幅值编码：寄存器 31（偏移）、42（目标位置）、46（速度）都是 BIT15 当方向位，
-    不是二进制补码。写 -5 要写 0x8005；写成 0xFFFB 舵机会理解成 -32763，然后满速撞限位。"""
+    """Symbol-Amplitude encoding: register 31(Offset), 42(target position), 46(Speed) are both BIT15 When the direction bit,
+    Not two’s complement. write -5 To write 0x8005; written as 0xFFFB The servo will be understood as -32763, Then hit the limit at full speed."""
     v = int(v)
     return (0x8000 | (-v & 0x7FFF)) if v < 0 else (v & 0x7FFF)
 
 
-enc_off = enc_sm          # 老名字留着，别处还在用
+enc_off = enc_sm          # The old name remains and is still used elsewhere.
 
 
 def read_off(i):
@@ -527,8 +527,8 @@ def write_off(i, v):
 
 
 def wait_off_change(i, was, ms=20):
-    """写完偏移就轮询它落地没有，最多等 ms 毫秒。比固定 sleep 强在：
-    落地通常 1~2 ms，固定睡 20 ms 等于白送 18 ms 的重力下垂。返回 (读到的偏移, 变了没有)。"""
+    """After writing the offset, poll whether it has landed. Wait at most. ms milliseconds. than fixed sleep Strong:
+    Normal landing 1~2 ms, Fixed sleep 20 ms It’s like giving it away for free 18 ms Gravity sag. Return (Offset read, Has it changed?)."""
     end = time.monotonic() + ms / 1000.0
     off = was
     while True:
@@ -538,10 +538,10 @@ def wait_off_change(i, was, ms=20):
 
 
 def probe_offset_sign(i):
-    """探一次偏移的符号方向：扭矩开着时把偏移 +1，看读数往哪边动。
+    """Detect the sign direction of an offset: when the torque is on, set the offset +1, See which way the reading moves.
 
-    只动 1 步（0.09°），而且在校准窗口之外做，不影响精度。同型号固件一致，探一次给 15 颗共用。
-    兜底方案靠它一次写到位；探不出来就两个方向都试（慢，但仍然安全）。"""
+    Only move 1 step(0.09°), And it is done outside the calibration window, so it does not affect the accuracy. The firmware of the same model is the same, please check it once 15 Shared.
+    It relies on it to write the bottom-up plan in place at once; if you can’t find it out, try both directions (slow, but still safe))."""
     global OFFSET_SIGN
     if OFFSET_SIGN is not None:
         return OFFSET_SIGN
@@ -553,26 +553,26 @@ def probe_offset_sign(i):
         write_off(i, o0 + 1)
         wait_off_change(i, o0)
         r1 = read_pos(i)
-        write_off(i, o0)                      # 立刻还原，只是探一下
+        write_off(i, o0)                      # Restore immediately, just explore
         wait_off_change(i, o0 + 1)
         BUS.lock(i)
         if r1 == r0:
-            log(f"偏移符号探针：#{i} 偏移 +1 读数没变（{r0}），方向未知，兜底时两个方向都试", "校准", "warn")
+            log(f"Offset Sign Probe: #{i} Offset +1 Reading has not changed({r0}), The direction is unknown, try both directions when trying to find out.", "Calibration", "warn")
             return None
         OFFSET_SIGN = 1 if r1 > r0 else -1
-        log(f"偏移符号探针：#{i} 偏移 +1 → 读数 {r0}→{r1}，即「读数 = 原始 {'+' if OFFSET_SIGN > 0 else '−'} 偏移」", "校准")
+        log(f"Offset Sign Probe: #{i} Offset +1 → Reading {r0}→{r1}, That is, ”reading = Original {'+' if OFFSET_SIGN > 0 else '−'} Offset’", "Calibration")
         return OFFSET_SIGN
     except Exception as e:
-        log(f"偏移符号探针失败：{type(e).__name__}: {e}", "校准", "warn", exc=True)
+        log(f"Offset symbol probe failed: {type(e).__name__}: {e}", "Calibration", "warn", exc=True)
         return None
 
 
 def calibrate_by_offset(i, target, trail):
-    """兜底：舵机连 0x0B 也不认时，自己算偏移写寄存器 31。
+    """The bottom line: servo company 0x0B Doesn’t recognize time either, calculates offset and writes register by itself 31.
 
-    符号方向优先用探针的结果（一次写就够）；探不出来就两个方向都试、回读验证。
-    只要没成功就把原偏移写回去，中途抛异常也一样 —— 绝不给舵机留一个乱写的偏移。
-    返回 (成功与否, 校准后读数, 现在的偏移)。"""
+    The symbol direction gives priority to the result of the probe (one write is enough); if it cannot be detected, try both directions and read back for verification..
+    As long as it fails, the original offset will be written back, even if an exception is thrown midway. —— Never leave a random offset for the servo.
+    Back (Success or failure, Reading after calibration, Current offset)."""
     o0, r0 = read_off(i), read_pos(i)
     signs = [OFFSET_SIGN] if OFFSET_SIGN else [1, -1]
     ok, pos, off = False, r0, o0
@@ -580,12 +580,12 @@ def calibrate_by_offset(i, target, trail):
         for sign in signs:
             cand = o0 + sign * (target - r0)
             if abs(cand) > OFFSET_LIMIT:
-                trail.append(f"偏移{cand:+d}超量程跳过")
+                trail.append(f"Offset{cand:+d}Over range skip")
                 continue
             write_off(i, cand)
             off, _ = wait_off_change(i, off)
             pos = read_pos(i)
-            trail.append(f"写偏移{cand}→读数{pos}")
+            trail.append(f"Write offset{cand}→Reading{pos}")
             if abs(pos - target) <= CALIB_TOLERANCE:
                 ok = True
                 return True, pos, off
@@ -595,141 +595,141 @@ def calibrate_by_offset(i, target, trail):
             try:
                 write_off(i, o0)
                 off, _ = wait_off_change(i, off)
-                trail.append(f"没成，偏移已还原成{o0}")
+                trail.append(f"failed, the offset has been restored to{o0}")
             except Exception as e:
-                log(f"#{i} 兜底失败后还原偏移也失败了：{type(e).__name__}: {e}", "校准", "error", exc=True)
+                log(f"#{i} Restoring the offset also failed after the cover-up failed.: {type(e).__name__}: {e}", "Calibration", "error", exc=True)
 
 
 def calibrate_one(i, before, target=2048):
-    """一颗舵机的位置校准：让它「现在这个位置」的读数变成 target（默认 2048 = 官方零位）。
+    """Position calibration of a servo: let its ”current position” reading become target(Default 2048 = Official zero position).
 
-    两条路：先用 0x0B 位置校准指令（舵机自己算偏移、自己存 EEPROM），不生效就自己算偏移写寄存器 31。
-    HD-1910（固件 3.46）不认扭矩开关写 128：2026-09-20 实测 4 轮，解锁、扭矩关着写 128，
-    15 颗偏移一个都没变，还照样回"成功"应答 —— 所以**判据不看应答，看偏移寄存器变没变**。
+    Two roads: use first 0x0B Position calibration command (the servo calculates the offset and saves it by itself) EEPROM), If it does not take effect, calculate the offset and write the register by yourself. 31.
+    HD-1910(firmware 3.46)Does not recognize torque switch writing 128: 2026-09-20 Actual measurement 4 Wheel, unlock, torque off write 128,
+    15 None of the offsets have changed, and the response is still the same."Succeeded"Answer —— So**The criterion does not depend on the response, but on whether the offset register has changed.**.
 
-    关扭矩期间关节被重力压下去（实测颈部 0.62 步/毫秒），而 USB 串口一个来回 1~16 ms，窗口没法做到零。
-    对策是把下垂**算出来补偿**：
+    During the off-torque period, the joint is pressed down by gravity (actual measurement of the neck 0.62 step/milliseconds), while USB One round trip to the serial port 1~16 ms, The window cannot be zeroed.
+    The countermeasure is to reduce the sagging**Calculate compensation**:
 
-        校准前读数 pre（扭矩还开着，舵机顶着你摆好的位置）
-        校准后这个位置读 target（0x0B 的定义），偏移变了 Δ
-        下垂 d = pre − target + 符号 × Δ          ← 三个数都读得到
+        Reading before calibration pre(The torque is still on, and the servo is against your position.)
+        Read this position after calibration target(0x0B definition), the offset has changed Δ
+        Sagging d = pre − target + Symbol × Δ          ← All three numbers can be read
 
-    把偏移再挪 d，你摆好的那个位置就正好读 target。关节本身不动（停在垂下去的地方），
-    扭矩恢复后也不会自己回去 —— 要回去用「回零位」按正常限速走。
+    Move the offset further d, The position you set is just right for reading. target.The joint itself does not move (stops where it hangs down)),
+    Even after the torque is restored, it will not go back on its own. —— If you want to go back, use ”Return to Zero” and drive at the normal speed limit..
 
-    顺序：压低加速度/速度 → 解锁 → 读 pre → 关扭矩并**回读确认真关了** → 0x0B → 轮询偏移确认落地
-    → 没落地就兜底 → 算下垂补偿 → 目标写成**当前读数**（永远不写 target，判断错了也不会拉关节）
-    → 扭矩复原 → 加锁 → 恢复速度。中途出错，finally 里照样写目标、恢复扭矩、加锁。
-    返回 {"ok", "pre", "pos", "target", "droop", "method", "why"}。"""
+    Sequence: Suppress acceleration/Speed → Unlock → Read pre → Turn off torque and**Readback confirmation is really off** → 0x0B → Poll offset confirmation landing
+    → Tell everything before you hit the ground → Calculate sagging compensation → Goal written**Current reading**(Never write target, Even if you make a mistake in judgment, your joints will not be strained.)
+    → Torque recovery → Lock → Recovery speed. An error occurred, finally Still writing the target, restoring torque, and locking.
+    Back {"ok", "pre", "pos", "target", "droop", "method", "why"}."""
     was_on = before.get("torque") == 1
     old_off = before.get("offset")
-    trail, step, ok, pre, pos, off, why = [], "限速", False, None, None, None, ""
+    trail, step, ok, pre, pos, off, why = [], "Speed limit", False, None, None, None, ""
     method, droop = "0x0B", 0
     try:
-        # 安全网：校准期间把这颗压成慢速小加速度。万一哪一步判断错了，关节也是慢慢走，人能伸手挡住
+        # Safety Net: Squeeze this to slow and small acceleration during calibration. If a step is misjudged, the joints will move slowly and people can reach out to block it.
         BUS.write_u8(i, 41, 10)
         BUS.write_u16(i, 46, enc_sm(200))
-        step = "解锁"
-        trail.append("解锁" + _ack(BUS.unlock(i)))
-        step = "读当前位置"
-        pre = read_pos(i)                     # 扭矩还开着，读到的就是舵机顶着的位置 = 你摆好的位置
+        step = "Unlock"
+        trail.append("Unlock" + _ack(BUS.unlock(i)))
+        step = "Read current position"
+        pre = read_pos(i)                     # The torque is still on, and what is read is the position of the servo. = Your position
         o_before = read_off(i)
         if was_on:
-            step = "关扭矩"
+            step = "Off torque"
             BUS.write_u8(i, 40, 0)
-            if BUS.read_u8(i, 40) != 0:       # 这包丢了的话 0x0B 会在扭矩开着时执行，偏移一改就满速拉
+            if BUS.read_u8(i, 40) != 0:       # If this bag is lost 0x0B It will be executed when the torque is on. Once the offset is changed, it will pull at full speed.
                 BUS.write_u8(i, 40, 0)
                 if BUS.read_u8(i, 40) != 0:
-                    raise feetech.BusError("关扭矩没生效（回读不是 0），不敢往下做")
-            trail.append("关扭矩✓")
-        step = "0x0B 位置校准"
+                    raise feetech.BusError("Torque off is not effective (readback is not 0), Don’t dare to do it further")
+            trail.append("Off torque✓")
+        step = "0x0B Position calibration"
         trail.append(f"0x0B→{target}" + _ack(BUS.calibrate_to(i, target)))
-        step = "确认偏移变了"
+        step = "Confirm that the offset has changed"
         off, changed = wait_off_change(i, o_before)
         pos = read_pos(i)
-        ok = changed or abs(pre - target) <= CALIB_TOLERANCE   # 本来就在目标上，偏移不变也算对
+        ok = changed or abs(pre - target) <= CALIB_TOLERANCE   # It is already on the target, so the offset remains unchanged.
         if not ok:
-            step = "兜底：写偏移寄存器 31"
-            trail.append("0x0B 没让偏移变，改用写偏移")
+            step = "Bottom line: write offset register 31"
+            trail.append("0x0B The offset is not changed, and the write offset is used instead.")
             ok, pos, off = calibrate_by_offset(i, target, trail)
-            method = "写偏移31"
+            method = "Write offset 31"
         if ok:
-            step = "算下垂并补偿"
+            step = "Calculate sagging and compensate"
             sign = OFFSET_SIGN or 1
             droop = pre - target + sign * (off - o_before)
             if abs(droop) > DROOP_TOLERANCE and abs(off - sign * droop) <= OFFSET_LIMIT:
                 write_off(i, off - sign * droop)
                 off, _ = wait_off_change(i, off)
                 pos = read_pos(i)
-                trail.append(f"关扭矩期间垂了{droop:+d}步，偏移再补{-sign * droop:+d}")
+                trail.append(f"Drooped during torque off{droop:+d}step, offset and then add{-sign * droop:+d}")
             elif abs(droop) > DROOP_TOLERANCE:
-                trail.append(f"垂了{droop:+d}步但补偿超量程，没补")
-        step = "写目标"
-        trail.append(f"目标{pos}" + _ack(BUS.write_u16(i, 42, enc_sm(pos))))   # 永远写当前读数
+                trail.append(f"drooped{droop:+d}The step compensation exceeds the range and there is no compensation.")
+        step = "Write goals"
+        trail.append(f"Target{pos}" + _ack(BUS.write_u16(i, 42, enc_sm(pos))))   # Always write the current reading
         if was_on:
-            step = "开扭矩"
-            trail.append("开扭矩" + _ack(BUS.write_u8(i, 40, 1)))
+            step = "Open torque"
+            trail.append("Open torque" + _ack(BUS.write_u8(i, 40, 1)))
         if not ok:
-            why = f"0x0B 和写偏移都没让偏移变（还是 {fmt_off(o_before)}），读数 {pos} 不是 {target}"
+            why = f"0x0B Neither the offset nor the write offset changed the offset (still {fmt_off(o_before)}), Reading {pos} No {target}"
     except Exception as e:
         ok = False
-        why = f"卡在「{step}」：{type(e).__name__}: {e}"
+        why = f"Stuck in‘{step}’: {type(e).__name__}: {e}"
         trail.append("✗" + why)
-        log(f"#{i} {why}", "校准", "error", exc=True)
+        log(f"#{i} {why}", "Calibration", "error", exc=True)
     finally:
-        # 不管上面怎么错，都要：目标对准当前读数（下次开扭矩不会按旧坐标系把关节拉走）→ 扭矩复原 → 加锁 → 恢复速度
+        # No matter how wrong the above is, the target must be aligned with the current reading (the next time the torque is turned on, the joint will not be pulled away according to the old coordinate system.)→ Torque recovery → Lock → Recovery speed
         try:
             p = read_pos(i)
             BUS.write_u16(i, 42, enc_sm(p))
             if was_on and BUS.read_u8(i, 40) != 1:
                 BUS.write_u8(i, 40, 1)
-                trail.append("扭矩已恢复")
+                trail.append("Torque restored")
         except Exception as e:
-            trail.append(f"✗收尾（写目标/恢复扭矩）：{type(e).__name__}: {e}")
-            log(f"#{i} 收尾失败，这颗可能卸着力、目标寄存器指向旧位置，开扭矩前先手动写目标："
-                f"{type(e).__name__}: {e}", "校准", "error", exc=True)
+            trail.append(f"✗Closing (write goals/Restoring torque): {type(e).__name__}: {e}")
+            log(f"#{i} Ending failed. This engine may be unloading and the target register points to the old position. Write the target manually before turning on the torque.: "
+                f"{type(e).__name__}: {e}", "Calibration", "error", exc=True)
         try:
             BUS.lock(i)
             locked = BUS.read_u8(i, 55)
-            trail.append("加锁✓" if locked == 1 else f"加锁后锁标志读回 {locked}")
+            trail.append("Lock✓" if locked == 1 else f"Read back the lock flag after locking {locked}")
         except Exception as e:
-            trail.append(f"✗加锁：{type(e).__name__}: {e}")
-            log(f"#{i} 加锁失败，舵机可能还是解锁状态：{type(e).__name__}: {e}", "校准", "error", exc=True)
+            trail.append(f"✗Lock: {type(e).__name__}: {e}")
+            log(f"#{i} Locking failed, the servo may still be unlocked.: {type(e).__name__}: {e}", "Calibration", "error", exc=True)
         try:
             release_speed([i])
         except Exception:
             pass
-    gap = "" if pre is None else f"，差 {(target - pre) * 360 / 4096:+.1f}°"
-    head = (f"#{i} 读数 {pre if pre is not None else '?'}→{pos if pos is not None else '?'}（目标 {target}{gap}，{method}）"
-            f" 偏移 {fmt_off(old_off)}→{fmt_off(off)}"
-            + (f" 下垂{droop:+d}步" if droop else "")
-            + ("" if before.get("lock") == 1 else f" 校准前锁标志 {before.get('lock')}")
-            + f" 扭矩原来{'开' if was_on else '关'}")
-    log(head + " · " + " ".join(trail) + ("" if ok else f" · 失败：{why}"), "校准", "info" if ok else "warn")
+    gap = "" if pre is None else f", Poor {(target - pre) * 360 / 4096:+.1f}°"
+    head = (f"#{i} Reading {pre if pre is not None else '?'}→{pos if pos is not None else '?'}(Target {target}{gap}, {method})"
+            f" Offset {fmt_off(old_off)}→{fmt_off(off)}"
+            + (f" Sagging{droop:+d}step" if droop else "")
+            + ("" if before.get("lock") == 1 else f" Calibrate front lock mark {before.get('lock')}")
+            + f" Torque original{'On' if was_on else 'Off'}")
+    log(head + " · " + " ".join(trail) + ("" if ok else f" · Failed: {why}"), "Calibration", "info" if ok else "warn")
     return {"ok": ok, "pre": pre, "pos": pos, "target": target, "droop": droop, "method": method, "why": why}
 
 
 def save_json_atomic(path, obj):
-    """先写 .tmp 再改名：json.dump 写一半崩了会留个半截文件，
-    而读不了的姿态/备份文件只会被静默跳过，等于悄悄丢数据。"""
+    """Write first .tmp Change the name again: json.dump If it crashes after writing half of it, a half file will be left.,
+    The posture that cannot be read/Backup files will only be silently skipped, which is equivalent to silently losing data.."""
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=1)
     os.replace(tmp, path)
 
 
-# 官方姿势：microduck_rl src/mjlab_microduck/robot/microduck/scene.xml 的 keyframe（d424a0c），弧度、模型约定。
-# 跟 index.html 的 OFFICIAL_POSES 是同一份。只有「折叠」能当校准基准：鸭子折好能自己趴住，膝靠零件顶住
+# Official pose: microduck_rl src/mjlab_microduck/robot/microduck/scene.xml of keyframe(d424a0c), Radian, model convention.
+# Follow index.html of OFFICIAL_POSES It’s the same one. Only ”folding” can be used as a calibration benchmark: the duck can lie on its own when folded, with its knees supported by the parts.
 OFFICIAL_FOLD = {20: 0, 21: 0, 22: 1.57, 23: 1.57, 24: 0, 30: 1, 31: 1, 32: 0, 33: 0,
                  10: 0, 11: 0, 12: -1.57, 13: -1.57, 14: 0}
-# 校准用的折叠：腿按官方 FOLD，头颈摆正（颈、头 pitch 0°）、嘴闭上。官方 FOLD 的颈 / 头 57° 不是接触点
-# （腿折好时颈要转到 66.6° 才碰上零件，fold_contact 算的），靠眼睛摆不准；脖子竖直、头平视好摆得多。零点照样是官方 2048
+# Folding for calibration: Leg press official FOLD, Straighten the head and neck (neck, head pitch 0°), Shut your mouth. official FOLD neck / Head 57° Not a point of contact
+# (When the legs are folded, the neck should be turned 66.6° Just came across parts, fold_contact Forget it), it’s not possible to place it accurately with your eyes; it’s much easier to place it with your neck upright and your head looking straight. Zero o’clock is still official 2048
 FOLD_CALIB = {**OFFICIAL_FOLD, 30: 0, 31: 0, 34: 0}
-OFFICIAL_REFS = {"@official:FOLD": ("官方折叠（头颈摆正）", FOLD_CALIB)}
+OFFICIAL_REFS = {"@official:FOLD": ("Official folding (head and neck straightened)", FOLD_CALIB)}
 
 
 def official_targets(ref):
-    """官方基准的目标读数：2048 + 角度 × 4096/2π × ±。± 用 directions.json，跟 3D、姿态发送一致。"""
+    """Target reading for official benchmark: 2048 + angle × 4096/2π × ±.± use directions.json, Follow 3D, The posture is sent consistently."""
     label, rad = OFFICIAL_REFS[ref]
     dirs = load_dirs()
     return label, {i: int(round(2048 + a * 4096 / (2 * math.pi) * dirs.get(i, 1))) for i, a in rad.items()}
@@ -737,27 +737,27 @@ def official_targets(ref):
 
 def read_pose_file(fn):
     if not fn or os.path.basename(fn) != fn or not fn.endswith(".json"):
-        raise ValueError(f"不认识的姿态文件 {fn!r}")
+        raise ValueError(f"Unknown gesture file {fn!r}")
     with open(os.path.join(POSES_DIR, fn), encoding="utf-8") as f:
         return json.load(f)
 
 
 def calib_targets(ref):
-    """基准 → (名字, {id: 目标读数}, 是不是官方基准)。页面确认框和真校准用同一份，不各算各的。"""
+    """Baseline → (name, {id: Target reading}, Is it an official benchmark?).The page confirmation box and the true calibration use the same copy, and they are not counted separately.."""
     if not ref:
-        return "零位 2048", {i: 2048 for i in IDS}, False
+        return "Zero position 2048", {i: 2048 for i in IDS}, False
     if ref in OFFICIAL_REFS:
         label, targets = official_targets(ref)
         return label, targets, True
     pose = read_pose_file(ref)
-    return (f"姿态「{pose.get('name', ref)}」（{ref}）",
+    return (f"Posture‘{pose.get('name', ref)}’({ref})",
             {int(r["id"]): int(r["pos"]) for r in pose.get("rows", [])}, False)
 
 
 def calib_plan(ids, ref=None):
-    """校准前给页面看：每颗现在读多少、要写成多少、差几度。只读，不写舵机。
-    差得多（> CALIB_BIG_DEG）不拦：装舵盘时转了半圈就是这样，校准正好把它纠回来；
-    页面会再确认一次，提醒排除「方向 ± 设反了」。"""
+    """Show the page before calibration: how much does each one read now, how much should it be written, and how many degrees are it different from? Read only, do not write to the servo.
+    Much worse(> CALIB_BIG_DEG)No blocking: This is how it turned half a turn when installing the steering wheel. The calibration just corrected it.;
+    The page will confirm again, reminding you to exclude ”Direction ± Set reversed’."""
     name, targets, _ = calib_targets(ref)
     st = BUS.states(ids)
     rows = []
@@ -770,56 +770,56 @@ def calib_plan(ids, ref=None):
 
 
 def calibrate_mid_all(ids, ref=None):
-    """（见下）。整段持 CALIB_LOCK：状态轮询和另一个标签页都得让路。"""
+    """(see below). Hold the entire section CALIB_LOCK: Status polling and another tab have to make way."""
     with CALIB_LOCK:
         return _calibrate_mid_all(ids, ref)
 
 
 def _calibrate_mid_all(ids, ref=None):
-    """把选中舵机「现在的位置」校准成目标读数，一颗一颗来：每颗只关几毫秒扭矩，别的舵机照样撑着。
+    """Calibrate the ”current position” of the selected servo to the target reading, one by one: each servo will only turn off the torque for a few milliseconds, and the other servos will still be supported..
 
-    ref=None：目标都是 2048，鸭子要摆成官方零位（腿伸直、脚板垂直、头平视、嘴闭上）。
-    ref=姿态文件名：目标是那个姿态里存的读数。比如「缩」：鸭子自己能缩着放稳，靠机械接触定位，比手扶着摆直准。
-    零位始终是官方的 2048，姿态只当「校准夹具」用，所以官方代码、策略、别的姿态都不用加 offset。
+    ref=None: All goals are 2048, The duck should be in the official zero position (legs straight, feet vertical, head looking straight, mouth closed)).
+    ref=Attitude file name: The target is the reading stored in that attitude. For example, ”shrink”: the duck can shrink and stabilize itself, and it relies on mechanical contact to position it more accurately than holding it by hand..
+    Zero is always official 2048, The posture is only used as a ”calibration fixture”, so there is no need to add official codes, strategies, or other postures. offset.
 
-    存的姿态挪不挪：校到 2048 是换了零位，之前存的姿态是旧读数，要跟着挪；
-    按姿态校准是把舵机拉回基准姿态那套读数，别的姿态跟基准是同一套读数存的，不挪（舵机换过、舵盘重装过，校回来它们就又对了）。"""
-    # 官方基准（折叠）跟零位 2048 一样是在定零点：目标来自官方角度，不是存的读数，所以存的姿态要跟着换算
+    The posture of saving can’t be moved: school is here 2048 The zero position has been changed. The previously saved attitude is the old reading, so it needs to be moved accordingly.;
+    Calibrating by attitude is the set of readings that brings the servo back to the reference attitude. Other attitude and reference are stored in the same set of readings and will not be moved (after the servos are replaced or the steering wheel is reinstalled, they will be correct again after calibration))."""
+    # Official reference (folding) and zero position 2048 The same is done when setting the zero point: the target comes from the official angle, not the stored reading, so the stored posture must be converted accordingly.
     name, targets, official = calib_targets(ref)
     if official:
-        name += "（" + " ".join(f"{i}→{targets[i]}" for i in ids if i in targets) + "）"
+        name += "(" + " ".join(f"{i}→{targets[i]}" for i in ids if i in targets) + ")"
     elif not ref:
         targets = {i: 2048 for i in ids}
     pose_ref = bool(ref) and not official
     sim = is_fake()
-    # 模拟：虚拟舵机的读数跟真舵机没关系，存的姿态（真舵机的读数）一个都不挪
+    # Simulation: The readings of the virtual servo have nothing to do with the real servo. None of the saved postures (the readings of the real servo) will be moved.
     shift = not pose_ref and not sim
-    log(f"开始校准 {len(ids)} 颗到{name}：{ids}" + ("（模拟：只改虚拟舵机，备份放临时目录，存的姿态不挪）" if sim else ""), "校准")
+    log(f"Start calibration {len(ids)} Arrived{name}: {ids}" + ("(Simulation: only change the virtual servo, save the backup in the temporary directory, and the saved posture will not be moved.)" if sim else ""), "Calibration")
     fn, before = backup_calibration(ids)
-    log(f"原来的偏移、读数、扭矩、锁标志备份在 {'临时目录 ' + calib_dir() + os.sep if sim else 'calib/'}{fn}", "校准")
+    log(f"Original offset, readings, torque, lock flags are backed up in {'Temporary directory ' + calib_dir() + os.sep if sim else 'calib/'}{fn}", "Calibration")
     probe_offset_sign(next((i for i in ids if "offset" in before.get(str(i), {})), ids[0]))
     ok, bad, deltas, big = [], {}, {}, {}
     for i in ids:
         b = before.get(str(i), {})
         if i not in targets:
-            bad[i] = "参考姿态里没有这颗"
+            bad[i] = "This one is not included in the reference pose."
             continue
-        if not 0 <= targets[i] <= 4095:               # 姿态文件是能手改的 JSON，改错一个数就校到离谱的读数上
-            bad[i] = f"目标 {targets[i]} 不在 0~4095，没动它"
+        if not 0 <= targets[i] <= 4095:               # The posture file can be modified by experts JSON, Correcting a single number will result in a ridiculous reading.
+            bad[i] = f"Target {targets[i]} Absent 0~4095, Leave it alone"
             continue
         if "offset" not in b:
-            bad[i] = "备份时读不到，没动它"
+            bad[i] = "Unable to read during backup, it was not touched."
             continue
         r = calibrate_one(i, b, targets[i])
         if r["ok"]:
             ok.append(i)
-            # 同一个物理位置（你摆好的那个），读数从 pre 变成了 target —— 下垂已经补偿掉了
+            # The same physical location (the one you placed), the reading is from pre became target —— Sagging has been compensated
             deltas[str(i)] = r["target"] - r["pre"]
             if abs(deltas[str(i)]) * 360 / 4096 > CALIB_BIG_DEG:
                 big[i] = deltas[str(i)] * 360 / 4096
         else:
             bad[i] = r["why"]
-    # 先把「打算挪哪些」落盘再真挪：反过来的话，中间崩了就再也挪不回去了
+    # First place ”what you plan to move” before actually moving it: if it’s the other way around, if it collapses in the middle, you can’t move it back.
     bp = os.path.join(calib_dir(), fn)
     with open(bp, encoding="utf-8") as f:
         rec = json.load(f)
@@ -832,89 +832,89 @@ def _calibrate_mid_all(ids, ref=None):
         rec["shifted"] = moved
         save_json_atomic(bp, rec)
     if moved:
-        log(f"存的姿态换算到新零点：{moved}（" + " ".join(f"#{k}{v:+d}" for k, v in deltas.items() if v) + "）", "姿态")
+        log(f"The saved posture is converted to the new zero point: {moved}(" + " ".join(f"#{k}{v:+d}" for k, v in deltas.items() if v) + ")", "Posture")
     if big:
-        # 不拦，只标出来：装舵盘时转了半圈会差 180°，校准正好纠回来；方向 ± 设反了也会差这么多，那种校进去是错的
-        log(f"这几颗摆好的位置离目标差 {CALIB_BIG_DEG}° 以上：" + " ".join(f"#{i} {d:+.1f}°" for i, d in big.items())
-            + "。装舵盘时转了半圈没关系；要是方向 ± 设反了，这次校进去的零点是错的：开扭矩用滑块推一点，"
-            "看 3D 里这个关节跟实物转的方向是不是一致，不一致就撤销、改 ±、重校", "校准", "warn")
-    log(f"校准完（{name}）：成功 {len(ok)} 颗 {ok}" + (f"；失败 {len(bad)} 颗 {sorted(bad)}，原因见上面每颗那行" if bad else "")
-        + f"；备份 {'临时目录（模拟）' if sim else 'calib/'}{fn}", "校准", "warn" if bad or big else "info")
+        # Don’t block it, just mark it: it will be worse if the steering wheel is turned half a turn when installing it. 180°, The calibration is corrected exactly; direction ± If the setting is reversed, the difference will be so much. It is wrong to enter that kind of school.
+        log(f"The positions of these stars are far from the target. {CALIB_BIG_DEG}° above: " + " ".join(f"#{i} {d:+.1f}°" for i, d in big.items())
+            + ".It doesn’t matter if the steering wheel is turned half a turn when installing it; if the direction ± The setting is reversed. The zero point calibrated this time is wrong: use the slider to open the torque a little., "
+            "Look 3D Is the direction of rotation of the joint here consistent with that of the real thing? If not, undo or modify it. ±, Recalibrate", "Calibration", "warn")
+    log(f"Calibration completed({name}): Succeeded {len(ok)} pellets {ok}" + (f"; Failed {len(bad)} pellets {sorted(bad)}, See the row above for each star for the reason." if bad else "")
+        + f"; Backup {'Temporary directory (simulated)' if sim else 'calib/'}{fn}", "Calibration", "warn" if bad or big else "info")
     return {"type": "calib_result", "ok": ok, "bad": {str(k): v for k, v in bad.items()}, "backup": fn,
             "big": {str(k): round(v, 1) for k, v in big.items()}}
 
 
 def undo_calibration():
-    """（见下）。整段持 CALIB_LOCK。"""
+    """(see below). Hold the entire section CALIB_LOCK."""
     with CALIB_LOCK:
         return _undo_calibration()
 
 
 def _undo_calibration():
-    """把最近一次备份里的偏移写回去（关扭矩 → 解锁 → 写 31 → 加锁），目标位置改成当前读数，扭矩状态照旧。"""
+    """Write back the offset in the latest backup (turn off torque → Unlock → Write 31 → Lock), the target position is changed to the current reading, and the torque status remains the same.."""
     d = calib_dir()
     files = sorted(f for f in os.listdir(d) if f.startswith("eeprom-")) if os.path.isdir(d) else []
     if not files:
-        log("没有可撤销的中位校准" + ("（模拟模式只撤销模拟里做的校准）" if is_fake() else ""), "校准", "warn")
+        log("No reversible median calibration" + ("(Simulation mode only undoes the calibration done in simulation)" if is_fake() else ""), "Calibration", "warn")
         return {"type": "calib_result", "ok": [], "bad": {}, "backup": None}
     fn = files[-1]
     with open(os.path.join(d, fn), encoding="utf-8") as f:
         rec = json.load(f)
-    log(f"开始撤销：把 calib/{fn}（{rec.get('time', '?')}）里的偏移写回去", "校准")
+    log(f"Start undoing: put calib/{fn}({rec.get('time', '?')})Write back the offset in", "Calibration")
     ok, bad = [], {}
     for k, row in rec["servos"].items():
         i = int(k)
         if "offset" not in row:
-            log(f"#{i} 备份里没有偏移（{row.get('error', '?')}），跳过", "校准", "warn")
+            log(f"#{i} No offset in backup({row.get('error', '?')}), Skip", "Calibration", "warn")
             continue
-        trail, step, on = [], "读当前状态", False
+        trail, step, on = [], "Read current status", False
         try:
             on = BUS.read_u8(i, 40) == 1
             off0, p0 = BUS.read_u16(i, 31), read_pos(i)
             if on:
-                step = "关扭矩"
+                step = "Off torque"
                 BUS.write_u8(i, 40, 0)
-                if BUS.read_u8(i, 40) != 0:     # 跟校准一样：这包丢了，改偏移就等于让关节满速跑
+                if BUS.read_u8(i, 40) != 0:     # Same as calibration: this package is lost, changing the offset is equivalent to letting the joint run at full speed
                     BUS.write_u8(i, 40, 0)
                     if BUS.read_u8(i, 40) != 0:
-                        raise feetech.BusError("关扭矩没生效（回读不是 0），不敢写偏移")
-                trail.append("关扭矩✓")
-            step = "解锁"
-            trail.append("解锁" + _ack(BUS.unlock(i)))
-            step = "写偏移"
-            trail.append(f"写偏移{fmt_off(row['offset'])}" + _ack(BUS.write_u16(i, 31, row["offset"])))
-            step = "读回"
-            wait_off_change(i, feetech.sign15(off0))   # 轮询落地，别固定睡 20 ms 让关节多垂
+                        raise feetech.BusError("Torque off is not effective (readback is not 0), Don’t dare to write offset")
+                trail.append("Off torque✓")
+            step = "Unlock"
+            trail.append("Unlock" + _ack(BUS.unlock(i)))
+            step = "Write offset"
+            trail.append(f"Write offset{fmt_off(row['offset'])}" + _ack(BUS.write_u16(i, 31, row["offset"])))
+            step = "Read back"
+            wait_off_change(i, feetech.sign15(off0))   # Polling landing, don’t sleep regularly 20 ms Let the joints hang more
             off1, p1 = BUS.read_u16(i, 31), read_pos(i)
-            step = "写目标"
-            trail.append(f"目标{p1}" + _ack(BUS.write_u16(i, 42, enc_sm(p1))))
+            step = "Write goals"
+            trail.append(f"Target{p1}" + _ack(BUS.write_u16(i, 42, enc_sm(p1))))
             if on:
-                step = "开扭矩"
-                trail.append("开扭矩" + _ack(BUS.write_u8(i, 40, 1)))
+                step = "Open torque"
+                trail.append("Open torque" + _ack(BUS.write_u8(i, 40, 1)))
             good = off1 == row["offset"]
-            (ok.append(i) if good else bad.__setitem__(i, f"偏移写了 {row['offset']} 读回 {off1}"))
-            log(f"#{i} 偏移 {fmt_off(off0)}→{fmt_off(off1)}（备份值 {fmt_off(row['offset'])}） 读数 {p0}→{p1} · " + " ".join(trail),
-                "校准", "info" if good else "warn")
+            (ok.append(i) if good else bad.__setitem__(i, f"offset written {row['offset']} Read back {off1}"))
+            log(f"#{i} Offset {fmt_off(off0)}→{fmt_off(off1)}(Backup value {fmt_off(row['offset'])}) Reading {p0}→{p1} · " + " ".join(trail),
+                "Calibration", "info" if good else "warn")
         except Exception as e:
-            bad[i] = f"卡在「{step}」：{type(e).__name__}: {e}"
-            log(f"#{i} 撤销{bad[i]}（扭矩{'没恢复' if on else '本来就关着'}）", "校准", "error", exc=True)
+            bad[i] = f"Stuck in‘{step}’: {type(e).__name__}: {e}"
+            log(f"#{i} Cancel{bad[i]}(Torque{'Not restored' if on else 'Originally closed'})", "Calibration", "error", exc=True)
         finally:
-            try:                                       # 跟校准同样的收尾：目标对准当前读数再恢复扭矩
+            try:                                       # Same ending as calibration: target current reading and restore torque
                 p = read_pos(i)
                 BUS.write_u16(i, 42, enc_sm(p))
                 if on and BUS.read_u8(i, 40) != 1:
                     BUS.write_u8(i, 40, 1)
             except Exception as e:
-                log(f"#{i} 撤销收尾失败，这颗可能卸着力：{type(e).__name__}: {e}", "校准", "error", exc=True)
+                log(f"#{i} Failed to undo the ending, this star may be unloading: {type(e).__name__}: {e}", "Calibration", "error", exc=True)
             try:
                 BUS.lock(i)
             except Exception as e:
-                log(f"#{i} 加锁失败：{type(e).__name__}: {e}", "校准", "error", exc=True)
+                log(f"#{i} Lock failed: {type(e).__name__}: {e}", "Calibration", "error", exc=True)
     if rec.get("sim"):
-        pass                                           # 模拟里校的：当时就没挪姿态，撤销也不挪
+        pass                                           # From the school in the simulation: I didn’t move my posture at that time, and I didn’t move even after canceling it.
     elif "shifted" in rec:
-        # 当次挪过的要挪回来；校准之后新存的姿态是按新坐标系存的，也得挪回去，
-        # 不然撤销完它们指向的物理姿势整体偏了 delta 步，一发就把关节顶到限位
+        # What was moved previously must be moved back; the newly saved posture after calibration is saved according to the new coordinate system and must be moved back.,
+        # Otherwise, after canceling the physical postures they point to, the overall position will be biased. delta Step, push the joint to the limit as soon as you move
         later = []
         t0 = rec.get("time", "")
         for p in list_poses():
@@ -924,12 +924,12 @@ def _undo_calibration():
                 later.append(p["file"])
         moved = shift_saved_poses(rec.get("deltas", {}), sign=-1, only=set(rec["shifted"]) | set(later))
         if moved:
-            log(f"存的姿态换算回原来的零点：{moved}" + (f"（其中 {later} 是校准之后存的，按新零点存的也要挪）" if later else ""), "姿态")
+            log(f"Convert the saved posture back to the original zero point: {moved}" + (f"(among them {later} It is saved after calibration, and it needs to be moved if it is saved according to the new zero point.)" if later else ""), "Posture")
     elif any(rec.get("deltas", {}).values()):
-        log("这份备份是 0.8.0 以前的，没记当时挪了哪些姿态，姿态不自动挪回，需要的话手动核对", "姿态", "warn")
+        log("This backup is 0.8.0 In the past, I don’t remember which postures were moved at that time. The postures did not move back automatically. If necessary, check manually.", "Posture", "warn")
     os.rename(os.path.join(d, fn), os.path.join(d, "undone-" + fn))
-    log(f"撤销完（{fn} 已改名 undone-{fn}）：{len(ok)} 颗偏移写回" + (f"；失败 {sorted(bad)}" if bad else ""),
-        "校准", "warn" if bad else "info")
+    log(f"Cancellation completed({fn} Name changed undone-{fn}): {len(ok)} offset writeback" + (f"; Failed {sorted(bad)}" if bad else ""),
+        "Calibration", "warn" if bad else "info")
     return {"type": "calib_result", "ok": ok, "bad": {str(k): v for k, v in bad.items()}, "backup": fn}
 
 
@@ -945,7 +945,7 @@ def list_poses():
                                 "goals": {r["id"]: r["pos"] for r in p.get("rows", [])},
                                 "steps": p.get("steps")})
                 except Exception as e:
-                    log(f"姿态文件 {fn} 读不了：{type(e).__name__}: {e}", "姿态", "warn")
+                    log(f"Posture file {fn} Can’t read: {type(e).__name__}: {e}", "Posture", "warn")
     return out
 
 
@@ -959,28 +959,28 @@ def save_pose(name):
     with open(os.path.join(POSES_DIR, fn), "w", encoding="utf-8") as f:
         json.dump({"name": safe, "time": time.strftime("%Y-%m-%d %H:%M"), "rows": rows}, f, ensure_ascii=False, indent=1)
     missing = [i for i, v in st.items() if not v]
-    log(f"姿态已存 poses/{fn}（{len(rows)} 颗）" + (f"；读不到 {missing}，没存进去" if missing else ""), "姿态", "warn" if missing else "info")
+    log(f"The posture has been saved poses/{fn}({len(rows)} pellets)" + (f"; Cannot read {missing}, Not saved" if missing else ""), "Posture", "warn" if missing else "info")
     return fn
 
 
 def delete_pose(fn):
-    """不真删：挪进 poses/.trash/，文件名前加时间，删错了从那里拿回来。只认 poses/ 里的 .json。"""
+    """Not really deleted: move in poses/.trash/, Add time before the file name. If you delete it by mistake, get it back from there. Only recognize poses/ Inside .json."""
     if not fn or os.path.basename(fn) != fn or not fn.endswith(".json"):
-        raise ValueError(f"不认识的姿态文件 {fn!r}")
+        raise ValueError(f"Unknown gesture file {fn!r}")
     src = os.path.join(POSES_DIR, fn)
     if not os.path.isfile(src):
-        raise ValueError(f"poses/ 里没有 {fn}")
+        raise ValueError(f"poses/ None {fn}")
     trash = os.path.join(POSES_DIR, ".trash")
     os.makedirs(trash, exist_ok=True)
     dst = os.path.join(trash, f"{time.strftime('%Y%m%d-%H%M%S')}-{fn}")
     os.replace(src, dst)
-    log(f"姿态已删除：{fn}（挪到 poses/.trash/，要找回就挪回来）", "姿态")
+    log(f"Posture deleted: {fn}(Move to poses/.trash/, If you want to find it, move it back.)", "Posture")
 
 
 async def logfile(request):
     path = log_path()
     if not os.path.exists(path):
-        return JSONResponse({"error": "今天还没有日志"}, status_code=404)
+        return JSONResponse({"error": "No logs today"}, status_code=404)
     return FileResponse(path, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "no-store"})
 
 
@@ -994,11 +994,11 @@ async def info(request):
 
 
 def torque_on_aligned(ids):
-    """开扭矩前先把目标（42）对准当前读数。扭矩关着时用手掰过关节、或者关着时发过姿势 / 校准过，
-    目标寄存器里还是旧值，一开扭矩舵机就按放开的速度冲过去。
-    顺序：读扭矩 → 关着的读位置 → 写目标 = 位置（带应答）→ 直接读 42 核对 → 开扭矩。
-    核对读 42 本身，不看状态里的 67：67 在真机上跟不跟得上没验证过。本来就开着的不动它的目标（可能正在走）。
-    读不到位置、目标写不进去的那颗不开。返回 (开了的, {id: 目标}, {id: 没开的原因})。"""
+    """Set the target before turning on the torque(42)Align with current reading. When the torque is turned off, the joints are broken with hands, or the posture is turned off when the torque is turned off. / Calibrated,
+    The target register still has the old value. As soon as the torque servo is turned on, it will rush over at the speed of release..
+    Sequence: Read Torque → Closed reading position → Write goals = Position (with reply)→ Direct reading 42 Check → Open torque.
+    Check reading 42 itself, don’t look at the status 67: 67 It has not been verified whether it can keep up with the real machine. It is already on and does not move its target (which may be walking).
+    The one where the position cannot be read and the target cannot be written cannot be opened. Return (Open, {id: Target}, {id: Reason for not opening})."""
     tq = BUS.sync_read(ids, 40, 1)
     already = [i for i in ids if tq.get(i) and tq[i][1][0] == 1]
     need = [i for i in ids if i not in already]
@@ -1006,7 +1006,7 @@ def torque_on_aligned(ids):
     st = BUS.states(need) if need else {}
     for i in need:
         if not st.get(i):
-            bad[i] = "读不到位置，没开扭矩（开了可能冲向旧目标）"
+            bad[i] = "The position cannot be read, and the torque is not turned on (it may rush to the old target if it is turned on))"
             continue
         p = st[i]["pos"]
         try:
@@ -1017,9 +1017,9 @@ def torque_on_aligned(ids):
                     aligned[i] = p
                     break
             else:
-                bad[i] = f"目标写 {p} 读回 {got}，没开扭矩"
+                bad[i] = f"Target writing {p} Read back {got}, No torque on"
         except Exception as e:
-            bad[i] = f"写目标出错（{type(e).__name__}: {e}），没开扭矩"
+            bad[i] = f"Error writing target({type(e).__name__}: {e}), No torque on"
     on = already + [i for i in need if i in aligned]
     if on:
         BUS.sync_write(40, 1, [(i, bytes([1])) for i in on])
@@ -1031,13 +1031,13 @@ def do_scan(ids):
     found = [i for i in ids if BUS.ping(i) is not None]
     PRESENT = found
     lost = [i for i in ids if i not in found] if len(ids) <= 32 else []
-    log(f"扫描 {ids[0]}..{ids[-1]}：在线 {len(found)} 颗 {found}" + (f"；不在线 {lost}" if lost else ""),
-        "总线", "warn" if lost else "info")
+    log(f"Scan {ids[0]}..{ids[-1]}: Online {len(found)} pellets {found}" + (f"; Not online {lost}" if lost else ""),
+        "Bus", "warn" if lost else "info")
     return found
 
 
 def do_timing(n=200):
-    """sync_read 全部在线舵机 n 次，看耗时和失败。"""
+    """sync_read All online servos n times, depending on time consumption and failure."""
     ids = PRESENT or IDS
     times, fails = [], 0
     for _ in range(n):
@@ -1049,12 +1049,12 @@ def do_timing(n=200):
     res = {"n": n, "ids": len(ids), "min_ms": round(times[0], 2), "avg_ms": round(sum(times) / n, 2),
            "p99_ms": round(times[max(0, int(n * 0.99) - 1)], 2), "max_ms": round(times[-1], 2), "fails": fails,
            "stats": dict(BUS.stats)}
-    log(f"时序测试：{res}", "总线", "warn" if fails else "info")
+    log(f"Timing test: {res}", "Bus", "warn" if fails else "info")
     return res
 
 
-SIM_IMU_OWNED = False   # 当前 IMU_SERVICE 是不是页面「模拟」里接上的（启动参数给的不归它管）
-SIM_IMU_LOCK = threading.Lock()   # 两个标签页同时点、或者跟「连接串口」撞上，别各改一半
+SIM_IMU_OWNED = False   # current IMU_SERVICE Is it connected in the ”Simulation” page (the startup parameters are not under its control))
+SIM_IMU_LOCK = threading.Lock()   # If you click two tabs at the same time or bump into ”Connect Serial Port”, don’t change half of them.
 
 
 def imu_config_frame():
@@ -1063,25 +1063,25 @@ def imu_config_frame():
 
 
 def drop_sim_imu(why):
-    """接上真串口时把模拟里接的虚拟小板拔掉：真总线上没有它，留着页面会一直显示假姿态。启动参数给的 IMU 不动。"""
+    """When connecting to the real serial port, unplug the virtual board connected in the simulation: there is no it on the real bus, and the page will always display the fake posture if it is left on. Given by the startup parameters IMU Not moving."""
     global IMU_SERVICE, SIM_IMU_OWNED
     with SIM_IMU_LOCK:
         if not SIM_IMU_OWNED:
             return False
         IMU_SERVICE, SIM_IMU_OWNED = None, False
-    log(f"{why}：模拟里接的虚拟 IMU 小板已拔掉；真 IMU 用启动参数 --imu-bus / --imu-swd / --imu-jlink", "IMU")
+    log(f"{why}: Virtual connected in simulation IMU The small board has been pulled out; true IMU Use startup parameters --imu-bus / --imu-swd / --imu-jlink", "IMU")
     return True
 
 
 def sim_imu_mode():
-    """模拟 IMU 现在是：off 不接 / on 虚拟小板在线 / lost 虚拟小板掉线；不是模拟接上的返回 None。"""
+    """Simulation IMU Now is: off No answer / on Virtual board online / lost The virtual board is offline; it is not a return of simulated connection. None."""
     if not SIM_IMU_OWNED or IMU_SERVICE is None:
         return "off" if is_fake() and IMU_SERVICE is None else None
     return "on" if getattr(BUS, "imu200", None) is not None else "lost"
 
 
 def set_sim_imu(mode):
-    """模拟模式下接 / 拔虚拟 IMU 小板。走的是 --imu-bus 同一条路：虚拟小板挂在假总线上答 ID 200。"""
+    """Connect in simulation mode / Unplug virtual IMU Small board. Going is --imu-bus Same path: virtual small board is hung on the fake bus Answer ID 200."""
     with SIM_IMU_LOCK:
         return _set_sim_imu(mode)
 
@@ -1090,41 +1090,41 @@ def _set_sim_imu(mode):
     global IMU_SERVICE, SIM_IMU_OWNED
     import imu_bus
     if not is_fake():
-        raise ValueError("接了真串口，不能用虚拟 IMU；真 IMU 用启动参数 --imu-bus / --imu-swd / --imu-jlink")
+        raise ValueError("The real serial port is connected and the virtual one cannot be used. IMU; True IMU Use startup parameters --imu-bus / --imu-swd / --imu-jlink")
     if IMU_SERVICE is not None and not SIM_IMU_OWNED:
-        raise ValueError("服务启动时已经指定了 IMU（启动参数），页面里不改")
+        raise ValueError("Already specified when starting the service IMU(startup parameters), do not change in the page")
     if mode == "off":
         IMU_SERVICE, SIM_IMU_OWNED = None, False
         BUS.imu200 = None
-        log("模拟：拔掉虚拟 IMU 小板，页面隐藏姿态面板", "IMU")
+        log("Simulation: Unplug virtual IMU Small board, the page hides the posture panel", "IMU")
     elif mode in ("on", "lost"):
         if IMU_SERVICE is None:
             IMU_SERVICE, SIM_IMU_OWNED = imu_bus.BusImuService(poll_hz=FAKE_STREAM_HZ), True
         if mode == "on":
             if BUS.imu200 is None:
                 BUS.imu200 = imu_bus.FakeImu200()
-            log("模拟：接上虚拟 IMU 小板（假总线上的 ID 200，跟 --imu-bus 同一条路）", "IMU")
+            log("Simulation: connect to virtual IMU Small board (on the fake bus ID 200, Follow --imu-bus Same road)", "IMU")
         else:
             BUS.imu200 = None
-            log("模拟：虚拟小板掉线 —— 看调试台怎么把 200 出列、改成单独 PING", "IMU")
+            log("Simulation: virtual board disconnected —— See what happens on the debugging bench 200 Dequeue, change to separate PING", "IMU")
     else:
-        raise ValueError(f"不认识的模拟 IMU 模式：{mode}")
+        raise ValueError(f"Unknown simulation IMU Mode: {mode}")
     return imu_config_frame()
 
 
 def handle(cmd):
-    """WebSocket 指令，同步执行（在线程里跑）。返回要回给前端的 dict 或 None。"""
+    """WebSocket Instruction, executed synchronously (running in thread). Return to the front end dict or None."""
     op = cmd.get("op")
     if op == "sim_imu":
         set_sim_imu(cmd.get("mode"))
-        return None                  # ws_endpoint 把新配置广播给所有页面
+        return None                  # ws_endpoint Broadcast the new configuration to all pages
     if op == "imu_protocol":
         service = IMU_SERVICE
         if service is None or imu_backend(service) != "bus":
-            raise ValueError("只有启用 --imu-bus 时才能切换总线协议")
+            raise ValueError("Only enabled --imu-bus The bus protocol can be switched only when")
         protocol = cmd.get("protocol")
         if protocol not in ("dxl2", "feetech"):
-            raise ValueError("协议必须是 dxl2 或 feetech")
+            raise ValueError("The protocol must be dxl2 or feetech")
         # Wait for an in-flight serial transaction to finish before changing
         # protocol, so the old request cannot be mistaken for the new one.
         if isinstance(BUS, FakeBus):
@@ -1132,7 +1132,7 @@ def handle(cmd):
         else:
             with BUS._io:
                 changed = service.set_protocol(protocol)
-        log(f"IMU 总线协议{'切换为 ' + protocol if changed else '保持 ' + protocol}", "IMU")
+        log(f"IMU Bus protocol{'Switch to ' + protocol if changed else 'keep ' + protocol}", "IMU")
         return imu_config_frame()
     if op == "goal":
         BUS.write_u16(int(cmd["id"]), 42, int(cmd["pos"]) & 0xFFFF)
@@ -1140,8 +1140,8 @@ def handle(cmd):
         items = [(int(i), struct.pack("<H", int(p) & 0xFFFF)) for i, p in cmd["goals"].items()]
         BUS.sync_write(42, 2, items)
     elif op == "goals_stream":
-        # 连续流：每帧给目标位置，同时把速度上限设成"正好在 dt 内走到"，加速度最大。
-        # 舵机就以匹配的速度连续走，不会每帧冲一下停一下。结束时发 stream_end 放开速度。
+        # Continuous flow: Give the target position each frame, and set the upper speed limit to"Just in time dt Walk inside", Maximum acceleration.
+        # The servo will continue to move at the matching speed and will not rush and stop every frame. Sent at the end stream_end Release the speed.
         dt = max(0.01, float(cmd.get("dt", 0.05)))
         want = {int(i): int(p) & 0xFFFF for i, p in cmd["goals"].items()}
         fresh = [i for i in want if i not in STREAM_LAST]
@@ -1151,7 +1151,7 @@ def handle(cmd):
                 STREAM_LAST[i] = (st[i]["pos"] if st.get(i) else want[i])
         items = []
         for i, p in want.items():
-            sps = abs(p - STREAM_LAST[i]) / dt * 1.2          # 留 20% 余量，宁可早到一点
+            sps = abs(p - STREAM_LAST[i]) / dt * 1.2          # stay 20% There is room left, I would rather arrive earlier.
             reg = max(3, min(32767, int(round(sps / SPEED_UNIT))))
             items.append((i, bytes([0]) + struct.pack("<H", p) + struct.pack("<H", 0) + struct.pack("<H", reg)))
             STREAM_LAST[i] = p
@@ -1163,9 +1163,9 @@ def handle(cmd):
         for i in ids:
             STREAM_LAST.pop(i, None)
     elif op == "goals_profile":
-        # 平滑运动：一次写 41..47 = 加速度(1) 目标位置(2) 时间(2)=0 速度(2)，舵机自己走梯形曲线到终点。
-        # 速度按 |终点-当前| / 秒数 算，单位由相位 BIT2 定（SPEED_UNIT 步/秒 每单位）。
-        # 发完立刻返回，不在这里等——等的话会把后面的指令（比如灵动的头部流）全堵住。页面等完自己发 goals_verify 和 release。
+        # Smooth motion: write once 41..47 = Acceleration(1) target position(2) Time(2)=0 Speed(2), The servo takes a trapezoidal curve to the end point on its own.
+        # Speed button |end point-current| / seconds Calculation, the unit is by phase BIT2 fixed(SPEED_UNIT step/seconds per unit).
+        # Return immediately after sending, don’t wait here - if you wait, all subsequent instructions (such as the smart head flow) will be blocked. The page will be posted after it is finished. goals_verify and release.
         seconds = max(0.2, float(cmd.get("seconds", 2)))
         acc = max(1, min(254, int(cmd.get("acc", 30))))
         want = {int(i): int(p) & 0xFFFF for i, p in cmd["goals"].items()}
@@ -1173,20 +1173,20 @@ def handle(cmd):
         items, speeds = [], {}
         for i, p in want.items():
             cur = st[i]["pos"] if st.get(i) else p
-            sps = abs(p - cur) / seconds                       # 步/秒
+            sps = abs(p - cur) / seconds                       # step/seconds
             reg = max(1, min(32767, int(round(sps / SPEED_UNIT)))) if sps > 0 else 1
             speeds[i] = reg
             items.append((i, bytes([acc]) + struct.pack("<H", p) + struct.pack("<H", 0) + struct.pack("<H", reg)))
         BUS.sync_write(41, 7, items)
         for i in want:
             STREAM_LAST.pop(i, None)
-        log(f"平滑 {seconds}s acc={acc} 速度单位={SPEED_UNIT:g}步/s → " + " ".join(f"{i}:{want[i]}@{speeds[i]}" for i in want), "运动")
+        log(f"Smooth {seconds}s acc={acc} Speed unit={SPEED_UNIT:g}step/s → " + " ".join(f"{i}:{want[i]}@{speeds[i]}" for i in want), "Movement")
     elif op == "release":
         ids = [int(i) for i in cmd.get("ids", [])] or (PRESENT or IDS)
         release_speed(ids)
         for i in ids:
             STREAM_LAST.pop(i, None)
-    elif op == "goals_verify":  # 同上，但回读舵机里的目标位置，没收到的重发，最多 4 轮
+    elif op == "goals_verify":  # Same as above, but read back the target position in the servo, and resend if not received, at most 4 wheel
         want = {int(i): int(p) & 0xFFFF for i, p in cmd["goals"].items()}
         for attempt in range(4):
             BUS.sync_write(42, 2, [(i, struct.pack("<H", p)) for i, p in want.items()])
@@ -1196,7 +1196,7 @@ def handle(cmd):
             if not want:
                 break
         if want:
-            log(f"目标回读：{len(want)} 颗 4 轮后目标仍没写进去 {sorted(want)}", "运动", "warn")
+            log(f"Target readback: {len(want)} pellets 4 The post-round goal is still not written in {sorted(want)}", "Movement", "warn")
         return {"type": "goals_verify", "missing": sorted(want), "attempts": attempt + 1}
     elif op == "torque":
         if cmd.get("ids"):
@@ -1205,12 +1205,12 @@ def handle(cmd):
             ids = [int(cmd["id"])] if cmd.get("id") is not None else (PRESENT or IDS)
         if int(cmd["on"]):
             on, aligned, bad = torque_on_aligned(ids)
-            log(f"扭矩开 → {on}" + (f"；开之前目标对准当前位置：" + " ".join(f"#{i}→{p}" for i, p in aligned.items()) if aligned else "")
-                + (f"；没开 " + " ".join(f"#{i}（{w}）" for i, w in bad.items()) if bad else ""), "运动", "warn" if bad else "info")
+            log(f"Torque on → {on}" + (f"; The target is aligned with the current position before opening: " + " ".join(f"#{i}→{p}" for i, p in aligned.items()) if aligned else "")
+                + (f"; Not open " + " ".join(f"#{i}({w})" for i, w in bad.items()) if bad else ""), "Movement", "warn" if bad else "info")
             return {"type": "torque", "on": 1, "ids": on, "aligned": {str(i): p for i, p in aligned.items()},
                     "bad": {str(i): w for i, w in bad.items()}}
         BUS.sync_write(40, 1, [(i, bytes([0])) for i in ids])
-        log(f"扭矩关 → {ids}", "运动")
+        log(f"Torque off → {ids}", "Movement")
     elif op == "scan":
         return {"type": "scan", "present": do_scan(parse_ids(cmd.get("ids") or DEFAULT_IDS))}
     elif op == "scan_all":
@@ -1219,8 +1219,8 @@ def handle(cmd):
         sid = int(cmd["id"])
         d = BUS.dump(sid)
         r = d["raw"]
-        log(f"导出 #{sid}：固件 {r[0]}.{r[1]} 舵机 {r[3]}.{r[4]} END={r[2]} 模式={r[33]} 相位={r[18]} "
-            f"P/D/I={r[21]}/{r[22]}/{r[23]} 偏移={fmt_off(r[31] | r[32] << 8)} 扭矩={r[40]} 锁={r[55]} 应答级别={r[8]}", "寄存器")
+        log(f"Export #{sid}: firmware {r[0]}.{r[1]} servo {r[3]}.{r[4]} END={r[2]} Mode={r[33]} Phase={r[18]} "
+            f"P/D/I={r[21]}/{r[22]}/{r[23]} Offset={fmt_off(r[31] | r[32] << 8)} Torque={r[40]} Lock={r[55]} Response level={r[8]}", "Register")
         return {"type": "dump", "id": sid, **d}
     elif op == "write_reg":
         sid, addr, size, val = int(cmd["id"]), int(cmd["addr"]), int(cmd.get("size", 1)), int(cmd["value"])
@@ -1237,19 +1237,19 @@ def handle(cmd):
                 BUS.lock(sid)
         new = rd(sid, addr)
         same = new == val & (0xFF if size == 1 else 0xFFFF)
-        log(f"#{sid} 写 {addr}「{name}」{old} → {val}{_ack(err)}，读回 {new}" + ("（解锁写入，已重新加锁）" if unlock else "")
-            + ("" if same else "（读回跟写的不一样：只读？超范围？扭矩开关写 128 这类命令值本来就读不回）"),
-            "寄存器", "info" if same else "warn")
+        log(f"#{sid} Write {addr}‘{name}’{old} → {val}{_ack(err)}, Read back {new}" + ("(Unlocked for writing, relocked)" if unlock else "")
+            + ("" if same else "(Reading back is different from writing: read only? Out of range? torque switch write 128 This type of command value cannot be read back.)"),
+            "Register", "info" if same else "warn")
     elif op == "reboot":
         sid = int(cmd["id"])
         BUS.write_u8(sid, 40, 0)
         BUS.reboot(sid)
-        log(f"#{sid} 重启 0x08（先关了扭矩，约 0.8 s 后回来）", "寄存器")
+        log(f"#{sid} Restart 0x08(Turn off the torque first, approx. 0.8 s Come back later)", "Register")
     elif op == "calibrate":
         return calibrate_mid_all([int(cmd["id"])], cmd.get("ref") or None)
     elif op == "set_id":
         ok = BUS.set_id(int(cmd["old"]), int(cmd["new"]))
-        log(f"改 ID {cmd['old']} → {cmd['new']}：" + ("新 ID ping 得通" if ok else "新 ID ping 不通"), "寄存器", "info" if ok else "error")
+        log(f"Change ID {cmd['old']} → {cmd['new']}: " + ("new ID ping OK" if ok else "new ID ping No way"), "Register", "info" if ok else "error")
         return {"type": "scan", "present": do_scan(IDS)}
     elif op == "timing":
         return {"type": "timing", **do_timing(int(cmd.get("n", 200)))}
@@ -1267,7 +1267,7 @@ def handle(cmd):
     elif op == "reconnect":
         port = str(cmd.get("port") or PORT or "")
         if not port:
-            return {"type": "reconnect", "ok": False, "msg": "先选一个串口"}
+            return {"type": "reconnect", "ok": False, "msg": "Select a serial port first"}
         r = open_bus(port, int(cmd.get("baud") or BAUD))
         return {"type": "reconnect", **r, "port": PORT, "fake": is_fake(), "present": PRESENT,
                 "ports": list_ports()}
@@ -1278,7 +1278,7 @@ def handle(cmd):
         sid, d = int(cmd["id"]), (-1 if int(cmd["dir"]) < 0 else 1)
         dirs[sid] = d
         save_dirs(dirs)
-        log(f"方向 #{sid} → {d:+d}（已存 directions.json）", "方向")
+        log(f"Direction #{sid} → {d:+d}(Saved directions.json)", "Direction")
         return {"type": "dirs", "dirs": dirs}
     elif op == "save_pose":
         save_pose(str(cmd.get("name") or "pose"))
@@ -1286,12 +1286,12 @@ def handle(cmd):
     elif op == "poses":
         return {"type": "poses", "poses": list_poses()}
     elif op == "page_log":
-        log(str(cmd.get("msg", ""))[:500], str(cmd.get("cat") or "页面"), cmd.get("level") if cmd.get("level") in ("info", "warn", "error") else "info")
+        log(str(cmd.get("msg", ""))[:500], str(cmd.get("cat") or "Page"), cmd.get("level") if cmd.get("level") in ("info", "warn", "error") else "info")
     elif op == "delete_pose":
         delete_pose(str(cmd.get("file") or ""))
         return {"type": "poses", "poses": list_poses()}
     else:
-        log(f"未知指令 {cmd}", "系统", "warn")
+        log(f"Unknown command {cmd}", "System", "warn")
     return None
 
 
@@ -1317,7 +1317,7 @@ def read_states_with_imu(ids, service):
         else:
             answered = BUS.ping(imu_bus.IMU_ID) is not None
         if service.probe_result(answered):
-            log(f"ID 200 的 {service.protocol} PING 有应答了，恢复 IMU 轮询", "IMU")
+            log(f"ID 200 of {service.protocol} PING There is a response, resume IMU Polling", "IMU")
         with_imu = service.include_in_sync()
     if isinstance(BUS, FakeBus):
         st = BUS.states(servo_ids)
@@ -1350,21 +1350,21 @@ def read_states_with_imu(ids, service):
 
 
 def stream_should_poll():
-    """这一拍要不要读总线。--imu-bus 时没扫到舵机也要读：台架上可能只接了小板（ID 200 不在扫描范围里）。"""
+    """Do you need to read the bus for this beat?.--imu-bus Even if the servo is not scanned, please read: There may only be a small board connected to the stand.(ID 200 Not within the scanning range)."""
     return bool(CLIENTS) and (bool(PRESENT) or imu_backend(IMU_SERVICE) == "bus") \
         and not CALIB_LOCK.locked()
 
 
 async def stream():
-    """按 STREAM_HZ 广播全部舵机状态和新日志。读不到的舵机攒 3 秒报一次，同一个错误 5 秒内只记一次。"""
+    """Press STREAM_HZ Broadcast all servo status and new logs. A collection of unreadable servos 3 Report once every second, the same error 5 Only recorded once per second."""
     sent_n = LOG_N
     miss, miss_t0 = {}, time.monotonic()
     err_last, err_t = "", 0.0
     while True:
         t0 = time.monotonic()
         if stream_should_poll():
-            # 校准期间不抢总线：一次 sync_read 遇上掉包能占几百毫秒，
-            # 正好卡在关扭矩的窗口里，关节就垂下去了
+            # No bus grabbing during calibration: once sync_read Packet drops can take hundreds of milliseconds,
+            # Just stuck in the torque-off window, the joint will hang down.
             try:
                 if imu_backend(IMU_SERVICE) == "bus":
                     st = await asyncio.to_thread(read_states_with_imu, PRESENT, IMU_SERVICE)
@@ -1377,12 +1377,12 @@ async def stream():
             except Exception as e:
                 text = f"{type(e).__name__}: {e}"
                 if text != err_last or t0 - err_t > 5:
-                    log(f"刷新状态出错：{text}", "总线", "error", exc=True)
+                    log(f"Error refreshing status: {text}", "Bus", "error", exc=True)
                     err_last, err_t = text, t0
         if t0 - miss_t0 >= 3:
             if miss:
-                log("3 秒内读不到：" + " ".join(f"#{i}×{n}" for i, n in sorted(miss.items()))
-                    + f"（每秒读 {STREAM_HZ} 次；累计超时 {BUS.stats.get('timeout')}、校验错 {BUS.stats.get('bad_checksum')}）", "总线", "warn")
+                log("3 Unable to read within seconds: " + " ".join(f"#{i}×{n}" for i, n in sorted(miss.items()))
+                    + f"(Reads per second {STREAM_HZ} times; cumulative timeout {BUS.stats.get('timeout')}, Check error {BUS.stats.get('bad_checksum')})", "Bus", "warn")
             miss, miss_t0 = {}, t0
         if CLIENTS and LOG_N > sent_n:
             items = [e for e in LOG if e["n"] > sent_n]
@@ -1393,12 +1393,12 @@ async def stream():
         await asyncio.sleep(max(0.0, 1.0 / hz - (time.monotonic() - t0)))
 
 
-# 指令 → 日志分类；QUIET 是拖滑块、流式这种高频指令，不逐条记
-OP_CAT = {"goal": "运动", "goals": "运动", "goals_stream": "运动", "stream_end": "运动", "goals_profile": "运动",
-          "release": "运动", "goals_verify": "运动", "torque": "运动", "scan": "总线", "scan_all": "总线", "timing": "总线",
-          "dump": "寄存器", "write_reg": "寄存器", "reboot": "寄存器", "set_id": "寄存器", "calibrate": "校准",
-          "calib_mid_all": "校准", "calib_undo": "校准", "calib_plan": "校准", "sim_imu": "IMU", "set_dir": "方向", "save_pose": "姿态", "poses": "姿态",
-          "delete_pose": "姿态", "log": "系统", "page_log": "页面"}
+# Command → Log classification; QUIET These are high-frequency instructions such as dragging sliders and streaming, and do not record them one by one.
+OP_CAT = {"goal": "Movement", "goals": "Movement", "goals_stream": "Movement", "stream_end": "Movement", "goals_profile": "Movement",
+          "release": "Movement", "goals_verify": "Movement", "torque": "Movement", "scan": "Bus", "scan_all": "Bus", "timing": "Bus",
+          "dump": "Register", "write_reg": "Register", "reboot": "Register", "set_id": "Register", "calibrate": "Calibration",
+          "calib_mid_all": "Calibration", "calib_undo": "Calibration", "calib_plan": "Calibration", "sim_imu": "IMU", "set_dir": "Direction", "save_pose": "Posture", "poses": "Posture",
+          "delete_pose": "Posture", "log": "System", "page_log": "Page"}
 QUIET = {"goal", "goals", "goals_stream", "stream_end", "poses", "log", "release", "page_log"}
 
 
@@ -1411,23 +1411,23 @@ async def ws_endpoint(ws):
                                    "version": VERSION, "imu_enabled": IMU_SERVICE is not None,
                                    "imu_protocol": getattr(IMU_SERVICE, "protocol", None),
                                    "sim_imu": sim_imu_mode()}))
-    CLIENTS.add(ws)  # hello 必须先于后台广播，前端先收到功能配置
+    CLIENTS.add(ws)  # hello Must broadcast in the background first, and the front end receives the function configuration first
     try:
         while True:
             cmd = json.loads(await ws.receive_text())
             op = cmd.get("op")
             if op not in QUIET:
-                log(f"收到 {json.dumps(cmd, ensure_ascii=False)[:300]}", OP_CAT.get(op, "系统"), "debug")
+                log(f"Received {json.dumps(cmd, ensure_ascii=False)[:300]}", OP_CAT.get(op, "System"), "debug")
             try:
                 reply = await asyncio.to_thread(handle, cmd)
             except Exception as e:
-                msg = f"{op} 出错：{type(e).__name__}: {e}"
-                log(msg, OP_CAT.get(op, "系统"), "error", exc=True)
+                msg = f"{op} Error: {type(e).__name__}: {e}"
+                log(msg, OP_CAT.get(op, "System"), "error", exc=True)
                 reply = {"type": "error", "msg": msg}
             if reply:
                 await ws.send_text(json.dumps(reply))
             if op in ("sim_imu", "reconnect", "imu_protocol"):
-                # 成功失败都广播：失败时页面下拉框要退回实际状态；别的标签页也跟着变
+                # Broadcast both success and failure: when failure occurs, the page drop-down box returns to the actual state; other tabs also change accordingly.
                 await broadcast(json.dumps(imu_config_frame()))
     except WebSocketDisconnect:
         pass
@@ -1436,7 +1436,7 @@ async def ws_endpoint(ws):
 
 
 class ImuLogHandler(logging.Handler):
-    """J-Link SDK/桥接器也写现有的分类日志，保留一条排查时间线。"""
+    """J-Link SDK/The bridge also writes existing classification logs and maintains a troubleshooting timeline.."""
 
     def emit(self, record):
         level = ("error" if record.levelno >= logging.ERROR else
@@ -1446,7 +1446,7 @@ class ImuLogHandler(logging.Handler):
 
 
 def imu_backend(service):
-    """服务用的探针后端名（jlink / swd），拿不到就是 None；只认字符串，免得把怪对象塞进 JSON。"""
+    """Probe backend name for the service(jlink / swd), Just can’t get it None; Only recognize strings to avoid stuffing strange objects into JSON."""
     backend = getattr(service, "backend", None)
     return backend if isinstance(backend, str) else None
 
@@ -1458,7 +1458,7 @@ def imu_error_frame(message, backend=None):
 
 
 async def imu_stream(service, startup_error=None):
-    """独立读状态/广播任务：串口超时不会拖慢 IMU，异常也不影响舵机流。"""
+    """Independent reading status/Broadcast task: serial port timeout will not slow down IMU, Abnormalities do not affect the servo flow.."""
     previous = None
     error_last, error_time = "", 0.0
     while True:
@@ -1469,12 +1469,12 @@ async def imu_stream(service, startup_error=None):
             if state != previous:
                 level = "error" if frame.get("status") == "error" else (
                     "info" if frame.get("live") else "warn")
-                log(f"状态 {frame.get('mode')}/{frame.get('status')}：{frame.get('message', '')}", "IMU", level)
+                log(f"Status {frame.get('mode')}/{frame.get('status')}: {frame.get('message', '')}", "IMU", level)
                 previous = state
             if CLIENTS:
                 await broadcast(json.dumps(frame))
         except Exception as exc:
-            message = f"读取 IMU 状态失败：{type(exc).__name__}: {exc}"
+            message = f"Read IMU Status failed: {type(exc).__name__}: {exc}"
             now = time.monotonic()
             if message != error_last or now - error_time >= 5:
                 log(message, "IMU", "error", exc=True)
@@ -1485,7 +1485,7 @@ async def imu_stream(service, startup_error=None):
 
 
 async def imu_stream_dynamic():
-    """模拟模式：虚拟 IMU 可以在页面上随时接上 / 拔掉，推送任务跟着 IMU_SERVICE 换。"""
+    """Simulation mode: virtual IMU Can be connected at any time on the page / Unplug, push task will follow IMU_SERVICE Change."""
     current, task = None, None
     try:
         while True:
@@ -1510,7 +1510,7 @@ async def lifespan(app):
     handler = None
     logger = logging.getLogger("imu_bridge")
     old_level, old_propagate = logger.level, logger.propagate
-    # pyOCD 自己的日志很啰嗦，只收警告以上，跟桥接器同一条 IMU 时间线
+    # pyOCD My log is very verbose. I only accept warnings and above, which is the same as the bridge. IMU Timeline
     pyocd_logger = logging.getLogger("pyocd")
     pyocd_old = (pyocd_logger.level, pyocd_logger.propagate)
     pyocd_handler = None
@@ -1528,12 +1528,12 @@ async def lifespan(app):
             startup_error = None
             try:
                 service.start()
-                log("姿态读取已启动（演示数据）" if service.demo else
-                    "SWD 姿态读取已启动（pyOCD）" if imu_backend(service) == "swd" else
-                    "总线 IMU 已启用：ID 200 跟舵机在同一条 sync_read 里读（有网页连着才轮询）"
-                    if imu_backend(service) == "bus" else "J-Link 姿态读取已启动", "IMU")
+                log("Attitude reading started (demo data)" if service.demo else
+                    "SWD Attitude reading started(pyOCD)" if imu_backend(service) == "swd" else
+                    "Bus IMU Enabled: ID 200 On the same line as the servo sync_read Reading inside (polling only when there is a web page connected to it))"
+                    if imu_backend(service) == "bus" else "J-Link Attitude reading started", "IMU")
             except Exception as exc:
-                startup_error = f"启动 IMU 失败：{type(exc).__name__}: {exc}"
+                startup_error = f"Start IMU Failed: {type(exc).__name__}: {exc}"
                 log(startup_error, "IMU", "error", exc=True)
             tasks.append(asyncio.create_task(imu_stream(service, startup_error)))
         else:
@@ -1546,9 +1546,9 @@ async def lifespan(app):
         if service is not None:
             try:
                 await asyncio.to_thread(service.stop)
-                log("姿态读取已停止，探针连接已释放", "IMU")
+                log("Attitude reading stopped, probe connection released", "IMU")
             except Exception as exc:
-                log(f"停止 IMU 失败：{type(exc).__name__}: {exc}", "IMU", "error", exc=True)
+                log(f"Stop IMU Failed: {type(exc).__name__}: {exc}", "IMU", "error", exc=True)
             finally:
                 logger.removeHandler(handler)
                 logger.setLevel(old_level)
@@ -1572,34 +1572,34 @@ app = Starlette(routes=[
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", help="串口，如 COM5 / /dev/ttyUSB0 / /dev/ttyS2")
+    ap.add_argument("--port", help="Serial port, such as COM5 / /dev/ttyUSB0 / /dev/ttyS2")
     ap.add_argument("--baud", type=int, default=1_000_000)
-    ap.add_argument("--ids", default=DEFAULT_IDS, help="要管的 ID，如 20-24,30-34,10-14")
-    ap.add_argument("--fake", action="store_true", help="不接舵机，界面演示")
+    ap.add_argument("--ids", default=DEFAULT_IDS, help="To be managed ID, as 20-24,30-34,10-14")
+    ap.add_argument("--fake", action="store_true", help="Do not connect the servo, interface demonstration")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--http-port", type=int, default=8080)
     imu = ap.add_mutually_exclusive_group()
     imu.add_argument("--imu-jlink", type=Path, metavar="CONFIG.json",
-                     help="用本机配置文件启用 J-Link IMU 读数，数据仍走当前 /ws")
+                     help="Enable with native configuration file J-Link IMU Reading, the data is still current /ws")
     imu.add_argument("--imu-swd", nargs="?", const="auto", metavar="UID",
-                     help="用 pyOCD 经 ST-Link / DAPLink 读 IMU（只插一个调试器时可省略 UID；J-Link 用 --imu-jlink）")
+                     help="use pyOCD Sutra ST-Link / DAPLink Read IMU(Can be omitted when only one debugger is plugged in UID; J-Link use --imu-jlink)")
     imu.add_argument("--imu-bus", action="store_true",
-                     help="从舵机总线读 IMU 小板 ID 200（默认飞特协议；HD-1910 舵机仍走飞特协议）")
-    imu.add_argument("--imu-demo", action="store_true", help="合成 IMU 数据，不连接 J-Link")
+                     help="Read from servo bus IMU Small board ID 200(Default Feetech protocol; HD-1910 The servo still adopts Feetech protocol)")
+    imu.add_argument("--imu-demo", action="store_true", help="Synthesis IMU Data, not connected J-Link")
     ap.add_argument("--imu-bus-protocol", choices=("dxl2", "feetech"), default="feetech",
-                    help="IMU 总线协议；默认 feetech；dxl2 用于兼容卖家提供的 DXL2 固件")
+                    help="IMU bus protocol; default feetech; dxl2 For compatibility with sellers’ DXL2 firmware")
     return ap.parse_args(argv)
 
 
 def create_imu_service(args):
-    # 不启用时不导入桥接器，也不需要 J-Link SDK / pyOCD。
+    # Bridge is not imported when not enabled and is not required J-Link SDK / pyOCD.
     imu_swd = getattr(args, "imu_swd", None)
     imu_bus = getattr(args, "imu_bus", False)
     if not args.imu_jlink and not args.imu_demo and imu_swd is None and not imu_bus:
         return None
     if imu_bus:
         from imu_bus import BusImuService
-        # 跟 stream() 实际读总线的频率一致：模拟 30 Hz、真串口 50 Hz（启动时没给串口也按模拟算）
+        # Follow stream() The actual frequency of reading the bus is consistent: simulation 30 Hz, True serial port 50 Hz(Even if the serial port is not provided during startup, it will be counted as simulation.)
         return BusImuService(poll_hz=FAKE_STREAM_HZ if args.fake or not args.port else STREAM_HZ,
                              protocol=getattr(args, "imu_bus_protocol", "feetech"))
     from imu_bridge import BridgeService, DEFAULT_FIRMWARE, validate_probe_settings
@@ -1607,38 +1607,38 @@ def create_imu_service(args):
         return BridgeService(demo=True)
     if imu_swd is not None:
         if not imu_swd.strip():
-            raise ValueError("--imu-swd 后面的 UID 不能为空；只插一个调试器时直接写 --imu-swd")
+            raise ValueError("--imu-swd Behind UID cannot be empty; write directly when only one debugger is inserted --imu-swd")
         import importlib.util
         if importlib.util.find_spec("pyocd") is None:
-            raise ValueError("--imu-swd 需要 pyOCD：pip install pyocd")
+            raise ValueError("--imu-swd Required pyOCD: pip install pyocd")
         if not DEFAULT_FIRMWARE.is_file():
-            raise ValueError(f"IMU 固件文件不存在：{DEFAULT_FIRMWARE}")
+            raise ValueError(f"IMU Firmware file does not exist: {DEFAULT_FIRMWARE}")
         return BridgeService(backend="swd", probe_id=imu_swd.strip())
     path = args.imu_jlink.resolve()
     try:
         config = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
-        raise ValueError(f"IMU 配置读取失败 {path}: {exc}") from exc
+        raise ValueError(f"IMU Configuration read failed {path}: {exc}") from exc
     if not isinstance(config, dict):
-        raise ValueError("IMU 配置必须是 JSON 对象")
+        raise ValueError("IMU Configuration must be JSON Object")
     unknown = set(config) - {"dll", "probe_serial", "firmware", "hz", "resume"}
     if unknown:
-        raise ValueError("未知 IMU 配置项：" + ", ".join(sorted(unknown)))
+        raise ValueError("Unknown IMU Configuration item: " + ", ".join(sorted(unknown)))
     if not isinstance(config.get("dll"), str) or not config["dll"].strip():
-        raise ValueError("IMU 配置必须填写本机 JLink_x64.dll 路径 dll")
+        raise ValueError("IMU Configuration must fill in the local machine JLink_x64.dll path dll")
     serial = config.get("probe_serial")
     if isinstance(serial, bool) or not isinstance(serial, int) or serial <= 0:
-        raise ValueError("IMU 配置必须填写自己的正整数 probe_serial，不自动选择探针")
+        raise ValueError("IMU Configuration must fill in its own positive integer probe_serial, No automatic probe selection")
     resume = config.get("resume", False)
     if not isinstance(resume, bool):
-        raise ValueError("IMU 配置 resume 必须是 true 或 false")
+        raise ValueError("IMU Configuration resume Must be true or false")
     hz = config.get("hz", 20)
     if isinstance(hz, bool) or not isinstance(hz, (int, float)) or not math.isfinite(hz) or not 1 <= hz <= 20:
-        raise ValueError("IMU 配置 hz 必须是 1 到 20 之间的有限数值")
+        raise ValueError("IMU Configuration hz Must be 1 Arrive 20 Finite value between")
 
     def config_path(value):
         if not isinstance(value, str) or not value.strip():
-            raise ValueError("IMU 文件路径必须是非空字符串")
+            raise ValueError("IMU File path must be a non-empty string")
         candidate = Path(value).expanduser()
         return (candidate if candidate.is_absolute() else path.parent / candidate).resolve()
 
@@ -1646,7 +1646,7 @@ def create_imu_service(args):
     dll, serial = validate_probe_settings(dll, serial)
     firmware = config_path(config["firmware"]) if "firmware" in config else DEFAULT_FIRMWARE
     if not firmware.is_file():
-        raise ValueError(f"IMU 固件文件不存在：{firmware}")
+        raise ValueError(f"IMU Firmware file does not exist: {firmware}")
     return BridgeService(dll_path=dll, serial=serial, firmware=firmware, hz=float(hz), resume=resume)
 
 
@@ -1656,17 +1656,17 @@ def main(argv=None):
     try:
         IMU_SERVICE = create_imu_service(a)
     except (ValueError, RuntimeError, OSError) as exc:
-        raise SystemExit(f"IMU 配置错误：{exc}") from exc
+        raise SystemExit(f"IMU Configuration error: {exc}") from exc
     IDS = parse_ids(a.ids)
     BAUD = a.baud
-    log(f"舵机调试台 v{VERSION} 启动，日志写在 {log_path()}", "系统")
+    log(f"Steering gear debugging bench v{VERSION} Start, log written in {log_path()}", "System")
     if a.fake or not a.port:
-        fallback_fake("没给 --port（或用了 --fake）" if not a.port else "--fake")
+        fallback_fake("Not given --port(or used --fake)" if not a.port else "--fake")
     elif not open_bus(a.port, a.baud)["ok"]:
-        # 串口打不开（USB 没插、口号变了、被别的程序占着）也要把页面起起来，
-        # 插好以后在页面顶栏选串口点「连接」就行，不用重启服务
-        fallback_fake(f"串口 {a.port} 打不开")
-    print(f"舵机调试台 v{VERSION} · 浏览器开 http://127.0.0.1:{a.http_port}  （局域网用本机 IP）", flush=True)
+        # The serial port cannot be opened(USB If it is not inserted, the slogan has changed, or it is occupied by another program, the page must also be opened.,
+        # After plugging it in, just select the serial port in the top bar of the page and click ”Connect”. There is no need to restart the service.
+        fallback_fake(f"Serial port {a.port} Can’t open")
+    print(f"Steering gear debugging bench v{VERSION} · Browser open http://127.0.0.1:{a.http_port}  (This machine is for LAN IP)", flush=True)
     uvicorn.run(app, host=a.host, port=a.http_port, log_level="warning")
 
 

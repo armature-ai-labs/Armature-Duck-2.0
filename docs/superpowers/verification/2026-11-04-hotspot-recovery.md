@@ -1,32 +1,32 @@
-# 换网回退热点：源码候选与实机恢复记录
+# Network change fallback hot spots: source code candidates and real machine recovery records
 
-日期：2026-11-04（东京时间）。源码基线 cc253f3，独立工作区分支 fix/hotspot-recovery-20261104。用户确认这台烧录 20261027 镜像，并报告换地点后没有自动出现热点，要求后续修复。
+Date: 2026-11-04 (Tokyo time). Source code baseline cc253f3, independent workspace branch fix/hotspot-recovery-20261104. The user confirmed that this machine burned the 20261027 image, and reported that hotspots did not appear automatically after changing locations, and requested subsequent repairs.
 
-## 实机可确认事实
+## Actual machine can confirm the facts
 
-- 鸭子为 duck-658d。最初局域网没有 SSH/网页端点；BLE 广播可见，但 GATT 服务读取和配对未接通。电脑及用户手机均看不到 Microduck-658d。
-- 用户关机后提供原系统卡。确认是 DD-TEK USB 读卡器的一张约 29.12 GiB Linux 卡，先以设备只读及 ext4 ro,noload 挂载，避免回放文件系统日志。
-- 卡里 firstboot/netcheck 程序和启用链接齐全，已有 Microduck-Hotspot 配置，保存的旧网络不在现场。历史内核日志包含 AP started 和客户端关联记录。当前软件版本树为 2026.10.3101。
-- 故障发生时的 netcheck/NetworkManager 服务日志未持久保留，卡上无法直接证明这一次为什么没有广播。不能把后来构造出的源码失败序列当作已经查明本机根因。
-- 用户明确授权新增现场 Wi-Fi 配置和本机已有维护 SSH 公钥。实际只新增这两份文件；原网络配置、robotd 配置及舵机/IMU 标定在写入前后逐项核对 hash 保持一致。未重烧、未更换模型、未发运动命令。凭据从本机已保存网络读取，未在对话或公开文档打印。
-- 系统卡正常卸载并释放读卡器后，用户装回开机；SSH 已用系统卡读取的主机公钥核验身份，连接到 192.168.0.104。网页 /healthz 返回 200，suite_version 为 2026.10.3101。
-- 只读回包：imu_source=bus、board=imu_to_dxl、protocol=feetech，IMU ready、方向记录已验证；15 个舵机反馈全部新鲜，电压约 7.74 V，策略关闭、扭矩回读关闭。这证明当时能读取，不证明安装角、零位或运动效果准确。
+- The duck is duck-658d. Initially there are no SSH/web endpoints on the LAN; BLE broadcasts are visible, but GATT service reads and pairing are not connected. Microduck-658d is not visible on the computer or the user's mobile phone.
+- The original system card is provided after the user shuts down the computer. It is confirmed that it is a DD-TEK USB card reader with a Linux card of about 29.12 GiB. It is first mounted as device read-only and ext4 ro, noload to avoid replaying the file system log.
+- The firstboot/netcheck program and enablement link in the card are complete, Microduck-Hotspot is configured, and the saved old network is not on site. Historical kernel logs include AP started and client association records. The current software version tree is 2026.10.3101.
+- The netcheck/NetworkManager service log when the failure occurred was not persisted, and the card cannot directly prove why there was no broadcast this time. The later constructed source code failure sequence cannot be considered as the local root cause has been identified.
+- The user has explicit authorization to add a new on-site Wi-Fi configuration and the local SSH public key is already maintained. Only these two files are actually added; the original network configuration, robotd configuration and servo/IMU calibration are checked one by one and the hashes are consistent before and after writing. No reburning, no model change, no movement command issued. Credentials were read from the local saved network and were not printed in the conversation or public document.
+- After the system card is normally uninstalled and the card reader is released, the user reinstalls and boots up; SSH has used the host public key read by the system card to verify the identity and connect to 192.168.0.104. The web page /healthz returns 200 and the suite_version is 2026.10.3101.
+- Read-only return packet: imu_source=bus, board=imu_to_dxl, protocol=feetech, IMU ready, direction record verified; 15 servo feedbacks are all fresh, voltage is about 7.74 V, policy is turned off, and torque readback is turned off. This proves that it can be read at that time, but does not prove that the installation angle, zero position or movement effect is accurate.
 
-## 源码候选
+## Source code candidate
 
-1. 在原 45 秒 disconnected 规则之外，为连续离线事件增加跨 connecting/disconnected 重试的 123 秒回退判定；网页主动换网窗口和成功联网会重置旧超时。
-2. NetworkManager 内存中缺少热点连接时，优先显式加载现存 keyfile，保留用户的 SSID/密码；只有文件缺失才运行 hotspot-only 创建，并显式加载。
-3. 创建、加载、连接身份读回或激活状态读回失败后停止该次启动，按原 60 秒退避；不把命令成功等同于手机已能看到热点。
+1. In addition to the original 45-second disconnected rule, a 123-second fallback judgment for cross-connecting/disconnected retries is added for continuous offline events; the web page's active network change window and successful networking will reset the old timeout.
+2. When there is a lack of hotspot connection in the NetworkManager memory, the existing keyfile will be explicitly loaded first, and the user's SSID/password will be retained; only if the file is missing, hotspot-only will be run to create it and load it explicitly.
+3. Stop the startup after failure to create, load, connect identity readback or activation status readback, and back off for the original 60 seconds; do not equate the success of the command with the phone being able to see the hotspot.
 
-## 验证范围
+## Verification scope
 
-- 原 28 项 netcheck 基线通过。
-- 新增首批 8 项回归，原程序确实出现 8 个断言失败；修改后 36 项全部通过。随后补充「热点期间网卡不可用后清除旧连接超时」一例，先复现失败，再补上一行重置，最终 37 项全部通过。保留有效网页连接窗口、网卡未就绪、已有热点客户端、扫描失败和重试间隔的原用例。
-- 独立代码审查及最后一行修正的复查均未发现重要正确性或回归问题，专测 37 项通过，git diff --check 干净。
-- 完整镜像测试在 Windows 初次因缺少 sh 失败；给该次测试进程添加已有 Git Bash 路径后重跑 136 项，耗时 674.207 秒，1 失败、3 错误、1 跳过。其中文件属性记录、残留引用检查在未修改基线的两项定向对照中复现相同错误/失败；另外两项错误为 Windows 进程找不到 openssl。没有改动这些镜像组装代码，也没有把它们改成跳过。最后一例专测加入后未再次重跑整套。不能宣称镜像全套测试通过。
+- The original 28-item netcheck baseline passed.
+- The first batch of 8 regressions were added. 8 assertion failures did occur in the original program; after modification, all 36 items passed. Then I added an example of "Clear old connection timeout after the network card is unavailable during the hotspot period". First, it failed to reproduce, and then added a line to reset. Finally, all 37 items passed. Retain the original use cases of valid web connection window, network card not ready, existing hotspot client, scan failure and retry interval.
+- Independent code review and review of the last line of correction found no important correctness or regression issues, 37 special tests passed, and git diff --check was clean.
+- The complete image test failed for the first time on Windows due to lack of sh; after adding the existing Git Bash path to the test process, 136 items were rerun, which took 674.207 seconds, 1 failed, 3 errors, and 1 was skipped. Among them, file attribute records and residual reference checks reproduced the same errors/failures in two directed comparisons of the unmodified baseline; the other two errors were that the Windows process could not find openssl. These image assembly codes have not been changed, nor have they been changed to skip. After the last special test was added, the entire set was not re-run. The image cannot be claimed to have passed the full set of tests.
 
-## 尚未完成
+## Not yet completed
 
-源码候选尚未安装到鸭子、未推送发布，也没有制作新镜像。实际断网回退、手机可见性、新 Wi-Fi 密码错误恢复，以及新旧镜像迁移验收仍需完成。原镜像的问题不能仅凭这组单元测试标为已解决。
+The source code candidate has not been installed on Duck, pushed for release, or created a new image. Actual network disconnection rollback, mobile phone visibility, recovery of new Wi-Fi password errors, and acceptance of new and old image migrations still need to be completed. The problem with the original image cannot be marked as resolved based on this set of unit tests alone.
 
-原始数据与日志保存在工作区根 artifacts/bus-duck-check-20261104；该目录包含维护私有资料，不应整体加入 Git 或发行附件。
+Raw data and logs are saved in the workspace root artifacts/bus-duck-check-20261104; this directory contains maintenance private data and should not be added to Git as a whole or released as attachments.

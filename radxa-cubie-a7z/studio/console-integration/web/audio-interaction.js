@@ -17,37 +17,37 @@ export function AudioInteraction({ pad, link, activity }) {
     busy.current = true; setPending(true); setError(null);
     try {
       const response = await link.cmd('pad.op', {op:'audio', ...values}, 2500);
-      if (alive.current && !response?.ok) setError(response?.reason || response?.error || '语音开关没有完成');
+      if (alive.current && !response?.ok) setError(response?.reason || response?.error || 'Voice switch not completed');
     } catch (err) {
-      if (alive.current) setError(err?.message || '语音连接中断');
+      if (alive.current) setError(err?.message || 'Voice connection interrupted');
     } finally {
       busy.current = false;
       if (alive.current) setPending(false);
     }
   };
   const ready = active && link.status === 'open' && !pending;
-  return html`<section id="audio-interaction" class="pd-motion" aria-label="语音与音乐互动">
-    <div class="motion-heading"><h4>语音与音乐互动</h4>
+  return html`<section id="audio-interaction" class="pd-motion" aria-label="Voice and music interaction">
+    <div class="motion-heading"><h4>Voice and music interaction</h4>
       <span class="motion-state" role="status" data-audio-listening=${!!status?.listening}>${audioLabel(status)}</span>
     </div>
     <div class="motion-toolbar">
-      <a class="btn-light" href="#/settings/ai" data-ai-link>AI 对话设置</a>
+      <a class="btn-light" href="#/settings/ai" data-ai-link>AI Dialog Settings</a>
       <button type="button" class=${status?.listening ? 'motion-stop' : 'btn-primary'} data-audio="listening"
         disabled=${!ready || !status?.available} onClick=${() => change({listening:!status?.listening})}>
-        ${status?.listening ? '关闭监听' : '开启监听'}</button>
+        ${status?.listening ? 'Turn off monitoring' : 'Turn on monitoring'}</button>
       <button type="button" class="btn-light" data-audio="music" disabled=${!ready || !status?.available}
-        onClick=${() => change({music:!status?.music})}>${status?.music ? '退出音乐模式' : '听音乐'}</button>
+        onClick=${() => change({music:!status?.music})}>${status?.music ? 'Exit music mode' : 'Listen to music'}</button>
     </div>
     ${error || status?.error ? html`<p class="motion-error" role="alert">${error || status.error}</p>` : null}
-    ${!status?.available ? html`<p class="pd-small-p">${status?.why || '等待语音服务连接'}</p>` : null}
+    ${!status?.available ? html`<p class="pd-small-p">${status?.why || 'Waiting for voice service connection'}</p>` : null}
     ${status?.listening && status?.music ? html`<p class="pd-small-p" data-audio-rhythm>${rhythmLabel(status.rhythm)}</p>` : null}
-    <details class="motion-help"><summary>口令、音乐与持续运行</summary>
-    <p class="pd-small-p">音乐模式可问“感觉怎么样”“喜欢这种歌吗”，暂不执行坐站口令或复读整首歌。</p>
-    <p class="pd-small-p motion-note">R3 按一下开启并短叫一声，再按一下关闭；提示声后稍停再说话。
-      日常口令是“坐下”“站起来”，执行后用叫声确认，普通话语不会原样播放。录音复读单独保留，专门按键以后再设。</p>
-    <p class="pd-small-p motion-note">监听会持续到关闭。听音乐后，先关闭实体手柄、站稳并点“开始走”，
-      再保持网页在前台并停留在遥控区，点下面的“随乐律动”。头部会小幅跟拍；身体跟随效果取决于运动模型。
-      独立随乐律动开启后，失焦、切后台、滚出遥控区或切换站内页面仍会继续；关闭网页或连接断开会停止。
-      返回页面可停止律动。录制和录制中的随乐律动仍需保持前台和遥控区可见，离开后停止。</p></details>
+    <details class="motion-help"><summary>Passwords, music and continuous operation</summary>
+    <p class="pd-small-p">In music mode, you can ask ”How do you feel?” ”Do you like this kind of song?”, but do not execute the sit-stand command or repeat the entire song..</p>
+    <p class="pd-small-p motion-note">R3 Press once to turn on and make a short beep, press again to turn off; pause after the beep before speaking..
+      The daily commands are ”sit down” and ”stand up”. After execution, the command will be confirmed with a bark. Ordinary words will not be played as they are. The recording replay is kept separately and can be reset later by pressing the dedicated button..</p>
+    <p class="pd-small-p motion-note">Monitoring will continue until closed. After listening to music, first turn off the physical handle, stand firm and click ”Start Walking””,
+      Keep the web page in the foreground and stay in the remote control area, click ”Follow the Rhythm” below. The head will follow the shot slightly; the body following effect depends on the motion model.
+      After independent music rhythm is turned on, it will continue if you lose focus, switch to the background, roll out of the remote control area, or switch pages on the site; it will stop if you close the web page or the connection is disconnected..
+      Return to the page to stop the rhythm. Recording and the rhythm during recording still need to remain visible in the front desk and remote area, and stop after leaving..</p></details>
   </section>`;
 }

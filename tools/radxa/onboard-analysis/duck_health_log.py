@@ -1,5 +1,5 @@
-"""每 0.5 s 记一次：舵机供电电压、最热舵机、CPU 温度和频率（robotctl health --json），
-加 WiFi（wlan0 状态、信号）和已连接的蓝牙设备数。CSV，追加写，每行 fsync。只读。"""
+"""Every 0.5 s Record once: servo power supply voltage, hottest servo, CPU Temperature and frequency(robotctl health --json),
+Add WiFi(wlan0 Status, signal) and number of connected Bluetooth devices.CSV, Append writing, each line fsync.Read-only."""
 import json, os, subprocess, sys, time
 secs = float(sys.argv[1]); out = sys.argv[2]; t0 = time.time()
 def wifi():

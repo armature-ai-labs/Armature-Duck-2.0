@@ -1,47 +1,47 @@
-> **这个 Release 已于 2026-10-21 撤下**（太旧了）。现成的卡请用[复刻镜像](https://github.com/fanhao375/microduck-replica/releases/latest)。下面是当时的发布说明，留作记录。
+> **This Release was removed on 2026-10-21**(Too old). Please use a ready-made card[Replicate image](https://github.com/fanhao375/microduck-replica/releases/latest). Below are the release notes from that time for your records.
 
-> **候选镜像（Pre-release）：已完成离线核验，尚未对这份新产物烧卡、启动和联网实测。** 本版从 20260920 原公开镜像制作，只补无线 DHCP、修正卡内登录/联网说明、移除预生成 SSH 主机密钥。旧版文件仍保留在原 Release。已有旧卡可按指南修复，不必只为这次更新重刷。
+> **Candidate Image (Pre-release): Offline verification has been completed, but this new product has not yet been tested for flashing, startup and networking.** This version is made from the original public image of 20260920. It only adds wireless DHCP, corrects the in-card login/networking instructions, and removes the pre-generated SSH host key. Older files remain in the original Release. If you already have an old card, you can follow the guide to repair it, you don’t have to re-flash it just for this update.
 
-适用基线：Radxa Zero 3W V1.12 / AIC8800，Armbian 26.2.1 Trixie vendor 6.1.115 minimal + 瑞莎 `u-boot-rk2410`。其他板卡批次、摄像头和路由器需要分别验证。
+Applicable baseline: Radxa Zero 3W V1.12 / AIC8800, Armbian 26.2.1 Trixie vendor 6.1.115 minimal + Radxa `u-boot-rk2410`. Other board batches, cameras and routers need to be verified separately.
 
-**这是基础系统，不包含机器人运行时、网页调试台、舵机设置、IMU 配置或步态策略。没有写入个人 WiFi、代理或登录密钥。** 本机 09-28 已验证联网的是另一份个人镜像，不能把该结果当作本候选产物已完成烧卡测试。
+**This is the base system and does not include the robot runtime, web debugger, servo settings, IMU configuration or gait policy. No personal WiFi, proxy or login keys are written.** This machine 09-28 has verified that what is connected to the network is another personal image. This result cannot be regarded as the candidate product has completed the flash test.
 
-### 附件
+### Accessories
 
-| 文件 | 用途 |
+| File | Purpose |
 |---|---|
-| `armbian-26.2.1-zero3w-v1.12-dhcpfix-20260929.img.xz` | 新候选镜像，用 Rufus / balenaEtcher / Armbian Imager 写入至少 8 GB 的卡 |
-| `sha256.txt` | 校验本版压缩镜像；不要混用旧版的校验值 |
-| `radxa-zero3w-image-guide-zh.md` | 首次登录、联网、换 WiFi、旧卡修复、供电与板卡批次说明 |
-| `image-verification-20260929.json` | 离线检查、来源、裸镜像/压缩文件 SHA256、逐文件差异及未实机测试标记 |
+| `armbian-26.2.1-zero3w-v1.12-dhcpfix-20260929.img.xz` | New candidate image, written to at least 8 GB card using Rufus / balenaEtcher / Armbian Imager |
+| `sha256.txt` | Verify this version of the compressed image; do not mix checksums from older versions |
+| `radxa-zero3w-image-guide-zh.md` | First login, networking, WiFi replacement, old card repair, power supply and board batch instructions |
+| `image-verification-20260929.json` | Offline inspection, source, bare image/compressed file SHA256, file-by-file differences and untested flags |
 
-压缩镜像大小：419,157,756 字节；SHA256：
+Compressed image size: 419,157,756 bytes; SHA256:
 
 ```text
 d7a4dc60a0c622786ae3eb03ebea2d5316d4cff44373945f4a61f44ac7019f63
 ```
 
-### 第一次登录与联网
+### First login and networking
 
-1. 校验下载文件后烧卡。USB 串口使用主板 **`5V IN / USB_OTG`（USB 2.0）口**，数据线连接电脑，由 USB 单独供电；不要与 HAT 输入叠加供电。USB 3.0 Host 是外设接口。
-2. 等启动后出现 COM 口，以 **115200 8N1** 打开。**首次账户是 `root / 1234`**，不是 duck。
-3. 完成 Armbian 首次登录向导（shell 可选 `bash`），向导才创建 `duck / duck1234` 并把 root 密码设为 `duck1234`。仍在 root 终端时立即执行 `passwd`、`passwd duck` 改掉两个默认密码。向导中断时可能处于中间状态，继续用已设置的 root 密码完成初始化。
-4. 按随附指南第 4 节配置自己的 WiFi。`wpa_supplicant` 负责认证，本版预置的 `/etc/systemd/network/25-wlan0.network` 由 `systemd-networkd` 申请 IPv4 地址。基础镜像没有 NetworkManager / `nmtui`。
-5. 检查 `wpa_state=COMPLETED`、IPv4 地址和默认路由后，再从同一可互通局域网使用 `ssh duck@主板IP`。首次 SSH 请核对主板本地显示的主机指纹。
+1. Burn the card after verifying the downloaded file. USB serial port using motherboard **`5V IN / USB_OTG`(USB 2.0) port**, the data cable is connected to the computer and powered by USB alone; do not superimpose power supply with HAT input. USB 3.0 Host is a peripheral interface.
+2. Wait until the COM port appears after startup. **115200 8N1** Open.**The first account is `root / 1234`**, not duck.
+3. Complete the Armbian first login wizard (shell optional `bash`), the wizard is created `duck / duck1234` and set the root password to `duck1234`. Execute immediately while still in the root terminal `passwd`, `passwd duck` Change two default passwords. The wizard may be in an intermediate state when interrupted and continue to complete the initialization with the root password that has been set.
+4. Configure your own WiFi as per section 4 of the accompanying guide.`wpa_supplicant` Responsible for authentication, preset in this version `/etc/systemd/network/25-wlan0.network` by `systemd-networkd` Apply for an IPv4 address. The base image does not have NetworkManager/ `nmtui`.
+5. Check `wpa_state=COMPLETED`, IPv4 address and default route, then use it from the same interoperable LAN `ssh duck@Motherboard IP`. When SSHing for the first time, please check the host fingerprint displayed locally on the motherboard.
 
-### 本次核验
+### This verification
 
-- 来源只使用原公开 `.img.xz`，SHA256 为 `4de8a355d3d9180e465af486c409e9b3e4ac82c0e241dc73d4fc0f0db7a67579`，没有使用带个人 WiFi 的镜像。
-- GPT 根分区从 32768 扇区开始。前 16 MiB 引导区域逐字节未变，内核、DTB、overlay 和账户库均未改。
-- 根分区只读 `e2fsck -f -n` 通过；挂载使用 `ro,noload` 做最终检查。文件内容、权限、属主和符号链接与原版比对，只涉及上面列出的三类变化。
-- root 初始密码匹配 `1234`，不匹配 `duck1234`；初始无 duck，保留原 Armbian 首次登录预设和流程。
-- 候选镜像不含 SSH 主机密钥；空 `machine-id` 与已启用的 `sshd-keygen.service` 使原系统在首次启动执行 `ssh-keygen -A`。已核实静态服务机制，实际首次启动仍待验证。
-- 没有 WiFi 认证文件、个人代理、authorized_keys、用户目录内容或 shell 历史。旧镜像主机私钥的完整内容也未残留在新裸镜像中。卡内联网命令通过 Bash 语法检查。
+- Only use the original public source `.img.xz`, SHA256 is `4de8a355d3d9180e465af486c409e9b3e4ac82c0e241dc73d4fc0f0db7a67579`, mirroring with personal WiFi is not used.
+- GPT root partition starts at sector 32768. The first 16 MiB of the boot area is unchanged byte by byte, and the kernel, DTB, overlay and account library are all unchanged.
+- Root partition read-only `e2fsck -f -n` passed; mounted for use `ro,noload` Do final inspection. File content, permissions, ownership and symbolic links are compared with the original version, only involving the three types of changes listed above.
+- root initial password match `1234`, does not match `duck1234`;Initially no duck, retain the original Armbian first login default and process.
+- Candidate image does not contain SSH host key; empty `machine-id` with enabled `sshd-keygen.service` Make the original system execute at first startup `ssh-keygen -A`. The static service mechanism has been verified, and the actual first startup still needs to be verified.
+- No WiFi authentication file, personal agent, authorized_keys, user directory contents, or shell history. The complete contents of the old mirror host's private key are not retained in the new bare mirror. Card intranet commands pass Bash syntax checking.
 
-完整数据以附件核验报告为准。离线校验不替代烧卡启动、SSH 密钥生成、实际无线连接或硬件验收。
+For complete data, please refer to the attached verification report. Offline verification does not replace flash boot, SSH key generation, actual wireless connection, or hardware acceptance.
 
-### 项目进度与来源
+### Project Progress and Sources
 
-主板上另行部署的调试台 0.15.4，曾在保持既有姿势的约 64 秒窗口中读到 14 颗各 3000/3000 有效状态，目标 50 Hz、实际约 46.87 Hz，窗口内无 timeout/checksum/ID 错误。其他时段仍有偶发缺应答；这不代表完整控制循环、IMU、带载动作或步态验收。摄像头目前仅官方 B1 确认出图。见[测试摘要](https://github.com/fanhao375/microduck-replica/blob/master/tools/radxa/50Hz%E4%BF%9D%E6%8C%81%E5%A7%BF%E5%8A%BF%E8%AF%BB%E7%8A%B6%E6%80%81-20260928.md)。
+The debugging station 0.15.4 separately deployed on the motherboard once read 14 3000/3000 valid states each in a window of about 64 seconds while maintaining the existing posture. The target is 50 Hz and the actual is about 46.87 Hz. There are no timeout/checksum/ID errors in the window. There will still be occasional lack of response during other periods; this does not represent complete control loop, IMU, load action or gait acceptance. The camera currently only has official B1 confirmed images. see[Test summary](https://github.com/fanhao375/microduck-replica/blob/master/tools/radxa/50Hz%E4%BF%9D%E6%8C%81%E5%A7%BF%E5%8A%BF%E8%AF%BB%E7%8A%B6%E6%80%81-20260928.md).
 
-底包来自 [Armbian](https://www.armbian.com/radxa-zero-3/)，引导来自瑞莎 [`u-boot-rk2410`](https://radxa-repo.github.io/bookworm/pool/main/u/u-boot-rk2410/)，遵循 GPL 及各软件自身许可。这是社区修改版，并非 Armbian 或瑞莎官方发布。[制卡脚本与指南](https://github.com/fanhao375/microduck-replica/tree/master/tools/radxa)。
+The bottom bag comes from [Armbian](https://www.armbian.com/radxa-zero-3/), guidance from Raisa [`u-boot-rk2410`](https://radxa-repo.github.io/bookworm/pool/main/u/u-boot-rk2410/), follow the GPL and each software's own license. This is a community modified version and not an official release from Armbian or Ryza.[Card Making Scripts and Guides](https://github.com/fanhao375/microduck-replica/tree/master/tools/radxa).

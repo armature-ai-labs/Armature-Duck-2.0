@@ -1,63 +1,63 @@
-# 上机分析脚本
+# Computer analysis script
 
-2026-10-12 夜第一台上机时用来定位问题的脚本（10-13 夜更新了录像服务）。走路的步态分析在电脑上跑，见 [`tools/gait-analysis/`](../../gait-analysis/)。都是**只读**的：只订阅 robotd 的状态、读日志，不发任何控制指令（`webpad_probe.py` 例外，它只发「不按键、摇杆归零」的空帧）。
-怎么用它们一步步找到「一接管就猛冲」的根因，见 [2026-10-12 夜上机记录](../../../docs/HD1910-20261012-夜-IMU校准与首次迈步.md)。
+Script used to locate the problem when the first computer went online on the night of 2026-10-12 (the recording service was updated on the night of 10-13). Walking gait analysis is run on the computer, see [`tools/gait-analysis/`](../../gait-analysis/). All**Read only**: Only subscribe to robotd status, read logs, and do not issue any control instructions (`webpad_probe.py` Exception, it only sends empty frames of "no button pressed, joystick returned to zero").
+How to use them to find the root cause of "rushing as soon as you take over" step by step, see [2026-10-12 Night flight record](../../../docs/HD1910-20261012-night-IMU-calibration-and-first-steps.md).
 
-脚本假定的环境：主板上跑 kissqy 的 R17（robotd 套接字 `/run/robotd.sock`），录像放在 `/home/duck/r17/rec/`，脚本放在 `/home/duck/tools/`。
+The environment assumed by the script: R17 running kissqy on the motherboard (robotd socket `/run/robotd.sock`), the video is placed in `/home/duck/r17/rec/`, the script is placed in `/home/duck/tools/`.
 
-## 先把数据录下来
+## Record the data first
 
-| 文件 | 在哪跑 | 干什么 |
+| File | Where to run | What to do |
 |---|---|---|
-| `duck_rec.py` | 主板 | 订阅 robotd 的 `robot.subscribe`，50 Hz 记关节角、目标、关节速度、IMU、安全状态、摇杆指令、策略状态，存 JSONL。`python3 duck_rec.py 秒数 输出文件`。追加写、**每秒写盘一次**；robotd 重启时记一行 `rec_error` 并自己重连 |
-| `duck_health_log.py` | 主板 | 每 0.5 秒记一次 `robotctl health --json`：舵机电压、最热舵机、CPU 温度和频率、WiFi 和蓝牙状态，存 CSV |
-| `duck-rec.service` | 主板 | 把上面两个做成开机自启，独立运行（不随 robotd 停），文件名带开机编号。放到 `/etc/systemd/system/`，`systemctl enable --now duck-rec` |
-| `duck_journal.py`、`duck-journal.service` | 主板 | 把本次开机的系统日志实时抄到卡上，每秒写盘（Armbian 的日志在内存里，掉电就没了）。跳过 robotd 启动时 IMU 稳定阶段的刷屏 |
+| `duck_rec.py` | Motherboard | Subscribe to robotd `robot.subscribe`, 50 Hz. Remember the joint angle, target, joint speed, IMU, safety status, joystick command, policy status, and save it in JSONL.`python3 duck_rec.py seconds Output file`. Write additionally,**Write to disk once per second**;Remember a line when robotd restarts `rec_error` and reconnect yourself |
+| `duck_health_log.py` | Motherboard | Count every 0.5 seconds `robotctl health --json`: Servo voltage, hottest servo, CPU temperature and frequency, WiFi and Bluetooth status, stored in CSV |
+| `duck-rec.service` | Motherboard | Make the above two to start automatically at boot, run independently (not stop with robotd), and have a boot number in the file name. put in `/etc/systemd/system/`, `systemctl enable --now duck-rec` |
+| `duck_journal.py`, `duck-journal.service` | Motherboard | Copy the system log of this startup to the card in real time and write to the disk every second (Armbian's log is in the memory and will be lost when the power is turned off). Skip the screen refresh during the IMU stabilization phase when robotd starts |
 
-两个 service 文件里写死了用户 `duck` 和 `/home/duck/...` 路径（我们自己做的卡）；kissqy 一键镜像的用户是 `radxa`，用之前改成 `/home/radxa/...`。
+Users are written into the two service files. `duck` and `/home/duck/...` Path (card made by ourselves); the user of kissqy one-click mirroring is `radxa`, change to `/home/radxa/...`.
 
-录像约 3 MB/分钟。文件名是 `run-日期-时间-b开机编号前6位.jsonl`：主板没有 RTC，每次开机时钟都会回拨，**按开机编号找文件**（`cut -c1-6 /proc/sys/kernel/random/boot_id`）。每秒写盘，突然掉电最多丢最后 1 秒，坏行下面的脚本都会跳过。
+Video recording is about 3 MB/minute. The file name is `run-Date-Time-b Before the boot number 6 Bit.jsonl`: The motherboard does not have RTC, and the clock will be dialed back every time it is turned on.**Find files by boot number**(`cut -c1-6 /proc/sys/kernel/random/boot_id`). The disk is written every second. If there is a sudden power failure, at most the last 1 second will be lost. The scripts under the bad lines will be skipped.
 
-## 出了问题怎么查
+## How to check if something goes wrong
 
-| 文件 | 回答什么问题 |
+| File | What question to answer? |
 |---|---|
-| `walk_now.py` | 最近一段模型接管（policy=walk）里，机身倾斜、角速度、腿目标偏离 HOME 多少、跟踪误差、摇杆指令 |
-| `walk_report.py` | 最近 N 分钟推了几次摇杆，每次两条腿有没有交替迈步（左右膝角差的摆幅和换腿次数），倒没倒 |
-| `failure_onset.py` | 从平稳到失控的转折点：腿目标第一次偏离 HOME 超过 15° 前后，逐帧看倾斜、重力、角速度、哪个关节先打满 |
-| `imu_consistency.py` | IMU 陀螺仪和重力方向是不是自洽（dg/dt = −ω×g）。吻合度接近 1 说明轴向、正负号没错；接近 −1 或别的轴组合更吻合，就是配反了 |
-| `vel_consistency.py` | 每个关节：角度差分（真实转速）和 robotd 报的速度比，查速度的正负号和比例 |
-| `imu_fault_ctx.py` | IMU 每次断线时，机器人在干什么（静止 / 回 HOME / 走路）、电压多少，用来区分接触不良、供电跌落、驱动时序 |
-| `webpad_probe.py` | 在主板本机测网页手柄那条路：webpad 冷启动多久、padd 能不能认到虚拟手柄 |
-| `crash_scan.py` | 每段录像的状态切换时间线、摇杆指令、最后几帧的安全状态；带上同一段的 health CSV 就同时看电压、温度。用来判断「整机掉电」前一刻在干什么 |
-| `judge_block.py` | **电脑上跑**。BNO085 陀螺融合上机用的停止规则：模型看到的姿态在直立走路时有没有「陀螺说没转、姿态却跳了 5° 以上」，按融合判定分硬 / 软 / 豁免；HOME 静站时融合跟芯片差多少。chip 模式下顺带给出芯片那一路的跳变数当基线。只用标准库。来龙去脉见 [10-15 记录](../../../docs/HD1910-20261015-IMU乱跳根因与陀螺融合上机.md) §5.5 |
-| `ab_blocks.py` | **电脑上跑**。几段录像分别数摔倒（`safety.fallen` 上升沿，3 s 内来回跳算一次）、推摇杆时间、每推杆分钟摔几次、芯片跳变、机身颤；标签以 chip / gyro 开头的两组加总，给出率比、95% 区间和 p 值。录像里实际是哪种模式它自己认，标签写反会报错 |
+| `walk_now.py` | In the latest model takeover (policy=walk), the body tilt, angular velocity, deviation of the leg target from HOME, tracking error, and joystick commands |
+| `walk_report.py` | I have pushed the joystick several times in the past N minutes. Each time, did the two legs take alternate steps (the swing amplitude of the left and right knee angle difference and the number of leg changes), but it did not fall down. |
+| `failure_onset.py` | The turning point from stable to out of control: Before and after the leg target deviates from HOME for the first time by more than 15°, look at the tilt, gravity, angular velocity, and which joint reaches full capacity first frame by frame. |
+| `imu_consistency.py` | Are the IMU gyroscope and gravity direction self-consistent (dg/dt = −ω×g). If the degree of agreement is close to 1, it means that the axial direction and the sign are correct; if it is close to −1 or other axis combinations are more consistent, it means that the matching is incorrect. |
+| `vel_consistency.py` | Each joint: angle difference (real rotation speed) and speed ratio reported by robotd, check the sign and ratio of the speed |
+| `imu_fault_ctx.py` | Every time the IMU is disconnected, what is the robot doing (stationary/returning to HOME/walking) and the voltage, used to distinguish poor contact, power supply drop, and drive timing |
+| `webpad_probe.py` | Test the web controller path on the motherboard: how long does it take for the webpad to be cold-started, and whether padd can recognize the virtual controller? |
+| `crash_scan.py` | The status switching timeline, joystick instructions, and safety status of the last few frames of each video segment; bring the health CSV of the same segment to view the voltage and temperature at the same time. Used to determine what was being done just before "the whole machine lost power" |
+| `judge_block.py` | **Run on computer**. BNO085 gyro fusion on-machine stopping rules: Does the posture seen by the model have "the gyro says it has not turned, but the posture jumps more than 5°" when walking upright? It is divided into hard/soft/exempt according to the fusion judgment; HOME How different is the fusion compared to the chip when standing still? In chip mode, the number of transitions of the chip is given as the baseline. Only use the standard library. See you in context [10-15 records](../../../docs/HD1910-20261015-IMU-jitter-root-cause-and-gyro-fusion-hardware-test.md) §5.5 |
+| `ab_blocks.py` | **Run on computer**. Several videos count the falls (`safety.fallen` rising edge (one jump back and forth within 3 s), rocker push time, number of stick drops per push minute, chip jump, body vibration; the two groups whose labels start with chip / gyro are summed to give the rate ratio, 95% interval and p value. It recognizes which mode is actually in the video. If the label is written incorrectly, an error will be reported. |
 
-## IMU 校准（今晚手动做的流程）
+## IMU calibration (manual process tonight)
 
-**第一步：方向检查**（第一次装 IMU、拆下来重装以后做）
+**Step 1: Direction Check**(First time installing IMU, disassembling and reinstalling it will be done later)
 
-鸭子扶竖直，往前、后、左（鸭子自己的左边）、右各倾斜约 20°，每个方向停 3 秒、回正。然后：
+Hold the duck upright, tilt it forward, backward, left (the duck's own left), and right by about 20°, stop for 3 seconds in each direction, and then return to straight. Then:
 
 ```
-python3 imu_tilt_check.py 120        # 最近 120 秒，每 0.5 s 一行，偏离起点超过 8° 的标 ←
+python3 imu_tilt_check.py 120        # Recently 120 seconds, every 0.5 s One line, deviating from the starting point by more than 8° the mark ←
 ```
 
-四段读数应该依次是「前倾 +」「前倾 −（后仰）」「右倾 −（左倾）」「右倾 +」，陀螺仪转动方向也要跟着对上。有一段符号反了，就是安装方向的轴配错了。
+The four-segment readings should be "forward +", "forward − (back)", "right − (left)" and "right +", and the gyroscope rotation direction should also be aligned accordingly. There is a section where the symbols are reversed, which means the axis in the installation direction is mismatched.
 
-**第二步：零点校准**（摔狠了、碰过 IMU、换过线以后做）
+**Step 2: Zero point calibration**(Do this after a hard fall, touching the IMU, and changing the cable)
 
-模型训练时，鸭子站官方 HOME 姿势、脚平踩地面，**机身是水平的**（MJCF 的 `STAND` 关键帧，机身四元数是单位四元数，IMU 读 0°）。所以真机站 HOME，IMU 也应该读接近 0°；差多少，就是 IMU 模块装歪了多少。膝盖塌一点也没关系，下面按真实关节角算。
+During model training, the duck stands in the official HOME posture with its feet flat on the ground.**The fuselage is horizontal**(MJCF’s `STAND` Keyframe, the body quaternion is the unit quaternion, the IMU reads 0°). Therefore, the HOME and IMU of the real machine station should also read close to 0°; the difference is how much the IMU module is installed crookedly. It doesn't matter if the knee collapses a little, the calculation below is based on the real joint angle.
 
-1. 鸭子放平地，按 Start 站到 HOME，手拿开，静止 3 秒；
-2. 主板：`python3 capture_home.py home-capture.json`（取最后 100 帧的平均关节角和重力）；
-3. 把 JSON 拷到装了 mujoco 和官方 `microduck_rl` 的电脑上：
+1. Place the duck on the ground, press Start to stand at HOME, take your hands away, and stay still for 3 seconds;
+2. Mainboard:`python3 capture_home.py home-capture.json`(Take the average joint angle and gravity of the last 100 frames);
+3. Copy JSON until mujoco and official are installed `microduck_rl` On the computer:
    `python sim_home_tilt.py <microduck_rl>/src/mjlab_microduck/robot/microduck/scene_backlash.xml home-capture.json`
-   输出「按真机关节角，机身应该前倾多少」和「IMU 安装偏差（实测 − 应有）」；
-4. `python imu_mount_fix.py <前倾偏差> <右倾偏差> <当前安装四元数 w x y z>` 算出新的安装四元数；
-5. 鸭子**卸力**以后，备份 `/etc/robot/feetech-ft5/hd1910-calibration.toml`，把 `["imu_mounts"."bno08x"]` 下的 `"quat"` 换成新值，`sudo systemctl restart robotd`；
-6. 再站一次 HOME，重复 2～3，偏差应在 1° 以内。
+   Output "how much the fuselage should tilt forward according to the real machine joint angle" and "IMU installation deviation (actual measurement − should be)";
+4. `python imu_mount_fix.py <Forward deviation> <Right deviation> <Quaternion currently installed w x y z>` Calculate the new installation quaternion;
+5. duck**Relief**Later, backup `/etc/robot/feetech-ft5/hd1910-calibration.toml`, put `["imu_mounts"."bno08x"]` Down `"quat"` Replace with new value,`sudo systemctl restart robotd`;
+6. Stand HOME again and repeat 2 to 3. The deviation should be within 1°.
 
-2026-10-12 第一台：两种站姿算出的偏差是前倾 8.2° / 8.9°、右倾 1.7° / 1.8°，补 8.54° / 1.78° 后，复测剩 −0.55° / −0.47°。写进去的四元数是 `[0.454164155, 0.544101455, 0.527409117, 0.468538313]`（当时用两组数据做最小二乘，`imu_mount_fix.py 8.54 1.78` 算出的值与它差不到 0.01°）。
+2026-10-12 First station: The calculated deviations of the two stances are 8.2° / 8.9° for forward tilt and 1.7° / 1.8° for right tilt. After adding 8.54° / 1.78°, the remaining deviation after re-measurement is −0.55° / −0.47°. The quaternion written in is `[0.454164155, 0.544101455, 0.527409117, 0.468538313]`(At that time, two sets of data were used for least squares,`imu_mount_fix.py 8.54 1.78` The calculated value is within 0.01°).
 
-以后要把这套做成按钮式的手动校准工具（不自动改，每次校准都记日志），见上机记录的「下一步」。
+In the future, this set will be made into a push-button manual calibration tool (no automatic changes, and a log will be recorded for each calibration). See the "Next Step" of the computer record.

@@ -1,86 +1,86 @@
-# 网页动作录制与回放：第一版设计
+# Web page action recording and playback: first version design
 
-日期：2026-10-24。最新状态（2026-10-25）：已按用户授权实现并部署到当前鸭子原控制网址；软件检查与部署回读通过，真机动作效果待用户试用。
+Date: 2026-10-24. Latest status (2026-10-25): It has been implemented and deployed to the current duck original control website according to user authorization; the software check and deployment readback passed, and the real machine action effects are waiting for users to try.
 
-2026-10-25 复核：网页录制回放仍未实现。下文声音路线描述的是写稿时状态；后续独立的 R3 复读及坐立语音服务已在当前鸭子验证，见[语音服务](../../../software/duck-echo/README.md)。用户本次又提出将新功能、模型动作和已保存回放绑定到手柄，属于在原首版之外的扩展方向，已汇入[软件功能与升级总账](../../软件功能与升级总账.md)，未在此暗中扩大首版实现范围。
+2026-10-25 Review: Web page recording and playback has not yet been implemented. The sound route below describes the status when writing the manuscript; the subsequent independent R3 repeat and sit-to-stand voice services have been verified in the current duck, see[Voice service](../../../software/duck-echo/README.md). This time, the user proposed binding new functions, model actions and saved replays to the handle, which is an expansion direction beyond the original first version and has been imported.[Software Functions and Upgraded General Ledger](../../software-features-and-upgrades.md), the first version implementation scope is not implicitly expanded here.
 
-2026-10-25 后续实现：上述“仍未实现”为当天较早盘点的历史状态，现已由 c18783c 实现并部署。完整范围、测试和备份见[本轮验收](../verification/2026-10-25-web-motion-studio.md)。首版接受摇杆、头/身体/嘴和已知叫声，并可记录灵动生成的目标；模型技能无法可靠确认结束，因此在录制时明确拒绝，不声称已经实现下文设想的技能等待/取消。已保存回放的手柄或语音绑定尚未实现；仍不录音视频、不保证精确空间路线。
+2026-10-25 Subsequent implementation: The above "not yet implemented" is the historical status of the inventory earlier that day, which has been implemented and deployed by c18783c. For full scope, testing and backups see[This round of acceptance](../verification/2026-10-25-web-motion-studio.md). The first version accepts joysticks, head/body/mouth, and known calls, and can record dynamically generated targets; the model skill cannot reliably confirm the end, so it is explicitly rejected at the time of recording, and does not claim to have achieved the skill waiting/cancellation envisioned below. Controller or voice binding for saved playback has not yet been implemented; video recording is still not available, and precise spatial routing is not guaranteed.
 
-## 用户已经确定的范围
+## The range that the user has determined
 
-- 从网页点击开始录制，使用现有网页遥控与虚拟摇杆操作，不依赖实体手柄按键映射。
-- 包括前进、后退、转弯，记录网页操作对应的速度、方向和持续时间，再按时间回放。
-- 可以停止录制、命名保存，随后选择记录重复播放。
-- 声音录制、声音触发动作、模仿声音是后续独立阶段，本次不一起实现。
+- Start recording by clicking on the web page, using existing web page remote control and virtual joystick operation, without relying on physical controller button mapping.
+- Including forward, backward, and turning, record the speed, direction and duration corresponding to the web page operation, and then play it back according to time.
+- You can stop recording, save it with a name, and then select the record to repeat.
+- Sound recording, sound triggering actions, and sound imitation are subsequent independent stages and will not be implemented together this time.
 
-## 方案选择
+## Solution selection
 
-推荐录制经过现有权限与状态检查、实际获准发送的网页控制指令，加上相对时间。回放也经过同样的检查，并保留主程序负责平衡和关节控制的方式。
+It is recommended to record the web control instructions that have been checked by existing permissions and status and are actually allowed to be sent, plus the relative time. Playback is also checked the same way and retains the way the main program takes care of balance and joint control.
 
-另一种方案是采集全部关节角度，再直接复现关节轨迹。它适合以后单独研究手扶示教，但需要处理站立平衡、接触地面和关节上力，不能当成本次网页指令录制的替代实现。
+Another solution is to collect all joint angles and then directly reproduce the joint trajectories. It is suitable for independent research on hand-held teaching in the future, but it needs to deal with standing balance, ground contact and joint force, and cannot be used as an alternative implementation for this web page command recording.
 
-本功能重复的是控制指令与节奏，不保证相同脚步、落脚位置或空间路线。起始姿态、地面和打滑都会改变实际运动；不使用“原路返回”或“精确轨迹回放”字样。
+This function repeats the control instructions and rhythm, and does not guarantee the same steps, footing positions or spatial routes. Starting attitude, ground, and slip all change the actual motion; the words "Return" or "Exact Trajectory Replay" are not used.
 
-## 网页使用流程
+## Web page usage process
 
-在现有遥控卡内增加“动作录制”区域，靠近站、走、坐按钮，不新增实体手柄绑定。
+Add an "action recording" area to the existing remote control card, close to the stand, walk, and sit buttons, without adding a new physical handle binding.
 
-1. 用户按原流程让鸭子站稳。录制按钮本身不触发站立、上力或开始走。
-2. 点击“开始录制”，显示红色录制状态、已录时长和“暂停录制／结束录制”。
-3. 操作现有网页摇杆、头部／身体模式、张嘴、叫声及已支持的动作。界面中的校准、设置修改、模型更换不属于动作记录。
-4. 点击“暂停录制”时停止连续运动并回中，暂停的等待时间不进入成片；继续后从新操作开始，不延续暂停前按住的摇杆。
-5. 点击“结束录制”，停止连续运动，输入名字，保存。没有有效动作时说明原因，不生成空记录。
-6. 从记录列表选择一条，查看名称、时长及所需模型／功能，选择播放 1、3 或 5 次，默认 1 次。
-7. 明确点击“开始回放”。显示进度、当前步骤、剩余次数以及“暂停回放／停止回放”，顶部急停仍可用。
+1. The user follows the original process to let the duck stand firm. The record button itself does not trigger standing, powering up, or starting to walk.
+2. Click "Start Recording" to display the red recording status, recorded duration and "Pause Recording/End Recording".
+3. Operate existing web joysticks, head/body modes, mouth opening, shouting, and supported actions. Calibration, setting modification, and model replacement in the interface are not action records.
+4. When you click "Pause Recording", the continuous motion will stop and return to the center. The waiting time of the pause will not be entered into the film; after continuing, the operation will start again, and the joystick pressed before the pause will not be continued.
+5. Click "End Recording" to stop continuous motion, enter a name, and save. If there is no valid action, explain the reason and do not generate an empty record.
+6. Select one from the record list, view the name, duration and required model/function, choose to play 1, 3 or 5 times, the default is 1 time.
+7. Explicitly click "Start Playback". Displays the progress, current step, remaining times and "pause playback/stop playback", and the top emergency stop is still available.
 
-记录可重命名、删除。第一版不做剪辑、拼接、倍速、导入文件或无限循环。
+Records can be renamed and deleted. The first version does not do editing, splicing, speed doubling, importing files or infinite looping.
 
-## 录制内容与起始条件
+## Recording content and starting conditions
 
-- 记录服务端接受的网页控制事件及单调时钟时间，不抓浏览器键盘原始事件，也不把全部 JSON-RPC 当成可回放内容。
-- 连续通道记录经过限制后的速度／角速度、头部、身体、嘴部意图和停止边界。将模式变化显式保存，不依赖回放前页面的摇杆模式。
-- 动作和技能记录已知动作标识与生命周期；叫声记录已知声音标识。不得把任意方法名、文件路径或程序写进记录。
-- 站起来、开始走、坐下是用户在录制前手动完成的状态准备，第一版不将这些切换作为回放步骤。操作中改变这些准备状态、卸力、进入校准或更换模型时，结束当前录制／回放并显示原因。
-- 若内容需要行走策略，录制和回放前均要求鸭子已经具备“准备好走”的状态。检查实时状态、当前模型和速度限制，不用录制文件里的旧状态代替检查。
-- 实体手柄连接时沿用现有网页遥控互斥规则；网页摇杆不可用就不能开始本次网页录制，并解释原因。
-- 保存必要的模型／配置指纹。相关模型或控制配置不匹配时拒绝回放，提示重新录制，避免同一标识变成另一动作。
+- Record the web page control events and monotonic clock time accepted by the server, do not capture the browser keyboard original events, and do not treat all JSON-RPC as replayable content.
+- Continuous channels record constrained speed/angular velocity, head, body, mouth intent and stop boundaries. Explicitly save mode changes, independent of the joystick mode of the page before playback.
+- Actions and skills record known action identifiers and life cycles; calls record known sound identifiers. No arbitrary method names, file paths, or procedures may be written into the record.
+- Standing up, starting to walk, and sitting down are state preparations completed manually by the user before recording. The first version does not treat these switches as playback steps. When changing these preparation states, unloading force, entering calibration or changing models during operation, the current recording/playback will be ended and the reason will be displayed.
+- If the content requires a walking policy, the duck must be in a "ready to walk" state before recording and playback. Check the real-time status, current model and speed limit, instead of checking the old status in the recorded file.
+- When the physical controller is connected, the existing web remote control mutual exclusion rules will be used; if the web joystick is unavailable, the web recording cannot be started, and the reason will be explained.
+- Save necessary model/configuration fingerprints. If the relevant models or control configurations do not match, playback will be refused and a re-recording will be prompted to prevent the same logo from becoming another action.
 
-## 暂停、停止和执行边界
+## Pause, Stop and Execution Boundaries
 
-- 回放暂停时停止行走、清除持续的头／身体／嘴部控制，不再发出后续步骤；时间轴停在当前位置。继续由用户明确点击，并重新检查状态。
-- 已触发的踢腿、翻滚等技能不能靠停止发送指令假定已经物理停止。需要检查运行端是否支持取消；不支持时，普通暂停在当前技能结束处生效，界面显示“等待当前技能结束”。急停始终走原有卸力通道。
-- “停止回放”取消余下步骤和后续循环，并停止连续控制。不能将急停或普通停止包装成后台继续执行。
-- 同一时刻只有一个录制或回放会话。回放期间禁用相冲突的普通控制；手动接管先终止回放再接受新控制。
-- 切页、滚出控制区、标签页隐藏、窗口失焦、连接丢失、控制权变化、异常状态或急停，均终止录制／回放。恢复连接不会自动续播。
-- 服务端执行时间轴，并要求当前网页每 100 毫秒发送有效存活信号。超过 500 毫秒没有信号必须停止，不能由服务端无限续发速度而绕开现有 deadman。
-- 不为了回放绕过现有低电压、舵机故障、IMU 状态或模型就绪检查。
-- 每轮结尾停止连续运动、退出身体锁存并合嘴；下一轮重新核对状态后才开始。不会自动重新上力。
+- Stop walking when playback is paused, clear ongoing head/body/mouth control, and no longer issue subsequent steps; the timeline stops at the current position. Continue to be explicitly clicked by the user and recheck the status.
+- Triggered kicking, rolling and other skills cannot be sent by stopping and it is assumed that they have stopped physically. You need to check whether the running end supports cancellation; if not, the normal pause will take effect at the end of the current skill, and the interface will display "Waiting for the end of the current skill". Always use the original unloading channel for emergency stops.
+- "Stop Playback" cancels the remaining steps and subsequent loops and stops continuous control. Emergency stop or normal stop cannot be packaged to continue execution in the background.
+- There is only one recording or playback session at the same time. Disable conflicting normal controls during playback; manual takeover terminates playback before accepting new controls.
+- Recording/playback will be terminated by page cutting, rolling out of the control area, tab hiding, window out of focus, connection loss, change of control, abnormal status or emergency stop. Restoring the connection will not automatically renew the broadcast.
+- The server executes the timeline and requires the current web page to send a valid survival signal every 100 milliseconds. If there is no signal for more than 500 milliseconds, it must be stopped. The server cannot bypass the existing deadman by continuing the speed indefinitely.
+- Do not bypass existing low voltage, servo failure, IMU status or model readiness checks for playback.
+- At the end of each round, stop continuous movement, exit the body lock and close your mouth; the next round will start after re-checking the status. Will not automatically re-engage.
 
-## 数据和模块边界
+## Data and module boundaries
 
-- 录制、文件校验和时间轴执行使用独立模块；通过 PadOps 的已授权控制入口交互，不向已经很大的网页或 pad_drive.py 中堆完整实现。
-- 保存文件采用版本化数据结构：标识、名称、创建时间、有效时长、起始要求、配置指纹和白名单事件列表。
-- 存入 Studio 的 state 目录，不修改镜像默认动作。文件使用原子替换，并限制数量、时长、名称、文件大小、事件数量及参数范围。
-- 第一版上限：单条 60 秒，最多 20 条，重复最多 5 次。名称不超过 32 个字符，单个文件不超过 1 MiB、6,000 个事件；拒绝非有限数字、逆序时间和未知事件。达到时长或事件上限时自动结束为待保存草稿；保存失败不显示成功。
-- 不记录摄像头视频或麦克风音频。功能和摄像头预览可同时使用，但各自管理资源。
-- 数据保存在板端；网页不是后台独立运行的机器人任务调度器。未保存草稿在服务重启后不保证保留，界面明确显示“尚未保存”。
+- Recording, file verification, and timeline execution use separate modules; interact through PadOps' authorized control portal and do not add full implementation to already large web pages or heaps in pad_drive.py.
+- The saved file uses a versioned data structure: identification, name, creation time, validity period, starting requirements, configuration fingerprint and whitelist event list.
+- Save to the state directory of Studio and do not modify the default action of the image. Files use atomic replacement and limit the number, duration, name, file size, number of events, and parameter range.
+- The upper limit of the first version: 60 seconds for a single line, up to 20 lines, and repeated up to 5 times. Names cannot exceed 32 characters, individual files cannot exceed 1 MiB, 6,000 events; non-finite numbers, reverse time, and unknown events are rejected. When the duration or event limit is reached, it will automatically end as a draft to be saved; failure to save will not show success.
+- Do not record camera video or microphone audio. Features and camera preview can be used simultaneously but manage resources independently.
+- Data is saved on the board; the web page is not a robot task scheduler that runs independently in the background. Unsaved drafts are not guaranteed to be retained after the service is restarted, and the interface clearly displays "Not Saved".
 
-## 验证与交付
+## Verification and Delivery
 
-纯逻辑测试覆盖时间顺序、暂停去除等待、连续通道重建、循环结束回中、文件损坏／越界参数拒绝、配置不匹配及并发会话互斥。
+Purely logical tests covering chronological order, pause removal waiting, continuous channel rebuilding, end-of-loop re-centering, file corruption/out-of-bounds parameter rejection, configuration mismatch, and concurrent session mutual exclusion.
 
-使用假 robotd 检查实际发出的意图和顺序，并验证断线、迟到事件、接管、急停、后台和刷新不会续播。不能仅根据按钮变色判定回放成功。
+Use fake robotd to check the actual emitted intent and order, and verify that disconnects, late events, takeovers, emergency stops, backgrounds, and refreshes do not resume. Successful playback cannot be determined based solely on the color change of the button.
 
-浏览器检查桌面和 320／390px 窄屏的录制、保存、命名、回放、暂停、停止、有限循环和删除流程，以及录制栏不影响原有遥控与摄像头布局。
+The browser checks the recording, saving, naming, playback, pause, stop, limited loop and deletion processes of the desktop and 320/390px narrow screen, and the recording bar does not affect the original remote control and camera layout.
 
-首先完成本地模拟和回归。真实鸭子验收单独进行，从短时间、低速片段开始，记录运动偏差与取消技能的真实行为；本地通过不等于板端验证完成。不自动重刷镜像或部署。
+Complete local simulation and regression first. The real duck acceptance is carried out separately, starting from short-term, low-speed clips to record the real behavior of movement deviation and cancellation of skills; local pass does not mean board end verification is completed. Does not automatically re-image or deploy.
 
-## 后续声音互动路线
+## Follow-up voice interaction route
 
-现有工程有声卡初始化、板载麦克风输入路由和叫声播放基础；Studio 尚没有用户录音、声音学习或声音触发动作功能，真实麦克风采集也尚未在本任务中验证。
+The existing project has sound card initialization, onboard microphone input routing and call playback basics; Studio does not yet have user recording, voice learning or voice triggered action functions, and real microphone collection has not yet been verified in this task.
 
-先做手动录音与试听，确认板载麦克风和喇叭链路；再做“鹦鹉学舌”：录一句、播放原声或变声，并配合嘴部动作。随后研究指定口令或声音与已保存动作绑定，加入未知声音拒绝、触发间隔和扬声器回声抑制，并在舵机噪声中实测误触发。
+First do manual recording and audition, confirm the onboard microphone and speaker links; then do "parroting": record a sentence, play the original sound or change the voice, and match the mouth movements. Then we studied the binding of specified passwords or sounds to saved actions, added unknown sound rejection, trigger interval and speaker echo suppression, and measured false triggers in the servo noise.
 
-“重复播放刚听见的话”和“克隆音色生成新的话”是不同功能，不能把前者演示宣称为后者。声音识别只产生动作请求，必须继续经过同一套就绪与停止检查；听见声音不直接绕过控制权启动行走。
+"Repeat the words you just heard" and "Clone the sound to generate new words" are different functions, and the former demonstration cannot be claimed as the latter. Sound recognition only generates action requests and must continue to go through the same set of ready and stop checks; hearing the sound does not directly bypass the control and start walking.
 
-声音阶段技术参考：[ALSA 官方录音与播放测试](https://wiki.alsa-project.org/wiki/SoundcardTesting)、[TensorFlow 官方关键词识别示例](https://www.tensorflow.org/tutorials/audio/simple_audio)。这些只支持可行性研究，不证明当前鸭子已完成采集或识别。
+Sound stage technical reference:[ALSA official recording and playback test](https://wiki.alsa-project.org/wiki/SoundcardTesting), [TensorFlow official keyword identification example](https://www.tensorflow.org/tutorials/audio/simple_audio). These only support feasibility studies and do not prove that collection or identification of current ducks has been completed.

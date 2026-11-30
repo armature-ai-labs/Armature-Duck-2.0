@@ -85,7 +85,7 @@ class TrackingController:
         self.lock = threading.Lock()
         self.tail = deque(maxlen=240)
         self.centers = {}
-        self.state = {'active': False, 'phase': 'idle', 'message': '选择关节，先做原参数基线测试'}
+        self.state = {'active': False, 'phase': 'idle', 'message': 'Select the joint and do a baseline test of the original parameters first'}
 
     def check_running(self):
         probe.require(not self.stop_event.is_set(), 'operator stopped the trial')
@@ -96,22 +96,22 @@ class TrackingController:
     def validate(self, args):
         ids = args.get('ids')
         if not isinstance(ids, list) or not ids or any(type(i) is not int or i not in probe.LEG_IDS for i in ids):
-            raise Refused('请选择有效的腿部关节')
+            raise Refused('Please select a valid leg joint')
         if len(ids) != len(set(ids)):
-            raise Refused('关节不能重复')
+            raise Refused('Joints cannot be repeated')
         amplitude = args.get('amplitude_deg', 3)
         if type(amplitude) not in (int, float) or not math.isfinite(amplitude) or not 1 <= amplitude <= 5:
-            raise Refused('测试幅度须为 1–5°')
+            raise Refused('The test amplitude must be 1–5°')
         if args.get('supported') is not True:
-            raise Refused('先确认躯干已架稳、双腿活动范围无遮挡')
+            raise Refused('First make sure that the torso is stable and the range of movement of the legs is unobstructed.')
         kp, kd = args.get('kp'), args.get('kd')
         for value, low, high, name in ((kp, 1, 32, 'P'), (kd, 0, 64, 'D')):
             if value is not None and (type(value) is not int or not low <= value <= high):
-                raise Refused(f'{name} 参数须为 {low}–{high} 的整数')
+                raise Refused(f'{name} The parameter must be {low}–{high} integer of')
         if (kp is not None or kd is not None) and len(ids) != 1:
-            raise Refused('改 P/D 时每次只测一个关节')
+            raise Refused('Change P/D Only measure one joint at a time')
         if type(args.get('pairs', False)) is not bool:
-            raise Refused('双腿配合选项无效')
+            raise Refused('Leg coordination option is invalid')
         return SimpleNamespace(ids=ids, amplitude_deg=amplitude, kp=kp, kd=kd, pairs=args.get('pairs', False))
 
     def start(self, args, owner):
@@ -120,15 +120,15 @@ class TrackingController:
         try:
             raw = self.calibration.read_bytes()
         except OSError as error:
-            raise Refused('无法读取主程序的舵机标定，请先完成标定并检查配置') from error
+            raise Refused('Unable to read the servo calibration of the main program, please complete the calibration first and check the configuration') from error
         calibration = tomllib.loads(raw.decode())
         with self.session._cv:
             if self.active or self.session._inflight or self.session._busy_locked():
-                raise Refused('请先停止动作、灵动、校准和其他舵机操作')
+                raise Refused('Please stop movement, agility, calibration and other servo operations first')
             if self.session.state != 'open' or self.session.closing:
-                raise Refused('请先接管舵机总线')
+                raise Refused('Please take over the servo bus first')
             if not self.session.ops.calib_lock.acquire(blocking=False):
-                raise Refused('舵机总线正在执行其他操作')
+                raise Refused('The servo bus is performing other operations')
             token = None
             try:
                 token = self.session.op_begin('tracking')
@@ -141,7 +141,7 @@ class TrackingController:
                     self.tail.clear()
                     self.centers.clear()
                     self.state = {'active': True, 'phase': 'preflight', 'run_id': run_id,
-                                  'message': '检查扭矩、标定和整段动作范围', 'sim': self.session.sim}
+                                  'message': 'Check torque, calibration and full range of motion', 'sim': self.session.sim}
                 self.thread = threading.Thread(target=self._worker,
                                                args=(options, calibration, raw, run_id, token),
                                                name='leg-tracking', daemon=True)
@@ -168,7 +168,7 @@ class TrackingController:
                             self.centers[row['id']] = (row['center'], row['joint']['direction'])
                         elif row['type'] == 'stage':
                             self.state.update(phase='running', stage=row['stage'], ids=row['ids'],
-                                              message='慢动作跟踪测试进行中')
+                                              message='Slow motion tracking test in progress')
                         elif row['type'] == 'sample':
                             center, direction = self.centers[row['id']]
                             self.tail.append({'id': row['id'], 'stage': row['stage'], 't': row['at'],
@@ -194,19 +194,19 @@ class TrackingController:
                     self.state['report'] = report
             with self.lock:
                 self.state.update(phase='completed' if result['completed'] else 'stopped', result=result,
-                                  message='测试完成，已卸力并恢复原 P/D' if result['completed']
-                                  else '测试已停止，请查看停止原因和恢复结果')
+                                  message='The test is completed, the force has been removed and the original state has been restored. P/D' if result['completed']
+                                  else 'The test has stopped, please check the reason for the stop and the recovery results')
         except Exception as error:
             with self.lock:
                 self.state.update(phase='error', message=str(error))
-            self.session.log.error('关节跟踪测试出错', cat='总线', raw=f'{type(error).__name__}: {error}')
+            self.session.log.error('Error in joint tracking test', cat='Bus', raw=f'{type(error).__name__}: {error}')
         finally:
             # Refresh cached torque/gains before exposing the bus to other controls.
             try:
                 self.session._read_torque()
                 self.session.refresh_static(options.ids)
             except Exception as error:
-                self.session.log.warn('测试后状态回读失败', cat='总线', raw=str(error))
+                self.session.log.warn('Status readback failed after test', cat='Bus', raw=str(error))
             self.session.latched = True
             self.session.ops.calib_lock.release()
             with self.session._cv:
@@ -235,15 +235,15 @@ class TrackingController:
 
     def export_path(self, run_id, kind):
         if not isinstance(run_id, str) or not re.fullmatch('[0-9a-f]{32}', run_id):
-            raise Refused('记录编号无效')
+            raise Refused('Invalid record number')
         suffix = {'capture': '.jsonl', 'report': '.report.json'}.get(kind)
         if suffix is None:
-            raise Refused('导出类型无效')
+            raise Refused('Invalid export type')
         if self.active and self.state.get('run_id') == run_id:
-            raise Refused('请等待测试停止、记录写完后再导出')
+            raise Refused('Please wait for the test to stop and the record to be written before exporting.')
         path = self.directory / (run_id + suffix)
         if not path.is_file():
-            raise Refused('记录尚未生成')
+            raise Refused('The record has not been generated yet')
         return path
 
     def handle(self, args, owner):
@@ -257,7 +257,7 @@ class TrackingController:
             return {'stopping': True}
         if op == 'load':
             return json.loads(self.export_path(args.get('run_id'), 'report').read_text())
-        raise Refused('未知的关节调试操作')
+        raise Refused('Unknown joint debugging operation')
 
     def disconnect(self, owner):
         if owner == self.owner:
@@ -268,5 +268,5 @@ class TrackingController:
         if self.thread:
             self.thread.join(timeout=10)
             if self.thread.is_alive():
-                self.session.relax_all('停止关节跟踪测试')
-                raise RuntimeError('关节调试尚未退出，不能关闭总线')
+                self.session.relax_all('Stop joint tracking test')
+                raise RuntimeError('Joint debugging has not exited and the bus cannot be closed.')

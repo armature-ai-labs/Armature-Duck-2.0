@@ -1,1 +1,1 @@
-# sudoers.d 里的文件必须由 root 拥有，权限为 0440。
+# sudoers.d The files in must be root Owned, permissions are 0440.

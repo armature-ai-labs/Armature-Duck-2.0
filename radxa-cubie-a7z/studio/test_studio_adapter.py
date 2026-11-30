@@ -91,7 +91,7 @@ class AdapterTests(unittest.TestCase):
             deadline = time.monotonic() + 1
             while ops._status_error is None and time.monotonic() < deadline:
                 time.sleep(.01)
-            self.assertEqual(ops._status_error, '这只鸭子没配 configd')
+            self.assertEqual(ops._status_error, 'This duck is not worthy configd')
             self.assertIsNone(ops._worker_error)
             self.assertTrue(ops._worker.is_alive())
             self.assertEqual(ops._pad_attached(time.monotonic()), (False, None))

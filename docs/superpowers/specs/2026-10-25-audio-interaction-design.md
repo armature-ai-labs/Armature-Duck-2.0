@@ -1,23 +1,23 @@
-# 连续语音与音乐互动
+# Continuous voice and music interaction
 
-用户已确定：R3 单击开启语音、再次单击关闭；声音来自旁边手机或音箱；听音乐时以小幅头部和身体动作响应，提问“感觉怎么样”“喜欢这种歌吗”时按音乐感觉发出不同叫声。沿用板载麦克风、本地识别、现有网页和 SSH 软件更新。
+The user has confirmed: R3 clicks to turn on the voice, and clicks again to turn it off; the sound comes from a nearby mobile phone or speaker; when listening to music, it responds with small head and body movements, and when asked "How do you feel?" and "Do you like this kind of song?" it makes different sounds according to the feeling of the music. Inherited onboard microphone, local recognition, existing web pages and SSH software updates.
 
-## 第一交付：R3 连续语音
+## First Delivery: R3 Continuous Voice
 
-开启后共享一条有界麦克风流，停顿自动分句，每句最长 10 秒；关闭、Select、手柄失联、输入丢帧与服务退出都取消未执行的识别和播放。忽略键重复，启动时已按住 R3 必须先松开。保留坐下/站起口令。按用户后续明确要求，R3或网页实际开启时短叫一次，默认日常模式不再播放用户原话；已识别的动作和音乐问题使用鸭子的原生叫声回应。录音复读是独立功能，保留显式 echo 配置及 CLI record，单独按键留待之后决定。播放自身声音时暂停收音处理并留尾音间隔，防止自我复读。默认使用单击模式，保留显式 hold 配置用于回退。无音频留盘，无云服务。
+After turning on, a bounded microphone stream is shared, and the pause is automatically divided into sentences. Each sentence can be up to 10 seconds; closing, Select, controller loss, input frame loss, and service exit all cancel unexecuted recognition and playback. Key duplication is ignored, R3 already held down when starting must be released first. Keep the sit/stand command. According to the user's subsequent explicit request, R3 or the web page will make a short call when it is actually opened. The default daily mode will no longer play the user's original words; the identified actions and music problems will be responded to using the duck's native call. Recording replay is an independent function. Explicit echo configuration and CLI record are retained, and individual keystrokes are left to be decided later. When playing your own voice, pause the sound collection processing and leave a trailing interval to prevent self-repetition. Use click mode by default, leaving explicit hold configuration for fallback. No audio storage, no cloud service.
 
-第一交付已用复读确认过实际分句，后续日常模式以坐站口令、原生叫声和音乐问答验收，再单击后不再执行。不能把单击切换做成仍要按住或每 10 秒自动关闭。麦克风失败须退出本轮监听，不可反复忙循环。
+The first delivery has been confirmed by repeating the actual clauses. The subsequent daily mode uses sit-stand commands, native calls and music questions and answers for acceptance. It will no longer be executed after clicking again. You can't make the click toggle still have to be held down or automatically turn off every 10 seconds. If the microphone fails, you must exit this round of monitoring and cannot repeat the busy loop.
 
-用户随后明确要求关闭也有不同提示：显式R3或网页从开启切到关闭时使用低coo一次，开启用chirp；分句结束仍继续监听，不播放关闭提示。Select、断连、输入丢帧、失败和服务退出等自动取消不叫。关闭提示沿用有界派发线程，重开/退出会取消未播出的旧提示，不另建每次点击的线程。
+The user then explicitly requests to close and there are different prompts: when explicit R3 or the webpage is switched from opening to closing, low coo is used once, and chirp is used to open; the monitoring continues after the clause is finished, and the closing prompt is not played. Select, disconnection, input frame loss, failure and service exit are automatically canceled without calling. Closing the prompt will continue to use the bounded dispatch thread. Reopening/exiting will cancel the old prompt that has not been broadcast and will not create a new thread for each click.
 
-## 第二交付：音乐感知与回应
+## Second Delivery: Music Perception and Response
 
-同一麦克风流产生节拍和粗略的轻快、低沉、松弛摇摆、不确定状态；不把快慢当成准确爵士曲风识别。询问语句与动作口令分开处理，只用已确认的提问触发叫声，叫声期间抑制自身音频。无把握时使用询问声。问话需在音乐持续播放的情况下实测，不能只用静音单元测试代替。
+The same microphone stream produces beats and rough lilts, lows, loose swings, and indeterminate states; does not recognize tempo as an accurate jazz style. Inquiry sentences and action commands are processed separately. Only confirmed questions are used to trigger calls, and the own audio is suppressed during the call. Use a questioning tone when you are unsure. The interrogation needs to be tested while the music continues to play, and cannot be replaced by just a silent unit test.
 
-## 第三交付：动作与网页
+## Third Delivery: Actions and Web Pages
 
-小幅头部、身体意图通过 Studio 现有控制仲裁发出，仅在策略接管、状态新鲜、姿态稳定时运行。手柄人工操作、网页控制、录制回放、灵动、坐站与失联优先；不主动上力、不启动策略、不换模型。静音、数据过期或关闭后停止律动。网页显示监听、节拍、音乐感觉和暂停原因。当前板无散热器，需要记录负载与温度后再启用常驻分析。
+Small head and body intentions are issued through Studio's existing control arbitration, and only run when the policy takes over, the state is fresh, and the posture is stable. Manual operation of the handle, web control, recording and playback, agility, sit-stand and loss of contact priority; no active effort, no policy activation, no model change. Stop the groove after muting, data expiration or closing. The web page shows monitoring, tempo, musical feel and pause reasons. The current board does not have a heat sink, so you need to record the load and temperature before enabling resident analysis.
 
-## 发布
+## Release
 
-逐步交付可测试版本，保留安装前文件和配置，测试与版本写入软件功能总账。只重启本任务需要的服务；不重启运动核心。真实动作验收交由用户进行。
+Gradually deliver testable versions, retain pre-installation files and configurations, and write tests and versions into the software function ledger. Only restart the services required for this task; do not restart the motion core. The acceptance of real actions is left to the user.
