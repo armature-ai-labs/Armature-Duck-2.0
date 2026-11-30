@@ -11,7 +11,6 @@ Find information based on what you want to do. The initial installation starts w
 | [First time user guide](first-use-guide/README.md) | Programming, Networking, Calibration, Controller and PDF Guide |
 | [CAD and prints](https://github.com/fanhao375/microduck-replica-cad) | Model and printing project for Feetech HD-1910 / XL330 corresponding versions |
 | [BOM purchasing list](../BOM/README.md) | 2026-10-23 Feetech version online preview and Excel download |
-| [Assembly video tutorial](../README.md#-assembly-videos) | Bilibili videos divided by parts |
 
 ## Software and Training
 

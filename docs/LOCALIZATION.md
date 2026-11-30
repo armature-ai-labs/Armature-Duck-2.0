@@ -41,6 +41,20 @@ and PDF content, and replacement of text embedded in screenshots/diagrams are
 **not included** in this pass. These require separate content or runtime work;
 renaming those assets does not translate their contents.
 
+## Site media cleanup
+
+The main and reference READMEs no longer contain upstream community invitations,
+payment QRs, creator-profile QRs or Chinese-language tutorial listings. The ten
+associated QR image assets were deleted, and documentation links to the removed
+sections were removed. Creator attribution and licensing remain in place.
+Demonstration GIFs and MP4s are unchanged. No downloaded replacement videos,
+English subtitles or dubbing are supplied by this cleanup.
+
+This removes promotional media, not functional language support or hardware
+resources: the compatibility exceptions above and original technical manuals,
+CAD files and spreadsheets still apply. The earlier binary-preservation statement
+describes the translation pass; the ten QR deletions are a subsequent cleanup.
+
 ## Preventing regressions
 
 Run from the repository root:

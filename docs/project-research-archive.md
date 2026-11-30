@@ -73,7 +73,7 @@ Actual installation of the whole machine **15 Dynamixel XL330**: The 15th drives
 
 This repository is old `print/` Single piece and `cad/` The assembly STL comes from the upstream simulation model and has not been synchronized with physical modifications. It has been removed; these two directories retain download instructions.**Do not mix Fit and XL330 mating parts, and do not use this repository training/web grid for printing.**
 
-For specific file versions, changes and printing methods, please see the corresponding area of the CAD repository. For details, see [Print instructions](../print/README.md). Drawings and instructions by **Mechanical Walker Robo** Modeling organized, see CAD repository for sources and licenses. The assembly process can be compared[Video Tutorial](../README.md#-assembly-videos).
+For specific file versions, changes and printing methods, please see the corresponding area of the CAD repository. For details, see [Print instructions](../print/README.md). Drawings and instructions by **Mechanical Walker Robo** Modeling organized, see CAD repository for sources and licenses.
 
 ---
 

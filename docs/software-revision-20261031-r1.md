@@ -26,10 +26,6 @@ The supporting robotd/padd is exactly the same as version 31. Components that ha
 
 There is no software update entry, or still from`/home/radxa/studio-dev`The running compatible old card/development card requires the maintainer to check the layout, backup and do a first boot through SSH. Boot attachments cannot be uploaded to the web page; users of version 27 who already have an entrance should not repeat this step.
 
-## Group QR code
-
-README has been updated to provide user **Duck Replica Group 14** Original image, annotated **Valid until November 7, 2026**. QR code files are copied byte by byte without redrawing or compression, see[Original image](../assets/wechat-group-14.png). It belongs to repository data and is not put into the device running package.
-
 ## Verification scope
 
 23 real CAD/Three and cache regression items, and 32 related Python regression items passed; the real browser has verified the correspondence between 32/34 lines, highlighting and annotation after mouse click. The original 27 ARM upgrader performed installation, rollback, bad signature/hash rejection, health failure and interrupt recovery checks from the original 27 and 31 packages respectively in the isolation directory. The use of recording fixtures for service operations does not equal physical deployment.

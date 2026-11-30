@@ -114,8 +114,6 @@ Everyone is also welcome to follow our GitHub and give us a Star ⭐!
 🔗 GitHub:
 https://github.com/fanhao375/microduck-replica
 
-📕 Little Red Book: Mechanical Walker
-🎵 Douyin: Mechanical Walker Robo
-Station B: Mechanical Walker Robo
+Assembly BOM compiled by **Mechanical Walker Robo**. See [licensing and attribution](../NOTICE.md).
 
 </details>

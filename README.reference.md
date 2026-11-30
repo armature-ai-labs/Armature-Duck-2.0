@@ -44,7 +44,7 @@ Let’s look at the motherboard silk screen first.**Radxa ZERO 3W** and **Radxa 
 
 The animation is a silent preview, and the MP4 retains the complete picture and sound.
 
-**[Download the image according to the motherboard](#download-the-image-according-to-the-motherboard)** · **[First Time User Guide (PDF/Web)](docs/first-use-guide/README.md)** · **[CAD and prints](https://github.com/fanhao375/microduck-replica-cad)** · **[Assembly Tutorial](#-assembly-video-tutorial)** · **[BOM purchasing list](BOM/README.md)** · **[Hardware Engineering](hardware/README.md)**
+**[Download the image according to the motherboard](#download-the-image-according-to-the-motherboard)** · **[First Time User Guide (PDF/Web)](docs/first-use-guide/README.md)** · **[CAD and prints](https://github.com/fanhao375/microduck-replica-cad)** · **[BOM purchasing list](BOM/README.md)** · **[Hardware Engineering](hardware/README.md)**
 
 ---
 
@@ -57,46 +57,6 @@ The animation is a silent preview, and the MP4 retains the complete picture and 
 [Select printouts and purchase lists](#printouts-and-purchase-lists) · [View detailed comparison of servos](docs/actuator-selection.md)
 
 ---
-
-## Communication group
-
-Someone is doing the same thing, and they have formed a WeChat group to discuss the replication progress, pitfalls encountered, and component procurement.
-
-Below is**Duck Replica Group 16**QR code (the WeChat group cannot be scanned to join after it reaches 200 people).
-
-<div align="center">
-  <img src="assets/wechat-group-16.png" alt="Duck Replica Group 16 WeChat QR code" width="280">
-  <br>
-  <sub><b>Duck Replica Group 16 · The QR code is valid until 2026-11-20</b>(WeChat group code automatically expires within 7 days)<br>
-  Expired, please open one. <a href="https://github.com/fanhao375/microduck-replica/issues">issue</a> Just tell me and I will replace it with a new one</sub>
-</div>
-
----
-
-## 📺 Assembly video tutorial
-
-**[Bilibili Collection "MicroDuck Installation Tutorial from Scratch"](https://space.bilibili.com/312747174/lists/9279084?type=season)** — Author of CAD drawings and assembly BOMs **Mechanical Walker Robo** Recorded, starting from the parts list, one component per assembly. There are 8 episodes in total, 6 episodes have been updated as of 2026-10-12:
-
-On the right side of the episode directory is the author’s account, in order **Bilibili, Xiaohongshu, Douyin**, you can scan the code or click on the picture to enter.
-
-<table>
-<thead>
-<tr><th>set</th><th>Content</th><th nowrap>Duration</th><th>Station B</th><th>Little Red Book</th><th>TikTok</th></tr>
-</thead>
-<tbody>
-<tr>
-<td nowrap><a href="https://www.bilibili.com/video/BV1RoHX68EFV/">Episode 1</a></td><td width="260"><a href="https://www.bilibili.com/video/BV1RoHX68EFV/">Parts and Accessories List</a></td><td nowrap>1:32</td>
-<td rowspan="6" align="center" valign="middle" width="210"><a href="https://space.bilibili.com/312747174"><img src="assets/social/bilibili-qr.jpg" alt="B Station: Mechanical Walker Robo" width="200"></a><br><sub><b>Mechanical Walker Robo</b><br>UID 312747174</sub></td>
-<td rowspan="6" align="center" valign="middle" width="210"><a href="https://www.xiaohongshu.com/user/profile/5ad950114eacab046016f038"><img src="assets/social/xiaohongshu-qr.jpg" alt="Little Red Book: Mechanical Walker" width="200"></a><br><sub><b>Mechanical Walker</b><br>Xiaohongshu number 270594280</sub></td>
-<td rowspan="6" align="center" valign="middle" width="210"><a href="https://www.douyin.com/user/MS4wLjABAAAArLa_6yE3GE-AoRURoQnIHdbbI7yM-GHhzlgLZ-XbeYE"><img src="assets/social/douyin-qr.jpg" alt="Douyin: Mechanical Walker Robo" width="200"></a><br><sub><b>Mechanical Walker Robo</b><br>Douyin account 1852366168</sub></td>
-</tr>
-<tr><td nowrap><a href="https://www.bilibili.com/video/BV1Xppb6tECr/">Episode 2</a></td><td><a href="https://www.bilibili.com/video/BV1Xppb6tECr/">Calf installation</a></td><td nowrap>2:21</td></tr>
-<tr><td nowrap><a href="https://www.bilibili.com/video/BV1ycpb6yEwB/">Episode 3</a></td><td><a href="https://www.bilibili.com/video/BV1ycpb6yEwB/">Thigh installation</a></td><td nowrap>5:13</td></tr>
-<tr><td nowrap><a href="https://www.bilibili.com/video/BV1Kwpg6wE9G/">Episode 4</a></td><td><a href="https://www.bilibili.com/video/BV1Kwpg6wE9G/">Torso Assembly Installation</a></td><td nowrap>2:29</td></tr>
-<tr><td nowrap><a href="https://www.bilibili.com/video/BV1EEpg6nEkD/">Episode 5</a></td><td><a href="https://www.bilibili.com/video/BV1EEpg6nEkD/">Neck Mount</a></td><td nowrap>0:40</td></tr>
-<tr><td nowrap><a href="https://www.bilibili.com/video/BV1aKpE6hEzj/">Episode 6</a></td><td><a href="https://www.bilibili.com/video/BV1aKpE6hEzj/">Head installation</a></td><td nowrap>5:50</td></tr>
-</tbody>
-</table>
 
 ### Printouts and purchase lists
 
@@ -150,7 +110,7 @@ The image is free and is for personal non-commercial reproduction only; see the 
 |---|---|
 | **One-stop printing** | **[Tuozhu MakerWorld (Feetech version)](https://makerworld.com.cn/zh/models/2963569-microduck#profileId-3478428)** · [Bambu Studio 3MF Project](https://github.com/fanhao375/microduck-replica-cad#%E6%89%93%E5%8D%B0) |
 | **Models and printing materials** | **[Feetech HD-1910 Zone](https://github.com/fanhao375/microduck-replica-cad#%E9%A3%9E%E7%89%B9-hd-1910-%E6%89%93%E5%8D%B0%E8%B5%84%E6%96%99)** · **[XL330 Zone](https://github.com/fanhao375/microduck-replica-cad#dynamixel-xl330-%E6%89%93%E5%8D%B0%E8%B5%84%E6%96%99)** |
-| **Assembly Tutorial** | **[Assembly Instructions PDF](https://github.com/fanhao375/microduck-replica-cad/blob/master/%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6/microduck%E8%A3%85%E9%85%8D%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf)** · **[Diversity video](#-assembly-video-tutorial)**;The two versions are assembled according to the corresponding structural parts |
+| **Assembly Tutorial** | **[Assembly Instructions PDF](https://github.com/fanhao375/microduck-replica-cad/blob/master/%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6/microduck%E8%A3%85%E9%85%8D%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf)**;The two versions are assembled according to the corresponding structural parts |
 | **Purchase list** | **[BOM online preview](BOM/README.md)** · **[Download Excel](BOM/assembly-BOM-Mechanical-Walker-Robo-2026-10-23-with-shopping-links.xlsx)**: 2026-10-23 Feetech version, XL330’s servo and supporting electronic control need to be verified separately |
 
 [CAD Repository and Latest Releases](https://github.com/fanhao375/microduck-replica-cad/releases) · [Build record](BUILD-LOG.md)
@@ -232,7 +192,7 @@ This repository was not written by one person. The merged code and the conclusio
 | [@Abo1ish](https://github.com/Abo1ish) | **IMU small board firmware + debugging station attitude display**([PR #32](https://github.com/fanhao375/microduck-replica/pull/32), merged). I wrote the STM32G031 firmware basics for imu_to_dxl, which is not officially open source, and verified it on the real board, with host-side testing and a clear boundary document. [`VALIDATION.md`](hardware/imu_to_dxl/firmware/VALIDATION.md) → [`hardware/imu_to_dxl/firmware/`](hardware/imu_to_dxl/firmware/); Then use J-Link to read out the IMU attitude in real time and enter it into the web debugging station. The 3D duck's torso rotates with the real board (`--imu-jlink`, can be used without a board `--imu-demo` Let’s see the effect first) → [`tools/servo-web/`](tools/servo-web/) |
 | [@yansis2026](https://github.com/yansis2026) | **Mobile version of central control and offline voice**([PR #52](https://github.com/fanhao375/microduck-replica/pull/52), merged). in `/m` Provides mobile phone controller, model management and camera images. The mobile phone microphone sends the voice to the duck through HTTPS, which is recognized by the onboard Vosk, and can be used offline even with the duck hotspot. The contributors have run through this process on their own ducks, and the merged version has passed the software regression and is awaiting retest on the real machine. see[Mobile and Offline User Guide](software/studio/deploy/OFFLINE.md). |
 | [@Liangjin5437](https://github.com/Liangjin5437) | **Radxa Cubie A7Z adaptation and preview image**([PR #54](https://github.com/fanhao375/microduck-replica/pull/54), merged). Provides A7Z's hotspot network, UART bus and packet reading, Studio adaptation, temperature control and image building tools for Feetech HD-1910 servo and bus IMU. Contributors have verified the fit on their own A7Z ducks. The existing preview image is earlier than merged and repaired, and the updated version needs to be repackaged and accepted for boarding. see [A7Z adaptation and download instructions](radxa-cubie-a7z/README.md). |
-| Duck friends in WeChat group | **Radxa Zero 3W V1.12J startup solution**. This batch of boards (the WiFi was replaced by AIC8800DS2) still can't start up just by replacing the Renesas boot. He actually tested that the device tree also needs to be replaced by Renesas B1:**B1 boot + B1 DTB + Armbian 6.1.115 kernel + Trixie system**, passed → written in[Trampling on pit records](TROUBLESHOOTING.md#software)and[Mirror usage instructions](tools/radxa/image-usage.md#6-if-your-board-is-not-from-this-batch) |
+| An upstream community contributor | **Radxa Zero 3W V1.12J startup solution**. This batch of boards (the WiFi was replaced by AIC8800DS2) still can't start up just by replacing the Renesas boot. He actually tested that the device tree also needs to be replaced by Renesas B1:**B1 boot + B1 DTB + Armbian 6.1.115 kernel + Trixie system**, passed → written in[Trampling on pit records](TROUBLESHOOTING.md#software)and[Mirror usage instructions](tools/radxa/image-usage.md#6-if-your-board-is-not-from-this-batch) |
 
 ---
 
@@ -259,7 +219,7 @@ The path is relative to the root directory of this repository; mechanical CAD is
 
 | Project | Repository location | Description and Entry |
 |---|---|---|
-| Use and assembly | [CAD Repository](https://github.com/fanhao375/microduck-replica-cad) · [BOM/](BOM/README.md) | [First time user guide](docs/first-use-guide/README.md) · [Purchase list](BOM/README.md) · [Assembly video](#-assembly-video-tutorial) |
+| Use and assembly | [CAD Repository](https://github.com/fanhao375/microduck-replica-cad) · [BOM/](BOM/README.md) | [First time user guide](docs/first-use-guide/README.md) · [Purchase list](BOM/README.md) |
 | Software and Mirroring | [software/](software/README.md) | [Studio central control](software/studio/README.md) · [Image build](software/image/README.md) |
 | Training Platform and Engineering | [software/training-studio/](software/training-studio/README.md)<br>[software/training/](software/training/README.md) | Web training workbench, simulation environment and model export |
 | Electrical and Firmware | [hardware/](hardware/README.md) | [Circuit Board Engineering](hardware/README.md) · [IMU firmware](hardware/imu_to_dxl/README.md) |
@@ -274,9 +234,3 @@ The path is relative to the root directory of this repository; mechanical CAD is
 The code, simulation materials and models in the image are subject to their respective licenses. For details, see[License and Attribution](NOTICE.md)and[Model Terms of Use](software/image/overlay/usr/share/doc/microduck/model-notes.txt).**The cloned image is for personal non-commercial reproduction only and may not be distributed with paid products.**
 
 This project is not affiliated with or endorsed by Pollen Robotics.
-
-### ❤️Support the author
-
-From assembly and debugging to software and documentation, this project was accumulated through trial and error. If these information and tools have helped you, please click a Star ⭐, provide feedback, or share your forking experience; you can also voluntarily give rewards, buy the author a cup of coffee, and support the continued maintenance of the project. Thank you to every duck friend for your support.
-
-<p align="center"><a href="assets/alipay-support.jpg"><img src="assets/alipay-support.jpg" alt="Alipay reward QR code, click to view the original image" width="240"></a><br><sub>Alipay code scanning support · Click on the image to view the original image</sub></p>
