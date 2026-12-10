@@ -12,7 +12,7 @@ export function UpdateSettings({api,csrf}){
   async function refresh(){
     if(loading.current)return;loading.current=true;
     try{const result=await api('/api/updates');if(!mounted.current)return;
-      if(!result.ok){setError(result.error||'暂时无法读取更新状态');return;}
+      if(!result.ok){setError(result.error||'Temporarily unable to read update status');return;}
       merge(result);setReconnecting(false);
     }catch{if(mounted.current)setReconnecting(true);}finally{loading.current=false;}
   }
@@ -22,59 +22,59 @@ export function UpdateSettings({api,csrf}){
     const native=op==='native_install'||op==='native_recover';
     if(native&&!confirmed){setPending(false);return;}
     try{const result=await api('/api/updates',native?{op,confirmed:true}:{op},20000);if(!mounted.current)return;
-      if(!result.ok)throw new Error(result.error||'更新请求未完成');merge(result);
-    }catch(reason){if(mounted.current)setError(reason.message||'连接中断，正在重新读取任务状态');}
+      if(!result.ok)throw new Error(result.error||'Update request not completed');merge(result);
+    }catch(reason){if(mounted.current)setError(reason.message||'The connection is interrupted and the task status is being reread.');}
     finally{if(mounted.current){if(native)setConfirmed(false);setPending(false);refresh();}}
   }
   async function upload(event){
     const file=event.target.files?.[0];if(!file)return;
-    if(!file.size||file.size>160*1024*1024){setError('请选择 160 MiB 以内的软件更新包');event.target.value='';return;}
+    if(!file.size||file.size>160*1024*1024){setError('Please select 160 MiB Software update package within');event.target.value='';return;}
     setPending(true);setError('');
     try{const response=await fetch('/api/updates/upload',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/octet-stream','X-CSRF':csrf},body:file});
-      const result=await response.json();if(!result.ok)throw new Error(result.error||'上传未完成');if(mounted.current)merge(result);
-    }catch(reason){if(mounted.current)setError(reason.message||'上传中断，请重新选择文件');}
+      const result=await response.json();if(!result.ok)throw new Error(result.error||'Upload not completed');if(mounted.current)merge(result);
+    }catch(reason){if(mounted.current)setError(reason.message||'Upload interrupted, please select the file again');}
     finally{event.target.value='';if(mounted.current){setPending(false);refresh();}}
   }
   const actions=updateActions(data,pending),job=data?.job,native=data?.native,nativeOps=nativeActions(data,pending,confirmed);
-  const primary=actions.install?['install','立即更新']:actions.download?['download','下载更新']:actions.validate?['validate','验证安装条件']:['check','检查更新'];
-  return html`<section class="board update-settings" data-updates aria-label="软件更新">
-    <h2>软件更新</h2>
-    <h3>① 网页 / 语音软件</h3>
-    <p>当前网页 / 语音版本：<strong data-update-installed>${data?.installed||'尚未登记'}</strong> · 包含网页控制台、匹配的小助手和本地坐站语音。</p>
-    <details class="console-help"><summary>更新前准备与重启说明</summary><p>更新前请停下并按原流程站好，关闭策略、语音监听和音乐，结束舵机、标定、录制与回放会话，保持充足电量。</p>
-    <p>安装会短暂重启网页和语音服务。页面会自动重连并读取保存的任务结果。</p></details>
-    ${!data&&!error?html`<p role="status">读取更新服务…</p>`:null}
-    <p role="status" data-update-phase=${job?.phase||'idle'}>${updateMessage(data)}${typeof job?.percent==='number'?`（${job.percent}%）`:''}</p>
-    ${reconnecting?html`<p role="status">网页连接中断，正在重新读取独立更新服务的任务状态…</p>`:null}
-    ${data?.busy&&typeof job?.percent==='number'?html`<progress max="100" value=${job.percent} aria-label=${PHASES[job.phase]||'更新进度'} />`:null}
-    ${data?.candidate?html`<p>发布版本：<strong>${data.candidate.version}</strong>（下载验证前为发布源提供的信息）</p><pre>${data.candidate.changelog||'此发布未填写更新说明。'}</pre>`:null}
-    ${data?.staged?html`<p>本机缓存：${data.staged.version} · ${data.ready?'验证通过':'尚未通过当前安装条件验证'}</p>`:null}
+  const primary=actions.install?['install','Update now']:actions.download?['download','Download updates']:actions.validate?['validate','Verify installation conditions']:['check','Check for updates'];
+  return html`<section class="board update-settings" data-updates aria-label="Software update">
+    <h2>Software update</h2>
+    <h3>① Web page / Voice software</h3>
+    <p>Current web page / Voice version: <strong data-update-installed>${data?.installed||'Not registered yet'}</strong> · Includes web console, matching assistant and local sit-stand voice.</p>
+    <details class="console-help"><summary>Preparation and restart instructions before updating</summary><p>Before updating, please stop and stand according to the original process, turn off the policy, voice monitoring and music, end the servo, calibration, recording and playback sessions, and maintain sufficient power..</p>
+    <p>Installation will briefly restart web and voice services. The page will automatically reconnect and read the saved task results..</p></details>
+    ${!data&&!error?html`<p role="status">Read update service…</p>`:null}
+    <p role="status" data-update-phase=${job?.phase||'idle'}>${updateMessage(data)}${typeof job?.percent==='number'?`(${job.percent}%)`:''}</p>
+    ${reconnecting?html`<p role="status">The web page connection is interrupted and the task status of the independent update service is being re-read.…</p>`:null}
+    ${data?.busy&&typeof job?.percent==='number'?html`<progress max="100" value=${job.percent} aria-label=${PHASES[job.phase]||'Update progress'} />`:null}
+    ${data?.candidate?html`<p>Release version: <strong>${data.candidate.version}</strong>(Information provided for publishing source before download verification)</p><pre>${data.candidate.changelog||'This release has no update instructions filled in.'}</pre>`:null}
+    ${data?.staged?html`<p>Native cache: ${data.staged.version} · ${data.ready?'Verification passed':'The current installation conditions have not been verified yet'}</p>`:null}
     <div class="update-actions">
       <button type="button" class="primary" data-update=${primary[0]} disabled=${!actions[primary[0]]} onClick=${()=>operate(primary[0])}>${primary[1]}</button>
-      <button type="button" data-update="upload" disabled=${!actions.upload} onClick=${()=>input.current?.click()}>上传离线包</button>
-      <input ref=${input} type="file" aria-label="软件更新包" accept=".tar" style="display:none" disabled=${!actions.upload} onChange=${upload} />
+      <button type="button" data-update="upload" disabled=${!actions.upload} onClick=${()=>input.current?.click()}>Upload offline package</button>
+      <input ref=${input} type="file" aria-label="Software update package" accept=".tar" style="display:none" disabled=${!actions.upload} onChange=${upload} />
     </div>
-    <details class="console-help"><summary>其他更新操作与恢复</summary><div class="update-actions">
-      ${[['check','检查更新'],['download','下载更新'],['validate','重新验证'],['install','立即更新'],['rollback','退回上一版网页 / 语音']].filter(([op])=>op!==primary[0]).map(([op,label])=>html`<button type="button" data-update=${op} disabled=${!actions[op]} onClick=${()=>operate(op)}>${label}</button>`)}
+    <details class="console-help"><summary>Other update operations and recovery</summary><div class="update-actions">
+      ${[['check','Check for updates'],['download','Download updates'],['validate','Revalidate'],['install','Update now'],['rollback','Return to the previous page / Voice']].filter(([op])=>op!==primary[0]).map(([op,label])=>html`<button type="button" data-update=${op} disabled=${!actions[op]} onClick=${()=>operate(op)}>${label}</button>`)}
     </div></details>
-    ${pending?html`<p role="status">正在提交请求…</p>`:null}
-    ${error?html`<p role="alert">${error} <button type="button" onClick=${()=>{setError('');refresh();}}>重新读取</button></p>`:null}
-    ${job?.id?html`<p>任务：${job.id}</p>`:null}
+    ${pending?html`<p role="status">Submitting request…</p>`:null}
+    ${error?html`<p role="alert">${error} <button type="button" onClick=${()=>{setError('');refresh();}}>Reread</button></p>`:null}
+    ${job?.id?html`<p>Mission: ${job.id}</p>`:null}
     <hr />
     <div data-native-updates style="scroll-margin-top:72px">
-      <h3>② 主程序更新（可选）</h3>
-      <details class="console-help"><summary>支持范围与主程序恢复说明</summary><p>用于本版 Qinmo 手动类型选择。现有板卡继续用“自动识别（现有板卡）”，无需为了保留原用法更新主程序。仅支持已知 20261027 基线，其他版本请维护者核对。</p></details>
+      <h3>② Main program update (optional))</h3>
+      <details class="console-help"><summary>Support scope and main program recovery instructions</summary><p>for this version Qinmo Manual type selection. Existing boards continue to use ”automatic identification (existing boards)”, and there is no need to update the main program to retain the original usage. Only supports known 20261027 Baseline, please check with the maintainer for other versions..</p></details>
       <p role="status" data-native-phase=${native?.phase||'unavailable'}>${nativeMessage(native)}</p>
-      <p>实际运行：<strong data-native-identity>${native?.supported?'已核验':'未核验'}</strong>${native?.mode?` · ${native.mode==='motion'?'控制模式':native.mode==='commissioning'?'标定模式':native.mode}`:''}</p>
-      ${native?.installed_sha256||native?.transaction_id?html`<details><summary>诊断信息</summary>${native?.installed_sha256?html`<p>实际 SHA256：${native.installed_sha256}</p>`:null}${native?.transaction_id?html`<p>主程序事务：${native.transaction_id}</p>`:null}</details>`:null}
-      <p>先扶稳、承托鸭子并卸力，关闭策略、语音、音乐和所有录制 / 标定会话。确认后才会启动独立主程序任务；中途断开网页可重连继续看。第二步保持承托卸力即可。</p>
-      <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.6"><input type="checkbox" data-native-confirm checked=${confirmed} onChange=${event=>setConfirmed(event.target.checked)} disabled=${pending||!native?.service_available||!!data?.busy} /><span>我已扶稳承托鸭子、确认卸力并关闭上述活动；同意安装或恢复主程序。</span></label>
+      <p>Actual operation: <strong data-native-identity>${native?.supported?'Verified':'Not verified'}</strong>${native?.mode?` · ${native.mode==='motion'?'Control mode':native.mode==='commissioning'?'Calibration mode':native.mode}`:''}</p>
+      ${native?.installed_sha256||native?.transaction_id?html`<details><summary>Diagnostic information</summary>${native?.installed_sha256?html`<p>Actual SHA256: ${native.installed_sha256}</p>`:null}${native?.transaction_id?html`<p>Main program transaction: ${native.transaction_id}</p>`:null}</details>`:null}
+      <p>First stabilize and support the duck and release the force, turn off the policy, voice, music and all recordings / Calibration session. The independent main program task will be started only after confirmation; you can reconnect to continue viewing if you disconnect from the web page midway. In the second step, just maintain the supporting and unloading force.</p>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.6"><input type="checkbox" data-native-confirm checked=${confirmed} onChange=${event=>setConfirmed(event.target.checked)} disabled=${pending||!native?.service_available||!!data?.busy} /><span>I have stabilized the supporting duck, confirmed the unloading and closed the above activities; agree to install or restore the main program.</span></label>
       <div class="update-actions">
-        <button type="button" class="primary" data-update="native_install" disabled=${!nativeOps.install} onClick=${()=>operate('native_install')}>确认安装主程序</button>
-        <button type="button" data-update="native_recover" disabled=${!nativeOps.recover} onClick=${()=>operate('native_recover')}>恢复未完成的主程序更新</button>
+        <button type="button" class="primary" data-update="native_install" disabled=${!nativeOps.install} onClick=${()=>operate('native_install')}>Confirm the installation of the main program</button>
+        <button type="button" data-update="native_recover" disabled=${!nativeOps.recover} onClick=${()=>operate('native_recover')}>Resume unfinished main program update</button>
       </div>
-      ${native?.request_error?html`<p role="alert">${native.request_error}。以这里的实际状态为准，急停仍可使用。</p>`:null}
-      <p>主程序失败时会尝试恢复旧二进制；上方“退回上一版”只回退网页 / 语音，后续主程序降级不在本版范围内。Qinmo 实物及本版整机升级仍待实机验收。</p>
+      ${native?.request_error?html`<p role="alert">${native.request_error}.Based on the actual status here, emergency stop can still be used..</p>`:null}
+      <p>When the main program fails, it will try to restore the old binary; the ”return to the previous version” above only returns the web page. / Voice, subsequent downgrade of the main program is not within the scope of this version.Qinmo The physical product and this version of the complete machine upgrade are still pending acceptance of the actual machine..</p>
     </div>
   </section>`;
 }

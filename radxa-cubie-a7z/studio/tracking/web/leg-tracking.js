@@ -1,7 +1,7 @@
 import { html, useState, useEffect, useRef } from './vendor/preact-htm.module.js';
 
-const JOINTS = [[20,'左髋偏航'],[21,'左髋横滚'],[22,'左髋俯仰'],[23,'左膝'],[24,'左踝'],
-  [10,'右髋偏航'],[11,'右髋横滚'],[12,'右髋俯仰'],[13,'右膝'],[14,'右踝']];
+const JOINTS = [[20,'Left hip yaw'],[21,'Left hip roll'],[22,'Left hip pitch'],[23,'Left knee'],[24,'Left ankle'],
+  [10,'Right hip yaw'],[11,'Right hip roll'],[12,'Right Hip Pitch'],[13,'Right knee'],[14,'Right ankle']];
 const nameOf = id => JOINTS.find(j => j[0] === id)?.[1] || String(id);
 const num = (value, digits=2) => Number.isFinite(value) ? value.toFixed(digits) : '—';
 const css = document.createElement('style');
@@ -37,19 +37,19 @@ export function comparable(a,b) {
 }
 
 function Plot({samples}) {
-  if (!samples.length) return html`<svg class="lt-chart" viewBox="0 0 700 230" role="img" aria-label="等待关节跟踪数据">
-    <text x="350" y="115" text-anchor="middle" fill="#687382" font-size="14">开始测试后，显示目标与反馈曲线</text></svg>`;
+  if (!samples.length) return html`<svg class="lt-chart" viewBox="0 0 700 230" role="img" aria-label="Waiting for joint tracking data">
+    <text x="350" y="115" text-anchor="middle" fill="#687382" font-size="14">After starting the test, display the target and feedback curve</text></svg>`;
   const latest=samples.at(-1), rows=samples.filter(r=>r.stage===latest.stage && r.id===latest.id);
   const start=rows[0].t, span=Math.max(rows.at(-1).t-start,1);
   const bound=Math.max(2,...rows.flatMap(r=>[Math.abs(r.target),Math.abs(r.actual)]))*1.15;
   const path=key=>rows.map((r,i)=>`${i?'L':'M'}${40+(r.t-start)/span*640},${110-r[key]/bound*85}`).join(' ');
-  return html`<svg class="lt-chart" viewBox="0 0 700 230" role="img" aria-label=${`${nameOf(latest.id)}目标与反馈角度，单位度`}>
+  return html`<svg class="lt-chart" viewBox="0 0 700 230" role="img" aria-label=${`${nameOf(latest.id)}Target and feedback angle, unit degrees`}>
     ${[-1,0,1].map(v=>html`<g><line x1="40" x2="680" y1=${110-v*85} y2=${110-v*85} stroke="#dce2e9"/>
       <text x="35" y=${114-v*85} text-anchor="end" fill="#687382" font-size="11">${num(v*bound,1)}°</text></g>`)}
     <path d=${path('target')} fill="none" stroke="#2f7cf6" stroke-width="2" stroke-dasharray="6 4"/>
     <path d=${path('actual')} fill="none" stroke="#c16a22" stroke-width="2"/>
-    <text x="40" y="219" fill="#687382" font-size="12">${nameOf(latest.id)} · 当前阶段</text>
-    <text x="680" y="219" text-anchor="end" fill="#687382" font-size="12">${num(span,1)} 秒</text>
+    <text x="40" y="219" fill="#687382" font-size="12">${nameOf(latest.id)} · Current stage</text>
+    <text x="680" y="219" text-anchor="end" fill="#687382" font-size="12">${num(span,1)} seconds</text>
   </svg>`;
 }
 
@@ -71,7 +71,7 @@ export function LegTracking({link,open}) {
       try{
         const r=await link.cmd('tracking.op',{op:'status'},2500);
         if(alive && r.ok) setState(r.data);
-        else if(alive) setError(r.reason||r.error||'读取测试状态失败');
+        else if(alive) setError(r.reason||r.error||'Failed to read test status');
       }finally{polling.current=false;}
     };
     poll(); const timer=setInterval(poll,500);
@@ -82,11 +82,11 @@ export function LegTracking({link,open}) {
     const r=await link.cmd('tracking.op',{op:'start',ids,amplitude_deg:Number(amplitude),pairs,
       supported,kp:tune && kp!==''?Number(kp):null,kd:tune && kd!==''?Number(kd):null});
     setPending(false);setSupported(false);
-    if(!r.ok) setError(r.reason||r.error||'未能开始测试');
+    if(!r.ok) setError(r.reason||r.error||'Failed to start test');
   };
   const stop=async()=>{
     const r=await link.cmd('tracking.op',{op:'stop'});
-    if(!r.ok) setError(r.reason||r.error||'未能停止，请按卸力');
+    if(!r.ok) setError(r.reason||r.error||'Failed to stop, please press release force');
   };
   const loadBaseline=async id=>{
     setBaselineId(id);setBaseline(null);
@@ -102,49 +102,49 @@ export function LegTracking({link,open}) {
     setIds(next);
     if(next.length!==1 && tune){
       setTune(false);setKp('');setKd('');
-      setSelectionNote('已切回原参数测试：选多颗关节时会逐颗测试；临时改 P/D 只用于单关节对照。');
+      setSelectionNote('Switched back to the original parameter test: when multiple joints are selected, they will be tested one by one; temporary changes P/D Only used for single joint comparison.');
     }else setSelectionNote('');
   };
-  return html`<section class="lt" aria-label="关节跟踪调试">
-    <h2>关节跟踪调试</h2>
-    <p>躯干架稳、双脚离地，用慢动作找出跟不上的关节。空载结果用于筛查，调整后还需扶稳站立与行走验证。</p>
+  return html`<section class="lt" aria-label="Joint tracking debugging">
+    <h2>Joint tracking debugging</h2>
+    <p>With your torso stabilized and your feet off the ground, use slow motion to find the joints that cannot keep up. The no-load result is used for screening. After adjustment, it is necessary to stand and walk for verification..</p>
     <div class="lt-layout"><div>
-      <fieldset disabled=${active||pending}><legend>选择关节 · 已选 ${ids.length} 颗</legend>
-        <div class="lt-pick-actions"><button type="button" onClick=${()=>selectIds(JOINTS.map(j=>j[0]))}>全选双腿</button>
-          <button type="button" onClick=${()=>selectIds([])}>清空</button></div>
+      <fieldset disabled=${active||pending}><legend>Select joints · selected ${ids.length} pellets</legend>
+        <div class="lt-pick-actions"><button type="button" onClick=${()=>selectIds(JOINTS.map(j=>j[0]))}>Select all legs</button>
+          <button type="button" onClick=${()=>selectIds([])}>Clear</button></div>
         <div class="lt-joints">
         ${JOINTS.map(([id,name])=>html`<label><input type="checkbox" checked=${ids.includes(id)}
           onChange=${e=>selectIds(e.target.checked?[...ids,id]:ids.filter(x=>x!==id))}/>${name} #${id}</label>`)}
-      </div><div class="lt-params"><label>摆幅 ±°<input type="number" min="1" max="5" step="1" value=${amplitude} onInput=${e=>setAmplitude(e.target.value)}/></label></div>
-      <p>多颗关节按顺序逐颗测试；勾选“左右同类关节反相测试”会追加双腿配合动作。</p>
-      <p>预计约 ${approxMinutes} 分钟；首次建议只选一颗，确认动作和记录正常后再全选。</p>
-      <label><input type="checkbox" checked=${pairs} onChange=${e=>setPairs(e.target.checked)}/>追加左右同类关节反相测试</label></fieldset>
-      <fieldset disabled=${active||pending}><legend>测试参数</legend>
-        <label><input type="checkbox" checked=${tune} disabled=${ids.length!==1} onChange=${e=>setTune(e.target.checked)}/>临时调整 P/D（选 1 颗关节时可用）</label>
-        ${tune?html`<div class="lt-params"><label>P<input type="number" min="1" max="32" value=${kp} placeholder="保留" onInput=${e=>setKp(e.target.value)}/></label>
-          <label>D<input type="number" min="0" max="64" value=${kd} placeholder="保留" onInput=${e=>setKd(e.target.value)}/></label></div>`:null}
-        <p>首轮保留当前参数。每次只改一项，对照相同动作；结束恢复原 P/D。</p>
+      </div><div class="lt-params"><label>swing ±°<input type="number" min="1" max="5" step="1" value=${amplitude} onInput=${e=>setAmplitude(e.target.value)}/></label></div>
+      <p>Multiple joints are tested one by one in sequence; checking ”Reverse phase test of left and right similar joints” will add coordination movements of the legs.</p>
+      <p>Estimated approx. ${approxMinutes} minutes; it is recommended to select only one for the first time, and then select all after confirming that the action and recording are normal..</p>
+      <label><input type="checkbox" checked=${pairs} onChange=${e=>setPairs(e.target.checked)}/>Add left and right similar joint inversion test</label></fieldset>
+      <fieldset disabled=${active||pending}><legend>Test parameters</legend>
+        <label><input type="checkbox" checked=${tune} disabled=${ids.length!==1} onChange=${e=>setTune(e.target.checked)}/>Temporary adjustment P/D(Select 1 Available when there are 1 joints)</label>
+        ${tune?html`<div class="lt-params"><label>P<input type="number" min="1" max="32" value=${kp} placeholder="Reserved" onInput=${e=>setKp(e.target.value)}/></label>
+          <label>D<input type="number" min="0" max="64" value=${kd} placeholder="Reserved" onInput=${e=>setKd(e.target.value)}/></label></div>`:null}
+        <p>Keep the current parameters in the first round. Only change one item at a time and compare the same actions; end and restore the original P/D.</p>
         ${selectionNote?html`<p role="status">${selectionNote}</p>`:null}
-        <label><input type="checkbox" checked=${supported} onChange=${e=>setSupported(e.target.checked)}/>已架稳躯干，双腿及线材无遮挡</label>
+        <label><input type="checkbox" checked=${supported} onChange=${e=>setSupported(e.target.checked)}/>The torso has been stabilized, and the legs and wires are not blocked</label>
       </fieldset>
-      ${!open?html`<p>先在上方接管舵机总线，再将所有关节卸力。</p>`:null}
-      <div class="lt-actions"><button class="primary" disabled=${!open||active||pending||!supported||!ids.length} onClick=${start}>${pending?'准备中…':'开始测试'}</button>
-        <button class="stop" disabled=${!active&&!pending} onClick=${stop}>停止并卸力</button></div>
-      <small>页面失联超过 2.5 秒自动停止。急停请用页面“卸力”按钮。</small>
+      ${!open?html`<p>First take over the servo bus from above, and then unload all joints.</p>`:null}
+      <div class="lt-actions"><button class="primary" disabled=${!open||active||pending||!supported||!ids.length} onClick=${start}>${pending?'Preparing…':'Start testing'}</button>
+        <button class="stop" disabled=${!active&&!pending} onClick=${stop}>Stop and release force</button></div>
+      <small>Page lost contact for more than 2.5 Automatically stop in seconds. For emergency stop, please use the ”Unload” button on the page..</small>
     </div><div>
-      <div class="lt-status" role="status">${state?.sim?'演示舵机 · ':''}${state?.message||'正在连接调试服务…'}${active && state?.ids?` · ${state.ids.map(nameOf).join('、')}`:''}</div>
+      <div class="lt-status" role="status">${state?.sim?'Demonstration servo · ':''}${state?.message||'Connecting to debugging service…'}${active && state?.ids?` · ${state.ids.map(nameOf).join(', ')}`:''}</div>
       ${error?html`<div class="lt-alert" role="alert">${error}</div>`:null}
-      ${state?.result?.failure?html`<details class="lt-alert"><summary>停止原因</summary>${state.result.failure}</details>`:null}
-      ${state?.result?.cleanup_errors?.length?html`<div class="lt-alert" role="alert">卸力或参数恢复尚未确认，请保持支撑并检查连接。</div>`:null}
-      <${Plot} samples=${state?.tail||[]}/><div class="lt-legend"><span>虚线：目标角</span><span>实线：反馈角（相对测试起点）</span></div>
-      <label>对照记录<select value=${baselineId} onChange=${e=>loadBaseline(e.target.value)}><option value="">选择一次基线测试…</option>
-        ${(state?.history||[]).map(h=>html`<option value=${h.run_id}>${new Date(h.at*1000).toLocaleString()} · ${h.plan.ids.map(nameOf).join('、')}${h.sim?' · 演示':''}</option>`)}</select></label>
-      ${baseline&&!canCompare?html`<p>对照未就绪：请使用相同姿态、幅度、限速和标定的完整记录；异常或丢帧记录不计算差值。</p>`:null}
-      ${report?html`<div class="lt-results"><table><thead><tr><th>关节 / 阶段</th><th>均方根误差 °</th><th>滞后 ms</th><th>停稳摆幅 °</th>${canCompare?html`<th>误差变化 °</th>`:null}</tr></thead>
-        <tbody>${report.stages.map(s=>html`<tr><td>${nameOf(s.id)} · ${s.kind==='sine'?`${s.frequency_hz||'—'} Hz`:'慢移停稳'}</td><td>${num(s.rms_error_deg)}</td><td>${num(s.lag_ms,0)}</td><td>${num(s.hold_tail_range_deg)}</td>
+      ${state?.result?.failure?html`<details class="lt-alert"><summary>Stop reason</summary>${state.result.failure}</details>`:null}
+      ${state?.result?.cleanup_errors?.length?html`<div class="lt-alert" role="alert">Force unloading or parameter recovery has not been confirmed, please maintain support and check the connection.</div>`:null}
+      <${Plot} samples=${state?.tail||[]}/><div class="lt-legend"><span>Dashed line: target angle</span><span>Solid line: feedback angle (relative to test starting point)</span></div>
+      <label>Compare records<select value=${baselineId} onChange=${e=>loadBaseline(e.target.value)}><option value="">Select a baseline test…</option>
+        ${(state?.history||[]).map(h=>html`<option value=${h.run_id}>${new Date(h.at*1000).toLocaleString()} · ${h.plan.ids.map(nameOf).join(', ')}${h.sim?' · Demonstration':''}</option>`)}</select></label>
+      ${baseline&&!canCompare?html`<p>The comparison is not ready: Please use the complete record with the same attitude, amplitude, speed limit and calibration; the difference will not be calculated for abnormal or dropped frame records..</p>`:null}
+      ${report?html`<div class="lt-results"><table><thead><tr><th>Joint / Stage</th><th>Root mean square error °</th><th>Lag ms</th><th>Stop the swing °</th>${canCompare?html`<th>Error change °</th>`:null}</tr></thead>
+        <tbody>${report.stages.map(s=>html`<tr><td>${nameOf(s.id)} · ${s.kind==='sine'?`${s.frequency_hz||'—'} Hz`:'Slow move to stop'}</td><td>${num(s.rms_error_deg)}</td><td>${num(s.lag_ms,0)}</td><td>${num(s.hold_tail_range_deg)}</td>
           ${canCompare?html`<td>${matching(s)?num(s.rms_error_deg-matching(s).rms_error_deg):'—'}</td>`:null}</tr>`)}</tbody></table></div>`:null}
-      ${report?.issues.length?html`<p class="lt-alert">这次记录存在中断、丢帧或恢复异常，统计仅供排查。请检查记录后复测。</p>`:null}
-      ${state?.run_id&&!active?html`<div class="lt-downloads"><a href=${`/api/tracking/${state.run_id}/capture`}>下载原始信号</a>${report?html`<a href=${`/api/tracking/${state.run_id}/report`}>下载分析报告</a>`:null}</div>`:null}
+      ${report?.issues.length?html`<p class="lt-alert">There are interruptions, frame drops, or recovery exceptions in this recording. Statistics are only for troubleshooting. Please check the records before taking the test again.</p>`:null}
+      ${state?.run_id&&!active?html`<div class="lt-downloads"><a href=${`/api/tracking/${state.run_id}/capture`}>Download raw signal</a>${report?html`<a href=${`/api/tracking/${state.run_id}/report`}>Download analysis report</a>`:null}</div>`:null}
     </div></div>
   </section>`;
 }

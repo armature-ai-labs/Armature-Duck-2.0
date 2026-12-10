@@ -92,7 +92,7 @@ def studio_args(runtime):
             "--dev-duck-root", str(runtime / "duck-root"),
             "--state-dir", str(runtime / "state"), "--log-dir", str(runtime / "logs"),
             "--net-state", str(runtime / "net.json"), "--web-dir", str(STUDIO / "web"),
-            "--duck-label", "本地联调（模拟硬件）"]
+            "--duck-label", "Local joint debugging (simulated hardware)"]
 
 
 def boot_studio(runtime):
@@ -119,7 +119,7 @@ def boot_studio(runtime):
 
     def simulated_open(self, by=None, port=None, restored=False):
         if port not in (None, "sim") or not self.sim:
-            return False, "本地联调只允许模拟舵机，拒绝真实串口"
+            return False, "Local joint debugging only allows simulated servos and rejects real serial ports."
         return original_open(self, by=by, port="sim", restored=restored)
 
     ServoSession.open = simulated_open

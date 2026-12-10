@@ -1,51 +1,51 @@
-# 动作实验室：单脚平衡
+# Movement Lab: One-Leg Balance
 
-日期：2026-10-23。用户已授权在现有训练台内实现首个零代码动作玩法。
+Date: 2026-10-23. The user has authorized the first zero-code action gameplay within the existing training platform.
 
-## 用户流程
+## User flow
 
-按用户最后明确的布局，动作实验室是同一训练台内的独立页面 `#/actions`，在左侧导航和手机底栏中与训练工作台并列。首页保留浏览入口。配方库先收录现有平地行走、起伏地形、单脚平衡，支持搜索、按类别筛选，以及预览和文字说明。选择配方后进入现有新建训练抽屉，不另建产品或服务器。
+According to the final layout specified by the user, the Action Lab is an independent page within the same training platform. `#/actions`, juxtaposed with the training workbench in the left navigation and bottom bar of the mobile phone. The home page retains the browsing entrance. The recipe library first contains the existing flat ground walking, undulating terrain, and single-leg balancing, and supports search, filtering by category, as well as preview and text description. After selecting the recipe, enter the existing new training drawer without creating another product or server.
 
-单脚平衡用户选择支撑脚（机器人自身左/右）、另一只脚抬高多少、保持多久；进阶训练参数仍折叠。配方卡从后端 `catalog` 元数据读取类别、标签、预览类型、来源和验证状态；一次只加载正在查看的三维预览，避免配方增多后同时创建大量 WebGL 场景。文字说明同样是完整的卡片类型，不要求每个配方都有视频。
+Single-foot balance: The user selects the supporting foot (left/right of the robot itself), how much to raise the other foot, and how long to keep it; the advanced training parameters are still folded. Recipe card from backend `catalog` Metadata reads category, tag, preview type, source and verification status; only loads the 3D preview being viewed at a time to avoid creating a large number of WebGL scenes at the same time when the recipe increases. Text instructions are also full card types and do not require videos for every recipe.
 
-三维目标示意展示左右脚和抬脚方向，并标注「目标示意 · 非训练结果」。绘图不宣称精确运动学或平衡验证。已创建实验保存动作参数，参数只读；复制实验或短试跑转正式训练沿用参数。修改动作目标需要新的匹配短试跑。实际策略效果只来自选定检查点的物理评估视频。
+The three-dimensional target indication shows the left and right feet and the direction of lifting the foot, and is marked with "Target indication·Non-training results". Drawings do not claim accurate kinematics or balance verification. The created experiment saves the action parameters, and the parameters are read-only; copy the experiment or short test run and transfer to formal training to inherit the parameters. Modifying the action target requires a new matching short test run. Actual policy effects only come from physical evaluation videos of selected checkpoints.
 
-## 固定接口
+## Fixed interface
 
-- 配方 `hd1910-single-leg`，任务 `Mjlab-Balance-Flat-MicroDuck-HD1910`，实验目录 `microduck_hd1910_balance`。
-- 请求及记录新增 `skill` 对象：`support_side` 为 `left/right`；`lift_height_m` 为 0.005–0.02、默认 0.01；`hold_seconds` 为 1–5、默认 3。拒绝布尔数值、非有限值、未知字段、行走配方夹带技能参数。
-- 配方元数据增加 `experiment_name`；单脚配方提供 `skill_defaults` 和 `skill_limits`，前端按后端范围展示厘米与秒。新配方默认 256 环境、1000 轮、25 轮保存；短试跑仍强制 64 环境、5 轮、每轮保存。
-- 动作参数加入短试跑匹配、恢复、导出来源及评估。旧行走记录没有 `skill` 时保持兼容；不接受任意任务名、路径或命令片段。
-- 每个配方的日志目录从服务端白名单取得，训练日志识别、PT 扫描、恢复路径、评估/导出检查点校验必须一致。
+- Recipe `hd1910-single-leg`, task `Mjlab-Balance-Flat-MicroDuck-HD1910`, Experiment directory `microduck_hd1910_balance`.
+- Request and record added `skill` Object:`support_side` for `left/right`; `lift_height_m` 0.005–0.02, default 0.01;`hold_seconds` 1–5, default 3. Reject Boolean values, non-limited values, unknown fields, and walking recipe entrained skill parameters.
+- Recipe metadata added `experiment_name`;Single leg formula provided `skill_defaults` and `skill_limits`, the front end displays centimeters and seconds according to the back end range. The new formula defaults to 256 environments, 1000 rounds, and 25 rounds of saves; the short test run still forces 64 environments, 5 rounds, and saves each round.
+- Action parameters are added to short test run matching, recovery, export source and evaluation. There are no old walking records `skill` Maintain compatibility; does not accept arbitrary task names, paths, or command fragments.
+- The log directory of each recipe is obtained from the server whitelist. Training log identification, PT scanning, recovery path, and evaluation/export checkpoint verification must be consistent.
 
-## 训练引擎
+## Training engine
 
-从 HD1910 速度配置深拷贝，保留 Feetech BAM、61 维观测、14 维动作、50 Hz、NaN 防护与匹配物理随机化。新增专属命令、奖励和阶段进度；删除会抵消抬脚或改写命令的步态奖励/课程。左右只训练所选支撑脚，不启用无条件镜像损失。
+Deep copy from HD1910 speed configuration, retaining Feetech BAM, 61D observation, 14D motion, 50 Hz, NaN guard and matching physics randomization. Added exclusive commands, bonuses, and stage progression; removed gait bonuses/lessons that would negate foot lift or override commands. Only the selected supporting feet are trained on the left and right, and unconditional mirror loss is not enabled.
 
-动作包括稳定、抬脚、保持、落脚、双脚稳定结束；完整周期和参数随实验固定。奖励及成功判断必须检查正确支撑脚、抬脚高度、躯干姿态、滑移、禁用身体接地、落脚恢复，防止跌倒后脚离地骗取奖励。新命令语义另行记录，不能仅因输入输出维度相同就声称旧机器人运行时可直接使用。
+The action includes stabilization, foot lifting, holding, landing, and ending when both feet are stable; the complete cycle and parameters are fixed with the experiment. Reward and success judgment must check the correct supporting foot, foot lifting height, trunk posture, slipping, disabling body grounding, foot recovery, and preventing the foot from leaving the ground after falling to cheat the reward. The new command semantics are recorded separately, and it cannot be claimed that the old robot runtime can be used directly just because the input and output dimensions are the same.
 
-训练 CLI 使用类型化命令配置字段传递参数；评估、导出在创建环境前用同一校验函数应用保存参数。保留现有归一化导出路径，不改依赖锁文件，不改变既有行走配方行为。
+Training CLI uses typed command configuration fields to pass parameters; evaluation and export use the same verification function to apply and save parameters before creating the environment. The existing normalized export path is retained, the dependency lock file is not changed, and the existing walking recipe behavior is not changed.
 
-## 验收
+## Acceptance
 
-1. CPU 配置/奖励测试：范围、左右映射、阶段边界、终止/成功门控、有限值、61/14/50 契约、旧工厂隔离；检查候选姿态和几何能支持目标。
-2. 服务回归：匹配短试跑、旧记录、配方隔离路径、错误参数、暂停/续训、导出参数与来源。
-3. 前端：草稿、单位换算、左右切换、短试跑门禁、复制、结果展示与移动布局。目标示意不得成为评估凭证。
-4. 真实 GPU：64 环境 5 轮、保存 PT、按完整周期多次评估、真实视频、导出 ONNX 并核对推理。记录实际成功次数；训练退出成功不等同于动作成功。
-5. 集成回稳定工作区，保留既有实验和服务状态。只在没有活动任务时重启服务。
+1. CPU configuration/bonus testing: range, left and right mapping, phase boundaries, termination/success gating, finite values, 61/14/50 contract, old factory isolation; checks that candidate poses and geometries support goals.
+2. Service regression: matching short test runs, old records, recipe isolation paths, error parameters, pause/continue training, export parameters and sources.
+3. Front end: draft, unit conversion, left and right switching, short test run access control, copy, result display and mobile layout. Objective statements shall not serve as evidence of evaluation.
+4. Real GPU: 64 environments 5 rounds, save PT, evaluate multiple times over full cycle, real video, export ONNX and check inference. Record the actual number of successes; successful exit from training does not equal success of the action.
+5. Integrate back to the stable workspace, retaining existing experiment and service status. Only restart the service when there are no active tasks.
 
-## 边界
+## Boundary
 
-首版完成单脚平衡可配置训练闭环。跳跃、精准转圈不显示为可运行模板。长训收敛和真机效果依据实际证据报告，不由示意动画或短试跑通过替代。
+The first version completes the single-leg balance configurable training closed loop. Jumping and precise circles are not shown as runnable templates. Long training convergence and real machine effects are reported based on actual evidence and are not replaced by schematic animations or short trial runs.
 
-## 后续定位：社区动作配方库
+## Follow-up Positioning: Community Action Recipe Library
 
-用户进一步明确：动作实验室应承载社区作者编写的动作任务，让普通用户选择并训练，不要求每个人从零写奖励代码。首版单脚平衡是这一流程的完整样例。社区发布、审核、下载与自动安装尚未实现。
+Users further clarified: Action Lab should host action tasks written by community authors, allowing ordinary users to choose and train, without requiring everyone to write reward code from scratch. The first edition of One-Leg Balancing is a complete example of this process. Community publishing, review, downloading and automatic installation have not yet been implemented.
 
-规划中的配方应包含：作者与来源、许可证、配方版本、适配硬件与引擎版本、动作说明、可调整参数及范围、训练规则、成功与失败判定、评估条件和示例视频。参数应同时进入训练、续训、评估与导出，用户修改目标后保留自己的实验记录。
+The recipe in planning should include: author and source, license, recipe version, adapted hardware and engine version, action description, adjustable parameters and range, training rules, success and failure determination, evaluation conditions and sample videos. Parameters should be entered into training, continued training, evaluation and export at the same time. Users should keep their own experimental records after modifying the target.
 
-贡献流程优先走仓库 PR：作者实现任务和测试 → 维护者审核兼容性及验证证据 → 收录为可选择的配方 → 用户短试跑后正式训练。当前仍由服务端白名单注册任务；未来页面不能把任意上传脚本直接当作已经审核的内置能力。
+The contribution process is prioritized in the repository PR: The author implements the tasks and tests → the maintainer reviews the compatibility and verification evidence → includes it as an optional recipe → formal training after the user’s short test run. Currently, tasks are still whitelisted on the server side; future pages cannot treat any upload script directly as an audited built-in capability.
 
-配方卡的验证状态需分别表达「训练链路通过」「在指定条件下完成动作」「经过真机验证」。一次成功退出或几轮短试跑不能升级为动作已经学会。已有策略权重是可选的独立成果，注明来源和对应目标，不与训练配方混为一谈。
+The verification status of the recipe card needs to express "training link passed", "action completed under specified conditions" and "real machine verified" respectively. A successful exit or several short trial runs cannot be upgraded to a learned action. The existing policy weights are optional independent results, indicating the source and corresponding target, and are not confused with the training formula.
 
-页面后续按配方元数据渲染卡片与参数表单，逐步减少动作名称硬编码。先稳定配方约定和贡献样例，再建设分享入口；本轮没有新建账号、上传服务或社区后台。
+The page will subsequently render cards and parameter forms based on recipe metadata, gradually reducing the hard coding of action names. First stabilize the recipe agreement and contribution samples, and then build the sharing entrance; there is no new account, upload service or community backend in this round.

@@ -1,36 +1,36 @@
-# 网页后台音乐律动：实现、部署与验证
+# Web page background music rhythm: implementation, deployment and verification
 
-日期：2026-10-26（东京时间）。用户明确要求“后台也持续工作”。软件与浏览器检查通过，已通过SSH部署；最新45秒真实音乐观察仍没有头部实动，整条实物链路尚未验收，不能将软件输出当成实物动作验收。
+Date: 2026-10-26 (Tokyo time). The user explicitly requested that "the background also continues to work." The software and browser have passed the inspection and have been deployed through SSH; the latest 45-second real music observation still has no head movement, the entire physical link has not been accepted, and the software output cannot be regarded as physical movement acceptance.
 
-## 部署版本与行为
+## Deployment Versions and Behaviors
 
-- 运行代码：Studio `29b940013e3542f9e87944db65e913d1a658f313`，核心实现`ad6651218cb7f138fb07069fcf3445586193a764`；后一个提交仅同步两处说明文案。语音服务仍为`2f24a6a`，本次没有改DSP、模型、幅度、网络或舵机参数。
-- 只有独立的随乐律动由服务端持续管理。网页失焦、后台、滚出遥控区及同一WebSocket内站内导航继续；实际断开/关闭、明确停止、音源关闭或状态失效、实体手柄接管、人工输入/其它页面接管、急停/策略/模型变化会停止，旧会话不自动恢复。普通灵动、录制（包括录音乐）、回放、摇杆按键仍按原前台规则。
-- 无网页观看时保留真实机器人遥测订阅；不伪造状态时间或应用心跳。新`studio.ws_protocol`沿用固定Uvicorn的事件处理，添加随机nonce匹配的原生Ping/Pong和5秒等待上限，独立音乐可在JavaScript心跳暂停超过30秒时继续，未确认连接则关闭。没有编辑vendored依赖。
-- 每帧发送前重查真实安全状态；先发头部后若遥测过期或监听关闭，不再发送排队的身体帧。音乐会话只清理一次；原有接管`_halt`的额外move0保留。
+- Run code: Studio `29b940013e3542f9e87944db65e913d1a658f313`, core implementation`ad6651218cb7f138fb07069fcf3445586193a764`; The latter submission only synchronizes two descriptions. Voice services remain`2f24a6a`, no DSP, model, amplitude, network or servo parameters were changed this time.
+- Only independent grooves are managed continuously by the server. The web page is out of focus, in the background, rolled out of the remote control area, and in-site navigation within the same WebSocket continues; actual disconnection/closure, explicit stop, sound source turned off or status invalid, physical handle takeover, manual input/other page takeover, emergency stop/policy/model changes will stop, and old sessions will not be automatically restored. Normal smart, recording (including recording music), playback, and joystick buttons still follow the original front-end rules.
+- Preserve real bot telemetry subscriptions when no web pages are being viewed; do not fake status times or app heartbeats. new`studio.ws_protocol`Follow the fixed Uvicorn event processing, add native Ping/Pong with random nonce matching and a 5-second waiting limit. Independent music can continue when the JavaScript heartbeat is paused for more than 30 seconds, and the connection will be closed if the unconfirmed connection is not confirmed. No editing of vendored dependencies.
+- Recheck the true security status before sending each frame; if the telemetry expires or the monitoring is turned off after sending the header first, the queued body frame will no longer be sent. Music sessions are only cleared once; the original takes over`_halt`Extra move0 reserved.
 
-## 验证证据
+## Verification evidence
 
-- TDD复现：原版离开前台/500ms动作心跳/无人观看后停止；后台会话改后继续。另复现并修复排队输出期间遥测变旧或音源关闭仍发送下一帧的竞态，及显式停止与启动哈希计算竞态。
-- 相关广覆盖Python308项通过（最终发送前竞态修复前）；最终聚焦103项通过，12.283秒；补充独立Python93项、Node20项通过。Windows部分旧HTTP测试有既有AF_UNIX/资源警告，不将其代表Linux实物效果。
-- 独立规格审查99项Python、16项Node及4项HTTP/遥测集成通过；独立质量审查4项协议和16项Node通过。核心与最终文案分别审查通过，没有重要未解决审查项。
-- 本地真实Edge完整流程通过，103.358秒，无控制台错误：坐站录制/三轮回放/中止和窄屏保留；音乐无拍时等待；blur后14帧头部输出；真实站内导航卸载组件、过滤JS应用心跳31.5秒后仍有20帧头部输出，没有动作心跳；返回正确显示运行状态；关闭监听及真正WebSocket关闭/重连均停止且不复活。这些为假机器人输出，不代表机身实动。
-- 第一轮浏览器通过后台动作断言，后在390px截图等待超时；补充截图前置前台/绘制等待与尺寸稳定后完成上述最终流程。最后两处文案改动仅做JS语法、20项Node及差异审查，没有重复完整动作流程。
+- TDD recurrence: the original version leaves the foreground/500ms action heartbeat/stops after no one is watching; the background session continues after modification. We also reproduced and fixed the race condition where the next frame is still sent when the telemetry becomes stale or the audio source is turned off during queued output, and the race condition of explicit stop and start hash calculation.
+- Relevant coverage of 308 Python items passed (before final race repair before sending); the final focus was 103 items passed, 12.283 seconds; additional independent Python 93 items, Node20 items passed. Some old HTTP tests on Windows have existing AF_UNIX/resource warnings, which do not represent the real effects on Linux.
+- 99 items of Python, 16 items of Node, and 4 items of HTTP/telemetry integration passed independent specification review; 4 items of protocols and 16 items of Node passed independent quality review. The core and final copy were reviewed and passed separately, and there were no important unresolved review items.
+- The local real Edge complete process passed, 103.358 seconds, no console errors: sit-stand recording/three rounds of playback/pause and narrow screen retention; wait when the music is not beat; 14 frames of header output after blur; real site navigation uninstall component, filter JS application heartbeat still 20 frames of header output after 31.5 seconds, no action heartbeat; return to the correct display running state; turn off monitoring and real WebSocket close/reconnect are stopped and not revived. These are fake robot outputs and do not represent actual movement of the fuselage.
+- In the first round, the browser asserts through background actions, and then waits for a timeout at 390px screenshot; the above final process is completed after the supplementary screenshot is placed in the foreground/drawing wait and the size is stable. The last two copywriting changes are only JS syntax, 20 Node and difference reviews, without repeating the complete action process.
 
-## 上机
+## On board
 
-- 用户确认停下站好，实际回读motion/control、homed=true、policy_enabled=false、全部关节反馈新鲜且速度为0；实体手柄断开。未补发HOME/使能或停机指令。
-- 更新9个运行文件，备份`/home/radxa/.microduck-backups/web-background-music-20261026-be22c51564`。用户原有12个状态文件hash不变，所有安装文件hash与冻结版本相同。
-- Studio PID11672 active；robotd1097、padd1135、duck-echo6325及启动时间在网页更新前后完全相同。语音仅在更早的独立收音诊断中重启，本次部署没有重启语音/运动核心。
-- 8项HTTP/健康/静态文件检查200，JS/CSS服务字节hash匹配且no-cache。真实WebSocket快照仍要求登录；没有绕过鉴权。
-- 用户刷新并回复“已开启”后观察45秒，450项反馈全部新鲜、运动策略全部开启、无控制周期错误；136项节拍有效（约30%，BPM有66.7/136.4/142.9/200），头部所有轴位置范围为0，身体也基本不动（仅两个关节一个编码计数变化）。因此真实动作仍未通过，不能声称后台功能在本机已完成动作验收。
-- 随后只读原生订阅中head指令已接近0，Studio日志显示无观看后停止遥测订阅，说明当时没有持续存活的后台音乐会话。日志同时包含网页人工移动/松开事件，但尚未确认这是会话结束原因，不能据此归因用户操作。正在请求网页动作面板状态及原始提示，以区别未启动、被接管/安全状态终止和节拍等待。
-- Windows电脑操作尝试读取已有鸭子网页时，工具因无法可靠确认浏览器URL停止该通道；没有绕过该保护或登录，后续仅使用已授权SSH读取设备。网页UI状态仍待用户文字反馈。
+- The user confirms to stop and stand, the motion/control, homed=true, policy_enabled=false are actually read back, the feedback of all joints is fresh and the speed is 0; the physical handle is disconnected. The HOME/enable or shutdown command was not reissued.
+- Update 9 running files, backup`/home/radxa/.microduck-backups/web-background-music-20261026-be22c51564`. The user's original 12 status file hashes remain unchanged, and the hashes of all installation files are the same as those of the frozen version.
+- Studio PID11672 active; robotd1097, padd1135, duck-echo6325 and startup time are exactly the same before and after the web page is updated. Voice was only restarted in the earlier independent radio diagnosis, and the voice/motion core was not restarted in this deployment.
+- 8 HTTP/Health/Static File Checks 200, JS/CSS service byte hash matching and no-cache. Real WebSocket snapshots still require login; there is no authentication bypass.
+- Observe for 45 seconds after the user refreshes and replies "Enabled". All 450 feedback items are fresh, all motion strategies are enabled, and there are no control cycle errors; 136 beats are valid (about 30%, BPM is 66.7/136.4/142.9/200), the position range of all axes of the head is 0, and the body is basically motionless (only two joints and one code count change). Therefore, the real action has not yet passed, and it cannot be claimed that the background function has completed action acceptance on this machine.
+- Then the head command in the read-only native subscription was close to 0, and the Studio log showed that the telemetry subscription was stopped after no viewing, indicating that there was no continuously surviving background music session at that time. The log also contains manual movement/release events of the web page, but it has not been confirmed that this is the reason for the end of the session, and the user operation cannot be attributed accordingly. Requesting web action panel status and original prompt to distinguish between not started, taken over/safe state terminated and beat waiting.
+- When Windows computer operation attempts to read an existing duck web page, the tool stops the channel because it cannot reliably confirm the browser URL; there is no bypassing the protection or login, and only authorized SSH reading devices are used in the future. The web page UI status is still waiting for user text feedback.
 
-## 原问题仍需分开验收
+## The original problem still needs to be accepted separately
 
-本轮实时外放输入RMS约327–2266，能观察到清晰声学变化；12秒DSP私有对照可检测24次起音，但现有RMS节拍只16/120项有效。另45秒记录149/450项有效，界面前台状态不确定，关节未动。因此“收到音乐”“识别稳定节拍”“后台会话存活”“模型让关节动”必须分别确认。aubio实验仍只在staging，没有接入生产。
+The real-time external amplifier input RMS of this round is about 327-2266, and clear acoustic changes can be observed; the 12-second DSP private control can detect 24 attacks, but only 16/120 of the existing RMS beats are valid. In the other 45 seconds, 149/450 items are recorded as valid, the front-end status of the interface is uncertain, and the joints are not moving. Therefore, "receiving music", "recognizing stable beats", "background session survival" and "model moving joints" must be confirmed separately. The aubio experiment is still only in staging and has not been connected to production.
 
-当前模型身体跟踪奖励权重为0，前次短时直接头yaw实测可响应，身体基本不响应。详见[本地音乐调查](2026-10-26-local-music-fix.md)。这次后台生命周期修复不改变身体模型能力，也不等于增加了随乐嘴部动作。
+The current model body tracking reward weight is 0. The previous short-term direct head yaw test can respond, but the body basically does not respond. See details[Local Music Survey](2026-10-26-local-music-fix.md). This background life cycle repair does not change the body model capabilities, nor does it mean that the mouth movements are added.
 
-根工作区证据：`artifacts/background-music-20261026/`；既有声音/模型探测在`artifacts/music-local-fix-20261026/`。
+Root workspace evidence:`artifacts/background-music-20261026/`;Existing sound/model detection in`artifacts/music-local-fix-20261026/`.

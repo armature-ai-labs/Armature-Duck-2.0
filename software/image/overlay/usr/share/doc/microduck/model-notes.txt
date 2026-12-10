@@ -1,0 +1,100 @@
+Microduck replica image - model description
+
+Scope of application: All models listed under /opt/robot/feetech-ft5-r5/models/ and roller/ in this image (including all files in each directory).
+
+1. Author and License
+--------------
+Author: kissqy (GitHub user kissqy, project Microduck-kissqy).
+
+These models are covered by the author's personal, non-commercial use license (full text at the end of this document). According to the license scope stated in the author's repository,
+Personal license applies to weights trained by the author himself; we use this license for all 10 models below. That is:
+  - For personal study and non-commercial use only, free to share;
+  - It shall not be pre-installed or distributed with HAT, complete machines, kits and other products, and shall not be used for paid services;
+  - For use by companies or other organizations, written permission from the author must be obtained first.
+The "LICENSE scope of this project/this repository" mentioned in the license text refers to the author's own repository; in this image,
+The scope of application is the two directories mentioned at the beginning of this document.
+
+/opt/robot/feetech-ft5-r5/LICENSE (Apache-2.0) only covers robotd, padd, and mediad in the same directory
+Three programs, not covering models/ and roller/.
+
+These models are not officially released weights from Pollen Robotics. official in manifest.json
+Refers to following the official training tasks and training formulas.
+
+2. What did we change (please specify when forwarding the license requirement)
+--------------------------------------
+  - policy.onnx and accompanying manifest.json, deployment-*.json / .toml, model-info.json
+    No changes.
+  - In order to reduce the size and avoid misleading, the training archive and export instructions are deleted: export-data.zip,
+    training-config.json, training-request.json, upstream-params/, usage.md.
+  - The operating parameters are determined by /etc/robot/feetech-ft5/robotd.toml, and the values adjusted by our No. 2 Duck will be used.
+    One difference from the suggestions provided by the model: the range of walking movements action_scale = 0.7(Recommended value 1.0).
+
+3. What does each model do?
+----------------------
+Press /etc/robot/feetech-ft5/robotd.toml in the image; press the controller key according to the position of the Xbox layout.
+
+  Directory Action Name in the main program Handle
+  models/1cbf8730eadd75a5704332c9f3c10f60 walk walk Start Stand up, press Start again to start walking; left stick to walk, right stick to turn
+  models/1c94934c6421ec72ed48079cea749668 sit down / stand up sitstand under the cross key
+  models/b14e3a8b56ddbb8d2d831e727774a168 Lower your head to pick up something ground_pick A (the one below)
+  models/59e15d7b04d0c40e9b11b8a70bdecae6 forward roll (1 second) roulade (skill) X (the one on the left)
+  models/ee0376c927044cdece056ba1d3e6eac7 left kick (0.5 seconds) kick_left (skill) LB
+  models/67ad09d82f4865d222a7ae06f250cf9f right kick (0.5 seconds) kick_right (skill) RB
+  roller/swizzle roller skating, walk in roller skating mode, push the left joystick in roller skating mode
+  roller/crouch, roller/spin roller skating squat/turn in place. Lower your head to pick up in roller skating mode. In roller skating mode, press A; left-press the cross key for 2 seconds to switch between squatting and spinning.
+  roller/standup Roll up after falling to the ground roller_stand (skill) press the left joystick (L3), for manual testing
+
+  - All 4 roller skates must be equipped with passive roller skating components. Do not use the ducks with ordinary soles. Hold down the D-pad for 3 seconds to switch between walking and skating.
+    We haven’t tried roller skating on real machines yet..
+  - Other keys: Y head mode, B body posture, trigger to open mouth, cross key right to restart all servos.
+  - Select Short press: Immediately release force (emergency stop); Press and hold for 2 seconds: Sit down, release force, and shut down.
+
+4. Policy.onnx check value of each model
+-------------------------------
+The following is the directory name calculated based on the actual directory in the image when building and the SHA-256 of policy.onnx.
+
+@@MODEL_LIST@@
+
+5. Full text of personal non-commercial use license
+--------------------------
+
+Personal Non-Commercial License / Personal Non-Commercial License
+Version 1.0 — 2026-10-07
+
+Rights belong to the corresponding author of this project. This license only applies to the LICENSE scope file of this repository
+Explicitly listed original content that is owned by the relevant author and has the right to license separately.
+
+Allow natural persons to study, use, modify and share the content free of charge for personal, non-commercial purposes.
+When sharing source code, modified version or corresponding compiled form, this license, scope of application, author signature,
+Third-party statements and modifications; restrictions under this license on these original content may not be removed.
+Use by companies or other organizations, commercial use, paid services, distribution with paid products, etc.,
+Prior written permission from the relevant rights holder is required.
+
+Third-party code, configurations, models, materials and other explicitly licensed content continue to apply
+Respective original license. This license does not override, reduce or revoke third party rights, nor does it revoke previously
+Rights that have been validly granted. This project does not make authorization commitments for rights that it does not own.
+
+Content is provided as is, without warranty to the extent permitted by applicable law; the relevant author assumes no liability
+Liability arising from the use of these contents. This license confers no trademark rights or official endorsement.
+
+Rights remain with the respective authors. This license applies only to
+original material expressly identified in the repository's LICENSE scope
+and only to rights the authors are entitled to license separately.
+
+Natural persons may study, use, modify and share that material free of
+charge for personal, non-commercial purposes. Redistribution of source,
+modifications or corresponding compiled forms must retain this license,
+its scope, author attribution, third-party notices and notices of changes.
+Do not remove these restrictions from the covered original material.
+Organizational use, commercial use, paid services and distribution with
+paid products require prior written permission from the relevant holders.
+
+Third-party code, configurations, models, assets and material already
+subject to an express license remain governed by their original licenses.
+This license does not override, restrict or revoke third-party rights or
+rights previously validly granted. No rights not owned are purported granted.
+
+The material is provided AS IS, without warranties or liability to the
+extent permitted by applicable law. No trademark rights or endorsement
+are granted.
+

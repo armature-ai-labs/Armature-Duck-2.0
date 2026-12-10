@@ -1,48 +1,48 @@
 # =============================================================================
-# Cargo.toml —— Rust 项目的“身份证”与“采购清单”
+# Cargo.toml —— Rust Project’s “ID Card” and “Purchase List””
 #
-# Cargo 是 Rust 的官方构建工具 + 包管理器（相当于 C 的 Makefile + 手动下载库，
-# 或者 Python 的 pip + venv，但全部集成在一个工具里）。
-# 这个文件告诉 Cargo：
-#   1. 我们这个包叫什么名字、什么版本（[package] 段）
-#   2. 需要从网上（crates.io，Rust 的官方仓库）下载哪些第三方库（[dependencies] 段）
+# Cargo Yes Rust The official build tool for + Package manager (equivalent to C of Makefile + Manually download the library,
+# or Python of pip + venv, But all in one tool).
+# This file tells Cargo:
+#   1. What is the name and version of our package?([package] segment)
+#   2. Need to download from the Internet(crates.io, Rust Which third-party libraries to download from the official warehouse)([dependencies] segment)
 #
-# 构建命令：
-#   cargo build          # 调试构建（快编译，慢运行，产物在 target/debug/）
-#   cargo build --release# 发布构建（慢编译，快运行，产物在 target/release/）
-#   cargo run -- <参数>  # 编译并直接运行，-- 后面的参数传给我们的程序
+# Build command:
+#   cargo build          # Debug build (fast compilation, slow running, the product is target/debug/)
+#   cargo build --release# Release build (slow compilation, fast running, the product is target/release/)
+#   cargo run -- <Parameters>  # Compile and run directly, -- The following parameters are passed to our program
 # =============================================================================
 
 [package]
-name = "feetech-HD1910M-tester" # 包名，生成的可执行文件也叫这个名字
+name = "feetech-HD1910M-tester" # Package name, the generated executable file is also called this name
 version = "0.1.0"
-edition = "2021"                # Rust 的“语法版本”，2021 是目前主流教学版本
-description = "飞特 HD1910M 串口舵机测试工具（FT-SCS 协议）"
+edition = "2021"                # Rust The syntax version of”, 2021 It is the current mainstream teaching version
+description = "Feetech HD1910M Serial servo test tool(FT-SCS Agreement)"
 
-# 【库目标】src/lib.rs 会被编译成名为 feetech_servo 的库，
-# 供 GUI 项目（或其他任何 Rust 项目）通过路径依赖复用。
+# [Library target]src/lib.rs will be compiled into a file named feetech_servo library,
+# supply GUI Project (or any other Rust project) reuse through path dependencies.
 [lib]
 name = "feetech_servo"
 path = "src/lib.rs"
 
 [dependencies]
-# serialport：跨平台串口库。舵机是通过 USB 转 TTL（CH340）挂在 /dev/ttyUSB0 上的，
-# 我们需要它来打开串口、设置波特率、收发字节流。
+# serialport: Cross-platform serial port library. The servo is passed USB Turn TTL(CH340)hanging on /dev/ttyUSB0 on,
+# We need it to open the serial port, set the baud rate, and send and receive byte streams.
 serialport = "4.7"
 
-# thiserror：让我们用一行 #[error("...")] 注解就定义出专业的错误类型，
-# 避免手写大量样板代码。Rust 的错误处理是它的核心特色，值得好好学习。
+# thiserror: Let’s use one line #[error("...")] Annotations define professional error types,
+# Avoid handwriting a lot of boilerplate code.Rust Error handling is its core feature and is worth learning..
 thiserror = "2"
 
-# ==================== 以下依赖只被 CLI（main.rs）使用 ====================
-# clap 和 indicatif 放在 [dev-dependencies] 之外的普通依赖里 CLI 才能用；
-# GUI 项目通过 [lib] 依赖本包时也会带上它们（体积代价可接受）。
-# 如果想做到极致精简，可以把 CLI 拆成独立包，但教学项目保持简单。
+# ==================== The following dependencies are only supported by CLI(main.rs)use ====================
+# clap and indicatif put [dev-dependencies] In ordinary dependencies other than CLI can only be used;
+# GUI Project passed [lib] They will also be brought when relying on this package (the size penalty is acceptable).
+# If you want to be extremely streamlined, you can put CLI Split into individual packages, but keep the teaching project simple.
 
-# clap：命令行参数解析库。derive 特性让我们用“给结构体加注解”的方式声明
-# 命令行参数，自动帮我们生成 --help、参数校验等，非常省心。
+# clap: Command line parameter parsing library.derive Features let us declare them by ”annotating the structure”
+# Command line parameters, automatically generated for us --help, Parameter verification, etc., very worry-free.
 clap = { version = "4.5", features = ["derive"] }
 
-# indicatif：终端进度条库（Rust 生态的事实标准）。
-# 用于扫描总线时显示漂亮的进度条、旋转动画和预计剩余时间。
+# indicatif: Terminal progress bar library(Rust The de facto standard for ecology).
+# Used to display beautiful progress bars, rotation animations and estimated remaining time when scanning the bus.
 indicatif = "0.17"

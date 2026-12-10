@@ -1,21 +1,21 @@
-# 换网后回退热点恢复
+# Revert to hotspot recovery after network change
 
-用户期望已经明确：旧 Wi-Fi 不可用时自动开热点，手机从固定本地地址配新网，失败能回到热点。2026-11-04 的 20261027 实机 duck-658d 未出现可见热点；电脑和手机均确认不可见，BLE 广播可见但 GATT/配对未接通。目前尚未取得这张卡的日志，不能把某个源码缺口认定为这台的根因。
+User expectations have been made clear: automatically open the hotspot when the old Wi-Fi is unavailable, configure the mobile phone to the new network from a fixed local address, and return to the hotspot if it fails. No visible hotspot appears on the 20261027 real machine duck-658d on 2026-11-04; both the computer and mobile phone confirm that it is not visible, the BLE broadcast is visible but the GATT/pairing is not connected. The log of this card has not yet been obtained, and a certain source code gap cannot be identified as the root cause of this card.
 
-## 本次范围
+## This time range
 
-沿用现有 NetworkManager 配网方式，修复可独立复现的恢复缺口，保留原网络、舵机、IMU 和模型配置。
+Use the existing NetworkManager network configuration method, repair the recovery gap that can be reproduced independently, and retain the original network, servo, IMU and model configuration.
 
-- 旧网络反复在 connecting/disconnected 之间重试时，恢复计时不能无限延后。网卡可用且没有连上网络的连续窗口累计 123 秒后触发回退判定；实际调用和热点启动另有耗时，这不是广播可见的硬期限。正常连接、网卡不可用和有效的网页换网窗口重新划定计时边界。
-- 内存中没有热点连接时，优先加载磁盘中已有的热点配置，保留用户设置的热点密码。确实缺少文件才调用现有首次初始化脚本的 hotspot-only 分支。
-- 重建后显式通知 NetworkManager 加载指定配置；创建、加载或读回失败均不能继续报告热点成功，并按现有 60 秒退避重试。
-- `connection up` 返回成功后还要读回本机连接状态；只能确认本机状态，不等价于手机已经能发现广播。
-- 现有 45 秒 disconnected 规则、网页主动换网窗口、已有热点客户端保护及 IMU/舵机无关边界继续生效。
+- The recovery timer cannot be delayed indefinitely when the old network is repeatedly retried between connecting/disconnected. The rollback decision is triggered after a continuous window of 123 seconds in which the network card is available and is not connected to the network; the actual call and hotspot startup take another time, and this is not a hard deadline for broadcast visibility. Timing boundaries are redefined for normal connections, network card unavailability and valid web page changing windows.
+- When there is no hotspot connection in the memory, the existing hotspot configuration in the disk will be loaded first, and the hotspot password set by the user will be retained. The hotspot-only branch of the existing first-time initialization script is called only if the file is indeed missing.
+- Explicitly notify NetworkManager to load the specified configuration after reconstruction; failure to create, load, or read back cannot continue to report hotspot success, and retry according to the existing 60-second backoff.
+- `connection up` After the return is successful, the local connection status must be read back; it can only confirm the local status, which does not mean that the mobile phone can already detect the broadcast.
+- The existing 45-second disconnected rule, web page active network change window, existing hotspot client protection, and IMU/servo-independent boundaries continue to take effect.
 
-不在本次推断 Wi-Fi 驱动、供电或射频故障；不自动重启主板、重载无线模块或改动运动参数。离线检查本机卡使用只读挂载，未经现场核对不向卡中写修复。
+Do not infer Wi-Fi driver, power supply or radio frequency failure this time; do not automatically restart the motherboard, reload the wireless module or change the motion parameters. The local card is checked offline using read-only mounting, and repairs are not written to the card without on-site verification.
 
-## 验证与交付
+## Verification and Delivery
 
-先运行现有 28 项 netcheck 测试，再增加真实状态序列和配置加载顺序的失败用例，确认原代码失败，最小修正后复测完整镜像测试。修复先保存在独立工作区，不把本地通过写成实机修复或已发布镜像。
+First run the existing 28 netcheck tests, then add failure cases for the real state sequence and configuration loading sequence to confirm that the original code failed, and then retest the complete image test after minimal corrections. The repair is first saved in a separate workspace, and the local pass is not written as a real machine repair or published image.
 
-实机验收要求恢复联网后保存原始网络日志，验证离开旧网络、错误密码、重启和无舵机/无 IMU 的配网行为，并由手机确认热点可见及网页可打开。
+The actual machine acceptance requires saving the original network log after restoring the Internet, verifying the network behavior of leaving the old network, incorrect password, restarting and no servo/no IMU, and confirming on the mobile phone that the hotspot is visible and the web page can be opened.

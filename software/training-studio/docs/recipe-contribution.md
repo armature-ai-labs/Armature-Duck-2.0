@@ -1,45 +1,45 @@
-# 收录一个动作配方
+# Include an action recipe
 
-动作实验室是训练台内的配方库。当前由仓库维护者通过代码与 PR 收录任务，用户在页面选择配方、设置参数并训练。网页上传、远程下载、自动安装以及社区账号系统尚未实现。
+The Action Lab is the recipe library within the training bench. Currently, repository maintainers collect tasks through code and PR, and users select recipes, set parameters, and train on the page. Web page upload, remote download, automatic installation and community account system have not yet been implemented.
 
-## 作者交付什么
+## What the author delivers
 
-一份可收录的动作配方需要同时提供：
+An action recipe that can be included must also provide:
 
-1. 动作目标、起始状态、结束状态及失败条件。
-2. 适配的机器人模型、舵机和引擎版本。
-3. 真实注册的训练任务、奖励与终止规则、合理默认值和独立实验目录。
-4. 可修改参数的类型、范围与单位；参数必须贯通训练、续训、评估、导出。
-5. 完整周期评估方法及成功判定；不可用累计奖励直接代替动作是否完成。
-6. 测试、短试跑记录、原始视频与已知限制。没有实际回放时可以先提供文字说明。
-7. 作者、源码来源、许可证和版本信息。训练好的权重作为独立可选成果，注明对应配方与目标。
+1. Action target, starting state, ending state and failure condition.
+2. Adapted robot model, servo and engine versions.
+3. Really registered training tasks, reward and termination rules, sensible defaults, and independent experiment directory.
+4. The type, range and unit of the parameters can be modified; parameters must be passed through training, continued training, evaluation and export.
+5. Complete cycle evaluation method and success determination; cumulative rewards cannot be used to directly replace whether the action is completed.
+6. Testing, short test runs, raw video and known limitations. When there is no actual playback, text description can be provided first.
+7. Author, source code source, license and version information. The trained weights are used as independent optional results, with corresponding recipes and goals indicated.
 
-## 当前收录位置
+## Current collection position
 
-引擎任务位于 `software/training/src/mjlab_microduck/tasks/`，在任务注册表中登记。训练台使用 `software/training-studio/training_studio/config.py` 的服务端白名单，不接受页面直接执行任意任务名或脚本。
+The engine task is located at `software/training/src/mjlab_microduck/tasks/`, registered in the task registry. Use of training bench `software/training-studio/training_studio/config.py` The server whitelist does not accept the page to directly execute any task name or script.
 
-现有单脚平衡样例包括 `balance_parameters.py`、`microduck_balance_env_cfg.py`、相关 `mdp.py` 函数及测试。新增其他类型的动作，需要实现适合它的参数校验与 CLI 传递，不能直接套用单脚平衡的三个字段。
+Current single-leg balancing examples include `balance_parameters.py`, `microduck_balance_env_cfg.py`, related `mdp.py` Functions and tests. To add other types of actions, you need to implement parameter verification and CLI transfer suitable for them. The three fields of single-leg balance cannot be directly applied.
 
-每个配方的 `catalog` 元数据决定动作实验室的展示：
+per recipe `catalog` Metadata determines what Action Lab shows:
 
-| 字段 | 用途 |
+| field | Purpose |
 | --- | --- |
-| `category` | 页面分类，例如行走、平衡 |
-| `tags` | 搜索用标签 |
-| `preview_kind` | 当前支持 `robot_model`、`balance_target`、`text` |
-| `source_label` | 当前卡片来源说明，不代替源码署名与许可证 |
-| `verification_state` / `verification_label` | 验证状态及用户可读标签 |
-| `instructions` | 这个动作的简要步骤或目标说明 |
+| `category` | Page classification, such as walking, balance |
+| `tags` | Tags for search |
+| `preview_kind` | Currently supported `robot_model`, `balance_target`, `text` |
+| `source_label` | Current card source description, does not replace source code signature and license |
+| `verification_state` / `verification_label` | Verification status and user-readable label |
+| `instructions` | A brief description of the steps or goals of this action |
 
-三维模型或目标示意都必须注明非训练结果。未来增加视频/图片预览类型时，需要一起记录实际策略、目标、条件与来源，不能把演示动画显示为训练成功的视频。
+3D models or target representations must be marked as non-training results. When adding video/picture preview types in the future, the actual strategies, goals, conditions and sources need to be recorded together, and the demonstration animation cannot be displayed as a video of successful training.
 
-## 怎么审核与展示验证状态
+## How to review and display verification status
 
-先审查硬件和任务接口，再运行 CPU 测试、64 环境 × 5 轮短试跑、完整动作评估和导出核对。页面分别展示：
+Review hardware and task interfaces before running CPU test, 64 environment × 5 short test runs, full motion evaluation and export verification. The pages are displayed separately:
 
-- **尚未验证**：说明任务存在，尚未取得相应验证证据。
-- **短试跑通过**：训练与产物链路跑通，不代表已经学会动作。
-- **动作验证结果**：给出固定目标与条件下的成功次数、尝试次数及失败情况。
-- **真机验证结果**：单独记录硬件、部署接口与实测证据。
+- **Not verified yet**: Indicates that the task exists and the corresponding verification evidence has not been obtained.
+- **Short test run passed**：The training and product links are running smoothly, which does not mean that the action has been learned.
+- **Action verification result**: Gives the number of successes, attempts and failures under fixed goals and conditions.
+- **Real machine verification results**: Separately record hardware, deployment interfaces and actual measurement evidence.
 
-当前页面只有项目内置的三个配方。单脚平衡已通过真实短试跑，5 轮策略的动作成功率仍为 0/8；起伏地形尚未通过本项目的 GPU 验证。未来社区作者的配方也使用同样的证据标准。
+The current page only has three recipes built into the project. Single-leg balancing has passed a real short test run, and the action success rate of the 5-round policy is still 0/8; the undulating terrain has not yet been verified by the GPU for this project. The same evidence standard is used for future community author recipes.

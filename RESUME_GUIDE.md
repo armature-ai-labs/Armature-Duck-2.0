@@ -124,7 +124,7 @@ For full details on the wiring harness, bench bring-up, and architecture:
 
 ## Author & Lead Maintainer
 
-- **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))  
+- **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))
   *Lead Developer & Creator* · [roniejosephv@gmail.com](mailto:roniejosephv@gmail.com)
 - Published under **[Armature AI Labs](https://github.com/armature-ai-labs)** ([armature-ai-labs](https://github.com/armature-ai-labs))
 

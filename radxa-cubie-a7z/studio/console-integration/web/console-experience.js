@@ -11,10 +11,10 @@ if (typeof document !== 'undefined' && !document.getElementById('console-experie
   document.head.appendChild(sheet);
 }
 
-const REMOTE = [['control', '网页遥控'], ['recording', '录制与动作库'], ['gamepad', '实体手柄']];
-const SENSING = [['camera', '摄像头'], ['tof', 'ToF 距离'], ['voice', '网页语音'], ['audio', '监听与音乐']];
+const REMOTE = [['control', 'Web remote control'], ['recording', 'Recording and Action Library'], ['gamepad', 'Solid handle']];
+const SENSING = [['camera', 'Camera'], ['tof', 'ToF Distance'], ['voice', 'Web voice'], ['audio', 'Monitoring and Music']];
 function SectionTabs({ family, section, items }) {
-  return html`<nav class="console-section-tabs" aria-label=${family === 'remote' ? '遥控分类' : '语音与视觉分类'}>
+  return html`<nav class="console-section-tabs" aria-label=${family === 'remote' ? 'Remote control classification' : 'Speech and Vision Classification'}>
     ${items.map(([id, label]) => html`<a key=${id} href=${`#/${family}/${id}`} aria-current=${section === id ? 'page' : undefined}>${label}</a>`)}
   </nav>`;
 }
@@ -59,9 +59,9 @@ export function ConsoleSensing({ section = 'camera', st, pad, link, api, live, o
   else if (current === 'tof') content = html`<${TofPage} api=${api} />`;
   else if (current === 'voice') content = html`<${VoicePage} st=${st} live=${live} open=${open} link=${link} />`;
   else content = html`<section class="console-audio-page">
-    <header class="sensor-heading"><div><h1>监听与音乐</h1><p>使用小鸭上的麦克风。</p></div></header>
+    <header class="sensor-heading"><div><h1>Monitoring and Music</h1><p>Use the microphone on the duck.</p></div></header>
     <${AudioInteraction} pad=${pad} link=${link} activity=${activity} />
-    <section class="board console-audio-motion"><h2>随乐律动</h2><p>听音乐后，在遥控页站稳并开始走，再开启随乐律动。</p><a class="btn-light" href="#/remote/control">前往遥控</a></section>
+    <section class="board console-audio-motion"><h2>Move with the music</h2><p>After listening to the music, stand firm on the remote control page and start walking, then turn on the rhythm with the music.</p><a class="btn-light" href="#/remote/control">Go to remote control</a></section>
   </section>`;
   return html`<div class="console-experience console-sensing">
     <${SectionTabs} family="sensing" section=${current} items=${SENSING} />${content}

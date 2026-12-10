@@ -1,24 +1,24 @@
-# IMU 重标会话支持站姿保持采集
+# IMU remark session supports stance maintenance acquisition
 
-用户已明确要求直接修复，不再为此流程追加确认问题。
+The user has clearly requested direct repair, and no additional confirmation questions will be added to this process.
 
-## 范围
+## Range
 
-重标会话进入 commissioning 后，允许通过已有 hold-home 站姿保持，然后采静止、前倾并求解。只允许已站稳（holding、全舵机使能、HOME 误差不超过 5°）、无策略/恢复/单关节运动的状态；所有现有采样有效性和静止检查继续执行。首次标定行为不变，不开放运动模式粗校，不自动使能或发动作。
+After the remark session enters commissioning, it is allowed to hold the existing hold-home stance, then stay still, lean forward and solve. Only the status of standing (holding, full servo enabled, HOME error not exceeding 5°), no policy/recovery/single joint movement is allowed; all existing sampling validity and stationary checks continue to be performed. The first calibration behavior remains unchanged, the rough calibration of the motion mode is not enabled, and the motion is not automatically enabled or initiated.
 
-会话必须处于 commissioning 或 finish_failed，IMU 来源必须与会话一致。hold-home 进行期间阻止重复站姿使能、粗采样和模式切换；检查必须跨异步预检保留。
+The session must be in commissioning or finish_failed, and the IMU source must be consistent with the session. Prevents repeated stance enablement, coarse sampling, and mode switching while hold-home is in progress; checks must persist across asynchronous preflights.
 
-进入、完成或取消重标会话仍需卸力，因为这些步骤会重启主控。站姿保持采集后保留求解结果，页面提示先卸力再验证或取消。后台在验证 RPC 前再次拒绝未卸力状态；不自动卸力。
+Entering, completing, or canceling a rebrand session still requires unloading, as these steps will restart the master. After maintaining the standing posture, the solution results are retained, and the page prompts to unload the force first and then verify or cancel. The background rejects the unloaded state again before verifying the RPC; it does not automatically unload the force.
 
-## 修改边界
+## Modify boundaries
 
-仅修改 Studio 的 `studio/imu.py` 与 `web/imu.js`，添加后端及真实浏览器回归测试。root 小助手、主控、模型、标定文件、舵机参数均不更改。以当前设备部署代码（与 e6f0e44 正规化换行后的代码一致）为基线；部署前验证旧文件哈希、运行状态，保存备份，安装失败恢复文件。
+Only modify Studio's `studio/imu.py` with `web/imu.js`, add backend and real browser regression testing. The root assistant, main control, model, calibration file, and servo parameters will not be changed. Use the current device deployment code (consistent with the code after e6f0e44 normalization and line wrapping) as the baseline; verify the old file hash and running status before deployment, save the backup, and restore the file if the installation fails.
 
-## 验证
+## Verification
 
-测试先复现 redo 会话下 hold 与采集被拒，再验证允许站稳采集、拒绝移动/来源变化/无效会话、验证前强制卸力、并发操作排斥，以及前端在卸力后保留采集结果。通过相关现有测试和浏览器测试后独立审查。实机只部署并检查加载状态，不点击站姿使能或开始校准。
-# 11-04 补充：运动模式 HOME 原地采安装方向
+The test first reproduces the hold and acquisition rejection under the redo session, and then verifies that standing acquisition is allowed, movement/source change/invalid session is rejected, force unloading is forced before verification, concurrent operations are excluded, and the front end retains the acquisition results after unloading. Independently reviewed after passing relevant existing tests and browser tests. The actual machine is only deployed and checked for loading status, without clicking to enable stance or start calibration.
+# 11-04 Supplement: Sports mode HOME in-situ installation direction
 
-用户指出上一版只处理了进入 commissioning 以后的采数，运动模式 HOME 的“重新标定方向”入口仍要求卸力。本次补全真实入口：保留运动模式、保持 HOME，不重启、不自动卸力，只读当前机身系重力采静止与前倾。模型必须关闭，HOME 关节误差不超过 5°，IMU 和状态流必须新鲜；爬升、策略接管和数据冻结时拒绝采数。
+The user pointed out that the previous version only processed the data collected after entering commissioning, and the "recalibration direction" entry of motion mode HOME still requires force unloading. This time, the real entrance is completed: keep the sports mode, keep HOME, do not restart, do not automatically unload force, and only read the current body system gravity, static and forward tilt. The model must be closed, the HOME joint error does not exceed 5°, and the IMU and state flow must be fresh; acquisitions are rejected during climb, policy takeover, and data freeze.
 
-沿用原粗校求解器的 body frame 和主程序保存的旧安装方向。候选结果保存在网页后端，卸力不清空。用户最后点击验证时必须已经手动卸力；后端才调用现有带备份的小助手进入 commissioning，保留本次候选并核对来源、板卡、旧安装方向与进程连接代次，再按原 verify-imu 和 finish 流程验证、保存并恢复运行模式。不放宽 root 小助手的卸力门槛，不在采数入口发任何动作。
+Use the body frame of the original rough solver and the old installation orientation saved in the main program. The candidate results are saved in the backend of the web page and will not be cleared after unloading. The user must have manually unloaded when they last clicked verification; the backend calls the existing assistant with backup to enter commissioning, retains this candidate and checks the source, board, old installation direction and process connection generation, and then verifies, saves and restores the running mode according to the original verify-imu and finish processes. Do not relax the unloading threshold of the root assistant, and do not send any actions at the data collection entrance.

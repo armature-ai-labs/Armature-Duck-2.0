@@ -7,7 +7,7 @@ User explicitly requested a new image and update/push. Built locally in Ubuntu-2
 - File: `microduck-replica-20261023.img.xz`
 - Size: **712183896 bytes**
 - SHA256: **2532dbffa46f087ccbc9dcb6fbe76663713ddf4bcf2510212809d5c8908dabab**
-- Local distribution: `F:/chengshenzhilu/Robot/Microduck/复刻镜像-20261023`
+- Local distribution: `F:/chengshenzhilu/Robot/Microduck/Replicate image-20261023`
 - Release: [20261023 release](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261023)
 - Six canonical assets: image, checksum, manifest, licenses, third-party components and model notes.
 

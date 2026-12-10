@@ -1,20 +1,20 @@
-# 本机短试跑
+# Short test run of local machine
 
-先选 **HD1910 平地行走 → 64 个环境 → 5 轮**。页面的「开始短试跑」会自动使用这组参数，每轮保存一次。训练引擎每轮为每个环境采样 24 步，因此总计 `64 × 24 × 5 = 7,680` 条采样；日志轮数从 0 开始，最后一个文件是 `model_4.pt`。
+Choose first **HD1910 Flat Walking → 64 Environments → 5 Wheels**. The "Start Short Test Run" on the page will automatically use this set of parameters and save them once for each round. The training engine samples each environment for 24 steps per round, so the total `64 × 24 × 5 = 7,680` strip sampling; log round number starts from 0, the last file is `model_4.pt`.
 
-## 在界面里操作
+## Operate in the interface
 
-1. 启动真实训练服务，打开它显示的地址。在「计算环境」确认真实模式、CUDA、图形后端和任务检查通过。
-2. 点「新建训练」，选「HD1910 平地行走」，填实验名，点「开始短试跑」。先保持默认种子和学习率。
-3. 等待状态变为完成。应出现 5 个指标点和 `model_0.pt` 至 `model_4.pt`，日志累计 7,680 步。
-4. 选最后的 `model_4.pt` 进行评估，查看 250 步、约 5 秒的策略回放。训练区域的 CAD 外观与评估视频用途不同。
-5. 导出模型包，确认下载成功。需要部署前，再进行模型与机器人配置核对及独立仿真验证。
+1. Start the real training service and open the address it displays. Confirm that the real mode, CUDA, graphics backend and task checks pass in "Computing Environment".
+2. Click "New Training", select "HD1910 Flat Walking", fill in the experiment name, and click "Start Short Test Run". Keep the default seed and learning rate at first.
+3. Waiting status changes to Complete. 5 indicator points should appear and `model_0.pt` to `model_4.pt`, ​​the log has accumulated 7,680 steps.
+4. Choose the last one `model_4.pt` Conduct an evaluation and view a 250-step, ~5-second policy replay. The CAD appearance of the training area is different from the evaluation video purpose.
+5. Export the model package and confirm the download is successful. Before deployment, check the model and robot configuration and conduct independent simulation verification.
 
-5 轮只检查加载、GPU 仿真、优化器更新和产物流程。奖励负数、鸭子跌倒或动作不稳定都不足以判定这个短测试失败；重点是无报错退出、指标有限、检查点可加载、视频可播放。先通过这个测试再安排长训练。
+5 rounds checking only loading, GPU emulation, optimizer updates and production flow. Negative rewards, duck falls or unstable movements are not enough to determine the failure of this short test; the key points are exit without error, limited indicators, checkpoints that can be loaded, and videos that can be played. Pass this test first before arranging long training.
 
-## Windows 使用 WSL2
+## Windows uses WSL2
 
-真实训练服务在 Linux 中执行；Windows 负责浏览器界面。需要 NVIDIA 驱动支持 WSL CUDA，WSL 内的 `nvidia-smi` 能看到显卡，并已安装 Python 3.12 与 uv。以下命令在 WSL 的项目根目录执行：
+The real training service is executed in Linux; Windows is responsible for the browser interface. NVIDIA driver is required to support WSL CUDA, within WSL `nvidia-smi` The graphics card is visible and Python 3.12 and uv are installed. The following command is executed in the WSL project root directory:
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
@@ -24,12 +24,12 @@ cd ../training-studio
 ../training/.venv/bin/python run.py --port 8094
 ```
 
-然后在 Windows 浏览器打开 <http://127.0.0.1:8094>。8094 用于和默认 8093 的演示服务区分；启动时不加 `--demo`。
+Then open in Windows browser <http://127.0.0.1:8094>. 8094 is used to distinguish the demonstration service from the default 8093; do not add it when starting `--demo`.
 
-默认图形后端是 EGL，环境预检和训练/评估使用相同设置。Ubuntu 22.04 如果缺少 `libEGL.so.1`，需安装系统包 `libegl1` 后重新检测。显式设置的 `MUJOCO_GL` 会被保留，所选后端的系统依赖也必须准备好。预检只检查图形库能否加载，实际渲染通过策略评估视频验证。
+The default graphics backend is EGL, and environment preflight and training/evaluation use the same settings. Ubuntu 22.04 if missing `libEGL.so.1`, system package needs to be installed `libegl1` Retest later. explicitly set `MUJOCO_GL` will be retained, and the system dependencies of the selected backend must also be prepared. The preflight only checks whether the graphics library can be loaded, and the actual rendering passes the policy evaluation video verification.
 
-首次注册全部任务可能需要几十秒，预检允许最多 60 秒。关闭网页不停止服务；关闭运行 `run.py` 的终端会结束其拥有的任务。更换启动目录或记录目录前，注意保留训练引擎日志和服务 state 两处记录。
+Registering all tasks for the first time may take tens of seconds, preflight allows up to 60 seconds. Closing the webpage does not stop the service; closing the operation `run.py` The terminal will end the task it owns. Before changing the startup directory or recording directory, be sure to keep the training engine log and service state records.
 
-## 本次实测
+## This actual measurement
 
-2026-10-23，Windows + WSL Ubuntu 22.04、RTX 5060 Ti 16 GB、Python 3.12.14、torch 2.9.1+cu128、mjlab 1.3.0：上述 5 轮约 41 秒完成（包含启动加载），生成 5 个 PT。评估得到 960×540、50 FPS、250 帧视频。ONNX checker 和 32 组同输入 PT/ONNX 推理核对通过。耗时是本次测量，首次内核编译或其他机器可能不同。
+2026-10-23, Windows + WSL Ubuntu 22.04, RTX 5060 Ti 16 GB, Python 3.12.14, torch 2.9.1+cu128, mjlab 1.3.0: The above 5 rounds are completed in about 41 seconds (including startup loading), and 5 PTs are generated. Evaluation results in 960×540, 50 FPS, 250 frames video. ONNX checker and 32 groups of input PT/ONNX inference checks passed. Elapsed time is a current measurement and may differ for first kernel compilation or for other machines.

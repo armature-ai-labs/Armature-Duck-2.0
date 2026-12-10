@@ -1,25 +1,25 @@
-# 音乐律动在网页后台持续运行
+# The music rhythm continues to run in the background of the web page
 
-用户明确要求“后台也持续工作”。现有实现把音乐律动放入前台遥控会话，blur、滚出区域、动作500ms心跳缺失会结束；因此用户切到聊天后，音乐采集继续但动作停止。本轮将独立音乐律动交给Studio服务端持续调度。
+The user explicitly requests that "the background also continues to work." The existing implementation puts music rhythm into the foreground remote control session, and blur, roll out of the area, and actions will end if the heartbeat is missing for 500ms; therefore, after the user switches to chat, music collection continues but the actions stop. This round, the independent music rhythm will be handed over to the Studio server for continuous scheduling.
 
-## 方案选择
+## Solution selection
 
-采用服务端管理已有独立音乐会话：后台网页不需要高频发送动作心跳。继续依赖浏览器计时器会受后台限速；独立新增常驻运动进程又会造成控制权竞争，均不采用。使用已有有序发送锁、模型身份、停止与中立清理机制。
+Server-side management is used to manage existing independent music sessions: the background web page does not need to send high-frequency action heartbeats. Continuing to rely on the browser timer will be subject to background speed limit; independently adding a resident motion process will cause competition for control, so neither is used. Use existing ordered send lock, model identity, stopping and neutral cleanup mechanisms.
 
-## 行为与边界
+## Behavior and Boundaries
 
-- 仅独立`idle_motion + idle_kind=music`可在网页失焦、隐藏、滚出遥控区后继续；普通灵动、录制（包括录音乐）、回放、摇杆和按键规则不变。启动仍须登录、在遥控区、站稳且策略就绪、实体手柄断开、状态新鲜。
-- 原网页WebSocket真正断开、显式停止音乐律动/R3关闭监听或音乐模式、实体手柄连上、另一个网页接管/人工动作开始、急停/卸力、策略/模型变化、关键状态失效时，结束会话并清理一次。恢复来源或连接不自动复活旧会话。暂不支持关闭页面后继续。
-- 服务端必须独立维持新鲜的机器人反馈及实体手柄状态，不可跳过原有新鲜度/扭矩/姿态检查。音乐来源未知节拍时等待；不合成假节拍、不更换运动模型。
-- 同一页面后台仍可被其它页面接管；后台音乐不能重新夺回已转移的控制权。清理与输出使用现有有序锁，停止后不得发送已排队旧音乐帧。
-- 前端在后台音乐会话中不因blur/activity失活主动发送stop，也不继续假装发送高频心跳；断线仍中断。返回页面显示当前会话/节拍状态，提供停止入口。说明文案明确后台继续、断开停止。
-- 同一WebSocket内切换`/pad`与`/logs`等路由也保留已经确认的独立音乐会话。未确认启动的页面销毁、真正断线及过期回复使用会话token隔离。
-- 通用网页30秒应用心跳超时保持。独立音乐所有者在JavaScript心跳暂停时，通过本地`studio.ws_protocol`提供的原生WebSocket Ping/Pong确认连接存活：随机匹配payload，最多等5秒，失败即关闭并结束会话。不编辑vendored依赖、不伪造应用心跳或观测者活动。
+- Independent only`idle_motion + idle_kind=music`Can continue after the web page is out of focus, hidden, or rolled out of the remote control area; the rules for normal animation, recording (including recording music), playback, joystick and button remain unchanged. To start, you still need to log in, be in the remote control area, stand firm and have the policy ready, the physical controller is disconnected, and the status is fresh.
+- When the original web page's WebSocket is truly disconnected, the music rhythm is explicitly stopped/R3 turns off monitoring or music mode, the physical handle is connected, another web page takes over/manual action starts, emergency stop/unloading, policy/model changes, or key status failure, end the session and clean it up once. Restoring a source or connection does not automatically revive old sessions. Continuing after closing the page is not currently supported.
+- The server must independently maintain fresh robot feedback and physical handle status, and cannot skip the original freshness/torque/attitude check. Wait when the beat of the music source is unknown; do not synthesize fake beats and do not change the motion model.
+- The background of the same page can still be taken over by other pages; the background music cannot regain the transferred control. Cleaning and output use existing ordered locks, and queued old music frames must not be sent after stopping.
+- The front end does not actively send stop due to blur/activity inactivation in the background music session, nor does it continue to pretend to send high-frequency heartbeats; it is still interrupted when disconnected. The return page displays the current session/beat status and provides a stop entry. The description copy clearly states that background continues and disconnects stop.
+- Switching within the same WebSocket`/pad`with`/logs`Waiting for routing to also retain confirmed independent music sessions. Unconfirmed page destruction, real disconnection, and expired replies are isolated using session tokens.
+- 30-second application heartbeat timeout for general web pages. Independent music owner passes local`studio.ws_protocol`The provided native WebSocket Ping/Pong confirms that the connection is alive: randomly matches the payload and waits for up to 5 seconds. If it fails, the session will be closed and ended. No editing of vendored dependencies, no faking of application heartbeats or observer activity.
 
-## 验证
+## Verification
 
-先用失败测试覆盖后台超过500ms和10秒无人观看后的继续、前台普通会话仍停止、断开/接管/手柄/失效/音源关闭停且不复活。协议测试覆盖正确/错误/缺失Pong以及父协议事件处理；本地真实Edge过滤JavaScript应用心跳，保持原生Pong，切日志页超过30秒后仍有输出，返回可停止，真正断开后不复活。真机只做已站稳策略运行条件下的小幅头部音乐动作观察。不将接口accepted或假机器人输出当成实物动作验收。现用模型未训练身体姿态跟随，仍如实标记身体限制。
+First use the failed test to cover the continuation of the background after more than 500ms and 10 seconds of no one watching, the normal session in the front desk is still stopped, the disconnection/takeover/handle/invalidation/audio source is turned off and will not be revived. The protocol test covers correct/wrong/missing Pong and parent protocol event processing; local real Edge filters JavaScript application heartbeats and maintains native Pong. There is still output after cutting the log page for more than 30 seconds. It can be stopped after returning. It will not be revived after the real disconnection. The real machine only observes small head music movements under the conditions of stable policy operation. Do not regard interface accepted or fake robot output as physical action acceptance. The current model is not trained to follow the body posture and still marks the body restrictions faithfully.
 
-## 范围
+## Range
 
-本轮只更改音乐会话生命周期，不改DSP算法、控制幅度、模型、网络、舵机参数或音频录放。停止条件和数据状态验证优先于后台持续。
+This round only changes the music session life cycle, and does not change the DSP algorithm, control amplitude, model, network, servo parameters or audio recording and playback. Stop conditions and data state validation take precedence over background persistence.

@@ -1,35 +1,35 @@
-# 坐下与站起进入网页录制：验收及部署
+# Sit down and stand up to enter web recording: acceptance and deployment
 
-日期：2026-10-25（东京时间）。用户指出只录坐下/站起被报“没有有效动作”，随后明确回复“对，把坐下和站起也录进去”。本轮修正原首版排除坐站的范围，见[设计](../specs/2026-10-25-web-posture-recording-design.md)与[计划](../plans/2026-10-25-web-posture-recording.md)。
+Date: 2026-10-25 (Tokyo time). The user pointed out that only recording sitting down/standing up was reported as "no valid actions", and then clearly replied "Yes, also record sitting down and standing up". This round of revisions to the original first version exclude the scope of sitting and standing, see[Design](../specs/2026-10-25-web-posture-recording-design.md)with[Plan](../plans/2026-10-25-web-posture-recording.md).
 
-**结果：已更新原控制网址，用户确认“能保存，回放坐站也正常”。** 该确认覆盖本只鸭子的网页坐站录制、保存及实际回放，不扩大为所有模型技能或长时运动均已验收。
+**Result: The original control URL has been updated, and the user confirmed that "it can be saved, and playback of sitting and standing is also normal."** This confirmation covers the webpage sitting and standing recording, saving and actual playback of this duck, and does not extend to the acceptance of all model skills or long-term movements.
 
-## 冻结版本与行为
+## Freeze version and behavior
 
-安装的运行代码提交为 `aa825fcf7ad153f959ed793e9ed871cabbc24e29`。组成包括 73c9a4f（后端/严格格式/模拟器）、396af04（证据丢失及时间边界）、75ce49d（网页提示和完整浏览器流程）及 aa825fc（保留手动坐站接管）。已快进合入 studio-dev，原未跟踪的语音源码和 UI 笔记保留。
+The installed running code is submitted as `aa825fcf7ad153f959ed793e9ed871cabbc24e29`. Composition includes 73c9a4f (backend/strict format/emulator), 396af04 (evidence loss and time boundaries), 75ce49d (web prompts and full browser flow), and aa825fc (retaining manual sit-stand takeover). It has been fast forwarded and merged into studio-dev, and the original untracked voice source code and UI notes are retained.
 
-现在只录“坐下→等待→站起→等待”也能生成草稿并保存，遥控按钮及网页十字下均支持。坐站记为白名单目标 `studio.posture {target: sit|stand}`，不是直接保存一个 toggle。回放先查当前姿态，已是目标不重按；按新鲜策略阶段及连续实际/目标关节回读确认后再继续。坐姿标志在起身开始时就会消失，不能以它或 homed 单独判定起身完成。
+Now only recording "Sit down→Wait→Stand up→Wait" can also generate a draft and save it. It is supported by the remote control button and the crosshair on the web page. Sitting and standing are recorded as whitelist targets. `studio.posture {target: sit|stand}`, instead of directly saving a toggle. During playback, check the current posture first, and do not press again if it is the target; press the fresh policy stage and the continuous actual/target joint readback to confirm before continuing. The sitting flag will disappear when getting up starts, and it cannot be used alone to determine the completion of getting up.
 
-新模块 `motion_posture.py` 与原会话/时间轴分离。取现有 robot.state 的 policy、样本时间、joints/targets，等待三个不同的新样本；源证据明确要求新鲜且与总线/姿态一致。只读实测八个站立样本的最大静态目标偏差约 0.1305–0.1318 rad，采用 0.18 rad 容差并同时要求连续稳定及正确策略阶段；这不是精确物理位置保证。等待上限 15 秒，未知回执不重试切换，晚回执及回执前采到的帧不能解除新步骤屏障。
+New module `motion_posture.py` Detached from original session/timeline. Take the policy, sample time, joints/targets of the existing robot.state, and wait for three different new samples; the source evidence must be fresh and consistent with the bus/pose. The read-only measured maximum static target deviation for eight standing samples is about 0.1305–0.1318 rad, using a 0.18 rad tolerance and requiring both continuous stability and correct policy phases; this is not a guarantee of precise physical position. The upper limit of waiting is 15 seconds. Unknown receipts do not retry the switch. Late receipts and frames collected before the receipt cannot lift the new step barrier.
 
-缺失/过期阶段或关节信息、目标外姿态变化、原有保护、实体手柄接入、切页/后台/失焦、断线及心跳超时均取消后续自动输出。证据恢复只可解除物理步骤的占用，不会续播取消的会话。普通暂停/停止不物理取消已开始的坐站，页面明确提示当前坐站仍会完成；清除连续控制、冻结/终止后续步骤，不自动回 HOME 或卸力，急停仍走原通道。已知且一致的实际姿态允许用户明确手动接管相反目标，避免严格自动回放检查误挡普通“站起来”；同目标未知重试仍被拒绝。
+Missing/expired stage or joint information, posture changes outside the target, original protection, physical handle access, page cutting/background/out of focus, disconnection and heartbeat timeout will all cancel subsequent automatic output. Evidence recovery only unoccupies physical steps and does not renew canceled sessions. Ordinary pause/stop does not physically cancel the started sit-stand, and the page clearly prompts that the current sit-stand will still be completed; clearing continuous control, freezing/terminating subsequent steps, not automatically returning to HOME or unloading force, and the original channel will still be used for emergency stops. The known and consistent actual posture allows the user to explicitly and manually take over the opposite target, avoiding strict automatic playback checks that mistakenly block ordinary "stand up"; retries with unknown targets are still rejected.
 
-含坐站记录使用 v2；旧 v1 仍可读，原上限 60 秒/6,000 事件/1 MiB/20 段保持。等待阶段也执行录制时长上限；回放等待会延长实际播放时间。坐着结束的记录可单次播放；多次循环需末尾录回站姿，否则明确拒绝，不补一个隐式站起。踢腿、翻滚、捡取、上力/卸力、策略启停、模型切换及音视频录制仍不在本轮范围。
+Use v2 including sitting and standing records; the old v1 is still readable, and the original upper limit of 60 seconds/6,000 events/1 MiB/20 segments is maintained. The recording duration limit is also enforced during the waiting phase; playback waiting will extend the actual playback time. The recording that ends while sitting can be played once; multiple loops must record the standing posture at the end, otherwise it will be explicitly rejected and an implicit stand-up will not be added. Kicking, rolling, picking up, applying force/unloading force, strategic start and stop, model switching and audio and video recording are still outside the scope of this round.
 
-## 软件检查
+## Software check
 
-固定运行代码通过 **389 项检查**，不重复计算独立审查或集成复测：
+Fixed running code passed **389 checks**, independent review or integrated retest without double counting:
 
-| 范围 | 最终结果 | 证据（工作区 artifacts/web-posture-recording-20261025/） |
+| Range | Final result | Evidence (workspace artifacts/web-posture-recording-20261025/) |
 | --- | --- | --- |
-| 坐站、动作和原手柄后端 | 241 项，33.480 秒，OK | backend-final2.log |
-| HTTP、原虚拟手柄、总览和传感器回归 | 140 项，330.657 秒，OK | regression-final.log |
-| 页面会话/心跳 | 7 项，OK | 本轮 Node 工具输出 |
-| 真实 Studio + fake robotd + Edge 全流程 | 1 项，64.262 秒，OK | browser-final.log、browser-final/browser.json |
+| Sitting, standing, action and original controller backend | 241 items, 33.480 seconds, OK | backend-final2.log |
+| HTTP, original virtual controller, overview and sensor return | 140 items, 330.657 seconds, OK | regression-final.log |
+| Page Session/Heartbeat | 7 items, OK | This round of Node tool output |
+| Real Studio + fake robotd + Edge whole process | 1 item, 64.262 seconds, OK | browser-final.log, browser-final/browser.json |
 
-独立需求审查复现并修复：丢失步骤证据后错误续播、已站起后外来坐姿仍可继续移动、等待绕过 60 秒上限。独立质量审查复现并修复：严格收敛检查误挡普通手动站起/恢复。修复后审查通过，质量审查另跑 82 项通过；合入 studio-dev 后又跑 82 项，7.189 秒，OK。
+Independent requirements review reappeared and fixed: Wrong broadcast resume after missing step evidence, foreign sitting postures can still continue to move after standing up, waiting to bypass the 60-second upper limit. Independent quality review reproduced and fixed: Strict convergence check misblocked normal manual stand up/recovery. After the repair, the review passed, and another 82 quality review tests were passed; after being merged into studio-dev, another 82 tests were run, 7.189 seconds, OK.
 
-命令在 software/studio 目录执行：
+The command is executed in the software/studio directory:
 
 ```powershell
 py -3.13 -X utf8 -I -c "import sys;sys.path[:0]=['deps','.'];import unittest;unittest.main(module=None,argv=['x','tests.test_motion_posture','tests.test_motion_studio','tests.test_pad'])"
@@ -38,13 +38,13 @@ node --test tests/motion_heartbeat.test.mjs
 py -3.13 -X utf8 -I -c "import sys;sys.path[:0]=['deps','.'];import unittest;unittest.main(module=None,argv=['x','tests.test_motion_studio_e2e'])"
 ```
 
-浏览器实际发给 fake robotd 的坐站请求：录制 2 次、单次回放 2 次、三轮回放 6 次；坐下后立即停止只发 1 次，切页也只发 1 次，没有后续站起。保存的 JSON 是 v2，目标顺序为 sit、stand；控制台错误 `[]`，桌面 1440px、手机 390/320px 布局及截图通过。既有灵动、保存/改名/刷新/删除和回放暂停/恢复检查保留。
+The browser actually sent sit-stand requests to fake robotd: 2 times for recording, 2 times for single playback, and 6 times for three-round playback; only 1 time for stopping immediately after sitting down, 1 time for page switching, and no subsequent standing up. Saved JSON is v2, target order is sit, stand; console error `[]`, desktop 1440px, mobile phone 390/320px layout and screenshots passed. It has smart, save/rename/refresh/delete and playback pause/resume check retention.
 
-更早测试先复现原有“坐下结束录制”，再实现。长浏览器测试曾因 Windows 将 headless 标签隐藏而触发正常后台取消；诊断确认 hidden、activity=false 和 stop 请求，后在测试中使用焦点模拟保持测试页活跃，未改产品后台/失焦保护。另一次 241 项运行的原配对测试在临时日志目录清理时遇到 WinError 145；该单项连续五次及最终整套通过，未修改无关配对代码。保留旧日志，不宣称解决了原测试资源竞争。
+Test earlier to reproduce the original "sit down to end recording" before implementing it. The long browser test once triggered normal background cancellation due to Windows hiding the headless tag; diagnosis confirmed hidden, activity=false and stop requests, and then used focus simulation to keep the test page active in the test without changing the product background/defocus protection. Another 241-item run of the original pairing test encountered WinError 145 when clearing the temporary log directory; this single item passed five consecutive times and finally the entire set, without modifying the irrelevant pairing code. Keep old logs and do not claim to have solved the original test resource competition.
 
-## 设备切换与用户确认
+## Device switching and user confirmation
 
-用户先明确回复“已停下，站着保持”。安装脚本再次确认 motion/control、实时 policy_enabled=false、无舵机会话，才切换 Studio。冻结 Git 字节与依赖版本核对后，只更新七个文件：
+The user first clearly replies "Stopped, keep standing". The installation script reconfirms motion/control, real-time policy_enabled=false, and no servo session before switching Studio. After freezing Git bytes and checking dependency versions, only seven files were updated:
 
 ```text
 studio/motion_posture.py    studio/motion_store.py
@@ -53,14 +53,14 @@ studio/pad_drive.py        web/motion-studio.js
 web/motion-studio.css
 ```
 
-只重启 microduck-studio，PID 从 21540 变为 29493。robotd=1105、padd=1138、duck-echo=1110 的 PID 及单调启动时间前后一致；四个服务 active，语音 enabled。七个安装文件与清单哈希一致，原有 12 个用户数据文件与停止网页服务时的备份逐字节一致。根页面、healthz、pad.js 及动作资源均返回 200，实际服务 JS/CSS 哈希与安装文件一致，静态资源 no-cache。
+Restarting only microduck-studio, PID changes from 21540 to 29493. The PIDs and monotonic startup times of robotd=1105, padd=1138, and duck-echo=1110 are consistent; the four services are active and voice is enabled. Seven installation files are consistent with the manifest hash, and the original 12 user data files are consistent byte-for-byte with the backup taken when the web service was stopped. The root page, healthz, pad.js and action resources all return 200. The actual service JS/CSS hash is consistent with the installation file, and the static resources are no-cache.
 
-私有备份为 `/home/radxa/.microduck-backups/web-motion-20261025-aea50f88a1`（0700），包含旧运行文件及 user-state。工作区 `artifacts/web-posture-recording-20261025/deployment/` 保存更新前程序、清单、切换结果和回读；只读真实关节样本在 `actual-posture-samples.json`，不纳入通用交付。已有登录保护保持，未经登录的动作快照未绕过认证。自动测试不主动向真鸭子发坐站或行走命令。
+Private backup is `/home/radxa/.microduck-backups/web-motion-20261025-aea50f88a1`(0700), including old running files and user-state. workspace `artifacts/web-posture-recording-20261025/deployment/` Save the pre-update program, list, switching results and readback; read-only real joint samples in `actual-posture-samples.json`, not included in universal delivery. Existing login protection is maintained, and action snapshots without login do not bypass authentication. The automatic test does not actively issue sit, stand or walk commands to real ducks.
 
-安装后用户按“开始走→开始录制→坐下→等确认→站起→等确认→结束→命名保存→回放一次”试用，回复 **“能保存，回放坐站也正常”**，记为本次真机通过。
+After installation, the user presses "Start walking → Start recording → Sit down → Wait for confirmation → Stand up → Wait for confirmation → End → Name and save → Play back once" to try it out, reply **"It can be saved, and the playback is normal even when sitting or standing."**, recorded as the real machine passed this time.
 
-## 后续交付与回退边界
+## Subsequent delivery and fallback boundaries
 
-冻结源码归档、版本/哈希清单、验收副本保存在工作区 `artifacts/web-posture-recording-20261025/release/`。不包含个人密码、SSH 密钥、家庭 Wi-Fi、配对或 state。本轮没有重建镜像、启用 updaterd 或公开发布；后续统一包/镜像需采用同一冻结来源再验收。
+Freeze the source code archive, version/hash list, and acceptance copy and save them in the workspace `artifacts/web-posture-recording-20261025/release/`. Does not include personal passwords, SSH keys, home Wi-Fi, pairing, or state. This round does not include rebuilding the image, enabling updaterd, or publicly releasing it; subsequent unified packages/mirrors must use the same frozen source before acceptance.
 
-单机切换失败时脚本恢复旧运行文件并只重启 Studio；本次成功，未做真机失败注入。人工回退前先停止策略、确认无舵机会话，停止 Studio，按备份清单恢复旧文件、仅删除清单标记为此前不存在的新增模块，再启动并检查网页。保留后来保存的动作，不直接覆盖为旧 state。回退到仅支持 v1 的代码会略过 v2，不能因此删除或当作坏文件修复；恢复新代码可继续读取。
+When the stand-alone switch fails, the script restores the old running file and only restarts Studio; this time it is successful and no real machine failure injection is performed. Before manual rollback, stop the policy, confirm that there is no servo session, stop Studio, restore the old files according to the backup list, delete only the new modules marked as non-existing in the list, and then start and check the web page. Later saved actions are retained and do not directly overwrite the old state. Falling back to v1-only code will skip v2 and cannot be deleted or repaired as a bad file; restoring the new code will allow you to continue reading.

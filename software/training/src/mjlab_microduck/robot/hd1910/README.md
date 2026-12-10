@@ -1,46 +1,46 @@
-# 1910 M6 参数来源 / Parameter provenance
+# 1910 M6 Parameter provenance
 
-本目录的 `1910_m6.json` **采用 LuwuDynamics 公开的 1910 BAM M6 参数**，
-不是本项目自行辨识或测量的结果。感谢 LuwuDynamics 的公开分享。
-即使后续使用这套参数自行训练走路策略，舵机模型参数仍应注明此来源。
+of this directory `1910_m6.json` **Using the 1910 BAM M6 parameters disclosed by LuwuDynamics**,
+It is not the result of self-identification or measurement by this project. Thanks to LuwuDynamics for sharing publicly.
+Even if this set of parameters is subsequently used to train the walking policy by itself, the servo model parameters should still indicate this source.
 
-## 固定来源
+## Fixed source
 
-- 项目：[LuwuDynamics/xgoduck_rl](https://github.com/LuwuDynamics/xgoduck_rl)
-- 版本：`326d77a1122870bdefa2c36403937502c958e69c`
-- [原始参数文件](https://github.com/LuwuDynamics/xgoduck_rl/blob/326d77a1122870bdefa2c36403937502c958e69c/src/mjlab_microduck/robot/xgoduck/params/1910_m6.json)
-- [配套训练配置](https://github.com/LuwuDynamics/xgoduck_rl/blob/326d77a1122870bdefa2c36403937502c958e69c/src/mjlab_microduck/robot/xgoduck_constants.py)
-- 原文件 SHA-256：`ef2d51adfb1cc0831b9b02ca19aa9176fceecdf725148d084378d7d9a64afceb`
-- 获取日期：2026-09-24；JSON 按原文件保存，未改动参数。
-- 许可证：上游仓库 **Apache-2.0**；副本见本目录 `LICENSE`。
+- Item:[LuwuDynamics/xgoduck_rl](https://github.com/LuwuDynamics/xgoduck_rl)
+- Version:`326d77a1122870bdefa2c36403937502c958e69c`
+- [Original parameter file](https://github.com/LuwuDynamics/xgoduck_rl/blob/326d77a1122870bdefa2c36403937502c958e69c/src/mjlab_microduck/robot/xgoduck/params/1910_m6.json)
+- [Supporting training configuration](https://github.com/LuwuDynamics/xgoduck_rl/blob/326d77a1122870bdefa2c36403937502c958e69c/src/mjlab_microduck/robot/xgoduck_constants.py)
+- Original file SHA-256:`ef2d51adfb1cc0831b9b02ca19aa9176fceecdf725148d084378d7d9a64afceb`
+- Date of acquisition: 2026-09-24; JSON is saved as the original file without changing the parameters.
+- License: Upstream Repository **Apache-2.0**;A copy can be found in this directory `LICENSE`.
 
-上游把舵机称为 HLS1910，JSON 的 `actuator: "sts3215"` 用于选择 BAM 中的
-飞特控制器实现，不是把参数换成 STS3215 的出厂模型。复刻项目维护者已确认
-本项目使用同款 1910；该确认不代表我们已复现上游辨识实验。
+The upstream calls the servo HLS1910, JSON `actuator: "sts3215"` Used to select the
+Feetech controller implementation is not to replace the parameters with the factory model of STS3215. The maintainer of the fork project has confirmed
+This project uses the same model 1910; this confirmation does not mean that we have reproduced the upstream identification experiment.
 
-## 当前应用
+## Current application
 
-`Mjlab-Velocity-{Flat,Rough}-MicroDuck-HD1910` 使用这份参数，沿用上游训练设置：
-`kp_fw=5`、`vin_range=(7.4, 8.0)`、`vin_min=7.0`、负载压降增益 `(0.0, 0.2)`、
-命令延迟 `3–6` 个仿真步。保留本地 Microduck 几何与关节约定。
+`Mjlab-Velocity-{Flat,Rough}-MicroDuck-HD1910` Use this parameter and inherit the upstream training settings:
+`kp_fw=5`, `vin_range=(7.4, 8.0)`, `vin_min=7.0`, load voltage drop gain `(0.0, 0.2)`,
+Command delay `3–6` simulation steps. Preserves native Microduck geometry and joint conventions.
 
-`max_velocity=100` 是上游用于近似取消目标位置斜率限速的设置，不是宣称
-舵机空载转速为 100 rad/s；模型仍通过供电和反电动势限制速度。
-`q_offset` 是参数文件中的辨识偏置，不应抄进实机的逐关节零位表。
-JSON 的 `command_delay` 保留来源值；mjlab 的命令队列延迟由上述 lag 配置控制，
-不能把两者简单相加宣称为实机总延迟。
+`max_velocity=100` It is a setting used by the upstream to approximately cancel the target position slope speed limit, not a claim
+The no-load speed of the servo is 100 rad/s; the model is still speed limited by power supply and back EMF.
+`q_offset` It is the identification offset in the parameter file and should not be copied into the joint-by-joint zero position table of the actual machine.
+JSON `command_delay` Keep the source value; mjlab's command queue delay is controlled by the above lag configuration,
+The simple sum of the two cannot be declared as the total delay of the actual machine.
 
-原始辨识数据、测试电压及固件版本未随本次查阅的参数记录一起提供。
-上游训练使用 P=5，而其 Arduino 运行时暂存增益为 P=6、D=20；两者不能直接
-当成一份已验证的实机配置。本次不修改任何舵机寄存器。
+The original identification data, test voltage and firmware version are not provided together with the parameter records reviewed this time.
+The upstream training uses P=5, and its Arduino runtime temporary gain is P=6, D=20; the two cannot be directly
+Treat it as a verified real machine configuration. No servo registers will be modified this time.
 
-## 上游项目
+## Upstream projects
 
-- LuwuDynamics：1910 参数与 XgoDuck 配套配置，Apache-2.0。
-- [Pollen Robotics / microduck_rl](https://github.com/pollen-robotics/microduck_rl)：
-  本地训练框架与任务代码采用 Apache-2.0；Microduck 3D 模型与网格保留上游
-  CC BY-NC-SA 声明（上游 README 写作 BY-SA-NC）。
-- [Rhoban / BAM](https://github.com/Rhoban/bam)：执行器模型和辨识框架，Apache-2.0。
+- LuwuDynamics: 1910 parameters are configured with XgoDuck, Apache-2.0.
+- [Pollen Robotics / microduck_rl](https://github.com/pollen-robotics/microduck_rl):
+  The local training framework and task code use Apache-2.0; the Microduck 3D model and mesh are retained upstream
+  CC BY-NC-SA statement (upstream README written BY-SA-NC).
+- [Rhoban / BAM](https://github.com/Rhoban/bam): Actuator model and identification framework, Apache-2.0.
 
 `1910_m6.json` is redistributed unchanged from LuwuDynamics/xgoduck_rl at the
 revision above under Apache-2.0. It is not an independently identified model by

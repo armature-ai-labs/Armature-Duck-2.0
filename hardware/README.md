@@ -1,17 +1,17 @@
-# 硬件工程
+# Hardware Engineering
 
-三块自制电路板、瑞莎主控与官方开源 HAT 的统一入口。
+A unified entrance for three self-made circuit boards, Renesas main control and official open source HAT.
 
-| 板卡 | 购买 / 工程入口 | 设计预览 | 资料 |
+| Board | Purchase/Project Entry | Design Preview | Information |
 |---|---|---|---|
-| **总线 IMU 板 v2** | [imu_to_dxl_1V0A](新版/imu_to_dxl_1V0A/) | [3D](../assets/hw/imu-to-dxl-1v0a-3d.png) · [PCB](../assets/hw/imu-to-dxl-1v0a-pcb.png) | 嘉立创 EDA 专业版工程、原理图 PDF、PCB STEP；[新版说明](新版/README.md) |
-| **舵机总线 HUB** | [wire_hub_1V0A](新版/wire_hub_1V0A/) | [3D](../assets/hw/wire-hub-1v0a-3d.png) · [PCB](../assets/hw/wire-hub-1v0a-pcb.png) | 嘉立创 EDA 专业版工程、PCB STEP；[新版说明](新版/README.md) |
-| **电池接口板** | [POGO_PIN_1V0A](新版/POGO_PIN_1V0A/) | [3D](../assets/hw/pogo-pin-1v0a-3d.png) · [PCB](../assets/hw/pogo-pin-1v0a-pcb.png) | 嘉立创 EDA 专业版工程、PCB STEP；[新版说明](新版/README.md) |
-| **瑞莎 Radxa ZERO 3W 主控** | [主控购买（淘宝）](https://item.taobao.com/item.htm?id=763812025816) | [官方板卡图](../assets/hw/radxa-zero3w-official.webp) | [官方资料](https://docs.radxa.com/en/zero/zero3) · [硬件设计文件](https://docs.radxa.com/en/zero/zero3/download#hardware-design)：原理图、2D 尺寸与 3D 模型 |
-| **官方 RPI Robot HAT** | [Pollen Robotics KiCad 工程](https://github.com/pollen-robotics/elec_RPI_Robot_HAT) | [官方设计图](../assets/hw/rpi-robot-hat-official.png) | [生产打样文件](https://github.com/pollen-robotics/elec_RPI_Robot_HAT/tree/main/production)：Gerber、BOM、贴片坐标、原理图与 STEP |
+| **Bus IMU Board v2** | [imu_to_dxl_1V0A](revision-1v0a/imu_to_dxl_1V0A/) | [3D](../assets/hw/imu-to-dxl-1v0a-3d.png) · [PCB](../assets/hw/imu-to-dxl-1v0a-pcb.png) | Jialichuang EDA professional version engineering, schematic PDF, PCB STEP;[New version instructions](revision-1v0a/README.md) |
+| **Servo bus HUB** | [wire_hub_1V0A](revision-1v0a/wire_hub_1V0A/) | [3D](../assets/hw/wire-hub-1v0a-3d.png) · [PCB](../assets/hw/wire-hub-1v0a-pcb.png) | Jialichuang EDA professional version engineering, PCB STEP;[New version instructions](revision-1v0a/README.md) |
+| **Battery interface board** | [POGO_PIN_1V0A](revision-1v0a/POGO_PIN_1V0A/) | [3D](../assets/hw/pogo-pin-1v0a-3d.png) · [PCB](../assets/hw/pogo-pin-1v0a-pcb.png) | Jialichuang EDA professional version engineering, PCB STEP;[New version instructions](revision-1v0a/README.md) |
+| **Radxa ZERO 3W Master Controller** | [Master purchase (Taobao)](https://item.taobao.com/item.htm?id=763812025816) | [Official board diagram](../assets/hw/radxa-zero3w-official.webp) | [Official information](https://docs.radxa.com/en/zero/zero3) · [Hardware Design Documents](https://docs.radxa.com/en/zero/zero3/download#hardware-design): Schematics, 2D dimensions and 3D models |
+| **Official RPI Robot HAT** | [Pollen Robotics KiCad Project](https://github.com/pollen-robotics/elec_RPI_Robot_HAT) | [Official Design Drawing](../assets/hw/rpi-robot-hat-official.png) | [Production proofing files](https://github.com/pollen-robotics/elec_RPI_Robot_HAT/tree/main/production): Gerber, BOM, patch coordinates, schematic and STEP |
 
-各板的设计状态、接线和验证记录见对应工程说明。
+The design status, wiring and verification records of each board can be found in the corresponding project description.
 
-[老版总线 IMU 板及固件](imu_to_dxl/README.md)保留电路工程、原理图、接线表、板上 BOM 与固件资料。
+[Old bus IMU board and firmware](imu_to_dxl/README.md)Keep circuit engineering, schematics, wiring tables, on-board BOM and firmware information.
 
-[整机装配采购清单](../BOM/README.md) · [硬件入门](../docs/硬件入门.md) · [返回首页](../README.md)
+[Complete machine assembly purchase list](../BOM/README.md) · [Getting Started with Hardware](../docs/hardware-getting-started.md) · [Return to homepage](../README.md)

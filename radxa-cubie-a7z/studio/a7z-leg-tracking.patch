@@ -27,9 +27,9 @@
 +        async def run_tracking(cid, args):
 +            try:
 +                if tracking is None:
-+                    raise ValueError('舵机调试不可用')
++                    raise ValueError('Servo debugging is not available')
 +                if args.get('op') == 'start' and (me.get('route') != '/servos' or not me['visible']):
-+                    raise ValueError('请在舵机页开始测试')
++                    raise ValueError('Please start testing on the servo page')
 +                data = await asyncio.to_thread(tracking.handle, args, str(id(ws)))
 +                await send({'t': 'result', 'id': cid, 'ok': True, 'data': data})
 +            except Exception as error:
@@ -83,10 +83,10 @@
  
 +    async def api_tracking_export(request):
 +        if session_of(request)[1] is None:
-+            return Response('请先登录', status_code=401)
++            return Response('Please log in first', status_code=401)
 +        try:
 +            if tracking is None:
-+                raise ValueError('关节调试不可用')
++                raise ValueError('Joint debugging is not available')
 +            path = tracking.export_path(request.path_params['run_id'], request.path_params['kind'])
 +            from starlette.responses import FileResponse
 +            return FileResponse(path, filename=path.name, media_type='application/octet-stream')
@@ -110,7 +110,7 @@
  # 这几样在跑 = 「活还没干完」：离开舵机页不交还（第三批代码审查 D3a：一键校准跑着时离开，后面几颗被卸力锁打断）
  BUSY_OPS = {"calibrate": "正在校准", "undo": "正在撤销校准", "timing": "正在测总线时序", "scan_all": "正在扫全网",
 -            "scan": "正在扫描", "set_id": "正在改 ID", "reboot": "正在重启舵机", "write_reg": "正在写寄存器"}
-+            "scan": "正在扫描", "set_id": "正在改 ID", "reboot": "正在重启舵机", "write_reg": "正在写寄存器", "tracking": "正在做关节跟踪测试"}
++            "scan": "Scanning", "set_id": "Changing ID", "reboot": "Restarting servo", "write_reg": "Writing register", "tracking": "Joint tracking test in progress"}
  
  
  class Refused(Exception):
@@ -127,7 +127,7 @@
              if self.closing:
                  raise Refused("正在交还主程序：舵机操作不收了")
 +            if self.tracking is not None and self.tracking.active:
-+                raise Refused("关节跟踪测试进行中：请先停止测试；卸力仍可用")
++                raise Refused("Joint tracking test in progress: please stop the test first; force unloading is still available")
              if self.state != "open":
                  raise Refused("舵机总线没打开：先点「开始调舵机」")
              self._tok += 1

@@ -1,58 +1,58 @@
-# 本地音乐互动修复与实际限制
+# Local music interaction fixes and practical limitations
 
-日期：2026-10-26（东京时间）。本轮已部署软件修正，但用户仍反馈等待节拍、头身未随乐运动，**尚未通过真实音乐动作验收**。
+Date: 2026-10-26 (Tokyo time). Software corrections have been deployed for this round, but users still reported that they were waiting for the beat and their heads and bodies did not move with the music.**Not yet passed the real music movement acceptance**.
 
-## 已部署
+## Deployed
 
-- 语音 `2f24a6ae7b5a2b16d2b222eee507aa91b988c9fc`：20ms ALSA period/80ms buffer，按样本推进的音频时间轴，连续包络周期判断，短断流和时钟漂移处理，停歌底噪下释放旧节拍。
-- Studio `6ca5459c781663d3872cf3a2b4697ee21a05c892`：等待节拍与产生律动分开显示；R3/服务关闭会结束独立音乐会话，恢复监听不复活旧会话。前台/心跳与实体手柄保护仍保留。
-- 语音备份 `/var/lib/duck-echo/upgrades/20261026-012132-2f24a6ae7b`，部署时PID42568；后续收音对照仅重启了该语音服务，不能再将42568当成当前PID。网页备份 `/home/radxa/.microduck-backups/web-audio-20261025-cefb03d009`，运行PID43893。
-- 网页更新前用户确认停好，回读standing/homed、policy_enabled=false；没有补发停止命令。更新5个Studio文件；12个原用户数据文件hash不变。robotd1099/padd1132及启动时间保持。
-- 8项HTTP资源/健康检查通过，静态资源hash与冻结文件相同且no-cache；真实WebSocket快照要求登录，没有绕过登录。
+- Voice `2f24a6ae7b5a2b16d2b222eee507aa91b988c9fc`: 20ms ALSA period/80ms buffer, audio timeline advanced by samples, continuous envelope period judgment, short stream interruption and clock drift processing, and release of old beats under the background noise when the song is stopped.
+- Studio `6ca5459c781663d3872cf3a2b4697ee21a05c892`: Waiting for beats and generating rhythm are displayed separately; R3/service shutdown will end the independent music session, and resuming monitoring will not revive the old session. Frontend/heartbeat and physical handle protections remain.
+- Voice backup `/var/lib/duck-echo/upgrades/20261026-012132-2f24a6ae7b`, PID 42568 during deployment; subsequent radio control only restarted the voice service, and 42568 can no longer be regarded as the current PID. Web page backup `/home/radxa/.microduck-backups/web-audio-20261025-cefb03d009`, running PID43893.
+- The user confirmed to stop before updating the web page, read back standing/homed, policy_enabled=false; no stop command was reissued. Update 5 Studio files; the hashes of 12 original user data files remain unchanged. robotd1099/padd1132 and startup time remain.
+- 8 HTTP resources/health checks passed, the static resource hash is the same as the frozen file and no-cache; the real WebSocket snapshot requires login, and there is no login bypass.
 
-## 软件与性能检查
+## Software and Performance Check
 
-- Windows语音150项：133通过，17项Linux跳过；WSL和鸭子上150项全通过。鸭子最终版本用时98.600秒。
-- Studio Python3.13后端257项、Node11项通过；独立审查的相关后端88项通过。
-- 本地Edge完整流程通过，88.561秒：先显示等待且无虚构动作，再显示律动；假机器人记录头22帧、身体21帧；保留坐站录制/多次回放及窄屏检查。这不是真机效果。
-- 两阶段独立审查修复了弱起音遮蔽重复证据、慢节奏停歌超时和短模式切换累积时间偏移。没有遗留已知重要软件审查项。
-- ARM离线数值基准（7fb0b86检测主体）：8秒包络处理约521.66ms CPU，最慢帧30.05ms，缓存快照平均约0.019ms；此项不是整套ASR/音乐长时温度测试。
+- Windows Voice 150 items: 133 passed, 17 Linux items skipped; WSL and Duck all passed 150 items. The final version of the duck took 98.600 seconds.
+- 257 items of Studio Python3.13 backend and 11 items of Node passed; 88 items of related backends passed independent review.
+- The local Edge complete process passed, 88.561 seconds: Waiting is displayed first without fictitious movements, and then the rhythm is displayed; the fake robot records 22 frames of the head and 21 frames of the body; retains sit-stand recording/multiple playbacks and narrow screen inspection. This is not a real machine effect.
+- Two-stage independent review fixes evidence of weak attack masking repeats, slow-tempo stop song timeout, and short-mode switching cumulative time offset. There are no known important software review items left.
+- ARM offline numerical benchmark (7fb0b86 test subject): 8-second envelope processing is about 521.66ms CPU, the slowest frame is 30.05ms, and the average cache snapshot is about 0.019ms; this is not a complete set of ASR/music long-term temperature tests.
 
-## 真实采集与用户结果
+## Real collection and user results
 
-- 用户在旁边播放音乐时，两次8秒A/B采集证明默认period6000帧=125ms；请求小周期后实际960帧=20ms。旧起音算法在小周期歌曲段没有稳定结果，新算法能从该段数值包络取得约100BPM。仅数值落盘，没有保存PCM或谈话录音。
-- 上机后用户反馈“一直等待节拍，头和身体都没动”，仍按未修复处理。第一段45秒电机观察发生在用户开始操作前：监听/音乐均false、策略关闭，因此未覆盖其实际播放，不能用于动作验收。
-- 后续连续6秒真实服务回读60/60项有效，约65.2BPM、置信度0.667–0.815；但再读时又回到unknown。实际音乐的锁定仍不稳定，单段通过不能代表真实歌曲普遍可用。
-- 用Studio实际Python3.13、radxa UID1000运行已安装AudioClient读取成功；同一MusicRhythm在unknown时正确等待。不能将问题归因为控制socket权限或已证明的时钟差异。
+- When the user is playing music next to him, two 8-second A/B acquisitions prove that the default period 6000 frames = 125ms; after requesting a small period, the actual 960 frames = 20ms. The old attack algorithm did not have stable results in small periodic song segments, while the new algorithm can obtain about 100BPM from the numerical envelope of this segment. Only values ​​are written to disk, no PCM or conversation recording is saved.
+- After getting on the machine, the user reported that "he kept waiting for the beat without moving his head or body", and it was still treated as unrepaired. The first 45 seconds of motor observation occurs before the user starts the operation: monitoring/music are both false and the policy is turned off, so its actual playback is not covered and cannot be used for action acceptance.
+- The subsequent real service readback for 6 seconds showed that 60/60 items were valid, about 65.2BPM, and the confidence level was 0.667–0.815; but when read again, it returned to unknown. The lock on actual music is still shaky, and single passages don't represent the general availability of real songs.
+- Running the installed AudioClient using Studio's actual Python3.13 and radxa UID1000 reads successfully; the same MusicRhythm waits correctly when unknown. The problem cannot be attributed to controlling socket permissions or proven clock differences.
 
-## 后续收音与独立算法对照（仍未验收）
+## Comparison of subsequent radio recordings with independent algorithms (not yet accepted)
 
-- 实际ALSA `cget` 核对：右路Mic3R开启，其余PGA输入关闭，PGA Capture Switch为on,on，增益60,60（30dB），AGC关闭。与当前服务采集右声道一致；不能仅凭配置正常就断定外放音乐清楚进入麦克风。
-- 两次约62秒服务状态观察均没有可靠节拍，右路DC去除后的RMS大致207–414。用户的“测试麦克风”对照尚未收到完成确认，因此这些数据不能当成说话或特定歌曲的已确认测试片段。
-- 在私有staging中构建aubio0.4.9 DSP核心，原始源码SHA256为`d48282ae4dab83b3dc94c16cf011bcb63835c1c02b515490e1883049c3d1f3da`；没有安装系统包或改生产算法。12秒真实采集对照中，tempo输出预测拍但原生confidence始终为0，specflux只在启动时报告一次起音。不得将预测拍数作为可靠节拍证明。
-- 短提示音声学回采：右路提示音前/后RMS约302/294，700Hz和1100Hz提示音期间约28659/32049，且频率分量对应；左路始终为0。确认右路能收到本机输出，后者已发生削波，不重复使用该音量做测试。此结果不能替代外放音乐与近距离说话对照。
-- 该提示音测试只临时停止语音服务以独占声卡，finally恢复原监听/音乐开关；未调用运动接口。恢复后语音PID53645、Studio43893、robotd1099、padd1132。实际运行软件仍为语音2f24a6a/Studio6ca5459。
-- 启动一个有300秒自动期限的数值输入观察器，仅保存时间、RMS、BPM、置信度与开关，不保存话语或PCM。仍需用户外放音乐/说话的同步确认，继续定位输入和检测之间的差异。
+- Actual ALSA `cget` Check: The right Mic3R is on, the remaining PGA inputs are off, the PGA Capture Switch is on, on, the gain is 60,60 (30dB), and the AGC is off. This is consistent with the current service collecting the right channel; it cannot be concluded that the external music enters the microphone clearly just because the configuration is normal.
+- There is no reliable beat in two service status observations of about 62 seconds. The RMS after removing the right DC is approximately 207–414. The user's "Test Microphone" controls have not yet received confirmation of completion, so this data cannot be considered a confirmed test segment of speech or a specific song.
+- Build aubio0.4.9 DSP core in private staging, the original source code SHA256 is`d48282ae4dab83b3dc94c16cf011bcb63835c1c02b515490e1883049c3d1f3da`; No system package installed or production algorithm changed. In the 12-second real acquisition comparison, tempo outputs predicted beats but the native confidence is always 0, and specflux only reports the onset once at startup. Predicted beat numbers should not be relied upon as proof of reliable beats.
+- Short beep acoustic recovery: the RMS before/after the right beep is about 302/294, and the 700Hz and 1100Hz beep periods are about 28659/32049, and the frequency components correspond; the left channel is always 0. Confirm that the right channel can receive the output of the unit. The latter has clipped. Do not reuse this volume for testing. This result cannot replace playing music outside and talking at close range.
+- This prompt test only temporarily stops the voice service to monopolize the sound card, and finally restores the original monitoring/music switch; the motion interface is not called. After recovery, the voices are PID53645, Studio43893, robotd1099, and padd1132. The actual running software is still Voice 2f24a6a/Studio6ca5459.
+- Starts a numeric input observer with an automatic expiration of 300 seconds, saving only time, RMS, BPM, confidence and switches, not utterances or PCM. Still need to confirm the synchronization of playing music/speaking outside and continue to locate the differences between input and detection.
 
-## 身体模型能力的关键发现
+## Key discovery of body model capabilities
 
-在当前已站稳、策略运行、扭矩确认、关节反馈新鲜且实体手柄断开时做短时、小幅、无行走的接口对照；未自动HOME、使能或更换模型。所有探测结束均发送head零/pose inactive并取得accepted。
+Perform short-term, small-scale, non-walking interface comparison when the current stance is stable, the policy is running, the torque is confirmed, the joint feedback is fresh, and the physical handle is disconnected; the model is not automatically HOME, enabled or replaced. After all detections are completed, head zero/pose inactive is sent and accepted.
 
-- 6秒1Hz头身对照：300次请求被接受；头yaw实际变化范围0.08897rad，身体关节基本不变。
-- 6秒缓慢静态roll0.04rad：身体实际无可见位置变化；加入move零心跳也没有改善，排除该假设。
-- 同步订阅真实目标：身体关节目标变化仅约0.002–0.010rad，实测位置基本不动。不能仅因RPC accepted就说鸭子已经能做该动作。
-- 当前实际模型 `Mjlab-VelStand-Rough-Backlash-MicroDuck`，SHA256 `1cbf8730eadd75a5704332c9f3c10f60bfa9412135b907831c9dbd731ce1795f`。从设备完整导出合同的训练快照核实：`body_pose_tracking.weight=0.0`，`head_pose_tracking.weight=2.0`；没有后续启用身体跟踪奖励的课程项。
-- 精确匹配该SHA的本地ONNX离线反事实推理：roll从0改为+.04，左右hip_roll输出仅变+.000238/+.000453rad；最大腿部输出变化约.00765rad。这是单步敏感性，不是物理rollout。
-- 原生固定源码4734cbb保留身体z/roll/pitch至观测57–59，stand槽为空时仍送给walk模型，不会因此丢弃身体指令。主要限制在当前模型的训练目标；摩擦/死区可能是额外因素，尚未单独定量。
+- 6 seconds 1Hz head-body comparison: 300 requests accepted; the actual change range of head yaw is 0.08897rad, and the body joints are basically unchanged.
+- 6 seconds slow static roll 0.04rad: There is actually no visible position change of the body; adding move to zero heartbeat does not improve it, ruling out this hypothesis.
+- Synchronously subscribe to the real target: the body joint target changes only about 0.002–0.010rad, and the measured position basically does not move. Just because RPC accepted does not mean that the duck can already perform the action.
+- Current actual model `Mjlab-VelStand-Rough-Backlash-MicroDuck`, SHA256 `1cbf8730eadd75a5704332c9f3c10f60bfa9412135b907831c9dbd731ce1795f`. Verification of training snapshots from the complete export contract from the device:`body_pose_tracking.weight=0.0`, `head_pose_tracking.weight=2.0`; There is no subsequent course entry for enabling body tracking rewards.
+- Local ONNX offline counterfactual reasoning that exactly matches this SHA: roll changes from 0 to +.04, and the left and right hip_roll output only changes to +.000238/+.000453rad; the maximum leg output changes by about .00765rad. This is single step sensitivity, not physical rollout.
+- The native fixed source code 4734cbb retains the body z/roll/pitch until observations 57–59. When the stand slot is empty, it is still sent to the walk model, and the body command will not be discarded. Mainly limited to the training objectives of the current model; friction/dead zones may be additional factors that have not been quantified individually.
 
-因此，本轮早先“接口支持即可沿用现有模型做身体律动”的假设不成立。可靠身体跟拍需要独立验证具备身体跟踪能力的模型，不能通过接语音大模型、放大指令或删除保护来宣称解决。
+Therefore, the assumption earlier in this round that "the existing model can be used to make body rhythms if the interface supports it" is not true. Reliable body tracking requires independent verification of a model with body tracking capabilities, which cannot be claimed to be solved by connecting to a large voice model, amplifying instructions, or deleting protections.
 
-## 候选模型与控制权边界
+## Candidate Models and Control Boundaries
 
-本地 `firmware/policies/stand/policy.onnx` 的HD1910恢复教师（SHA256 `a481d9f211f31d9476ab1a319fe362a21ef0879d9fa59442a122845af598268c`）有身体跟踪训练课程，硬件/home/顺序/dim与现模型匹配，离线body输入响应明显。但其角色为teacher_only、deployment_verified=false，README明确不应自动放入零速stand槽；stand槽会影响所有低速/停止姿态。只列为仿真候选，**未启用或替换**。
+Local `firmware/policies/stand/policy.onnx` HD1910 recovery teacher (SHA256 `a481d9f211f31d9476ab1a319fe362a21ef0879d9fa59442a122845af598268c`) There is a body tracking training course, the hardware /home/sequence/dim matches the current model, and the offline body input response is obvious. However, its role is teacher_only, deployment_verified=false, and the README makes it clear that it should not be automatically placed in the zero-speed stand slot; the stand slot will affect all low-speed/stop postures. Only listed as simulation candidates,**Not enabled or replaced**.
 
-实体手柄闲置共存仍需原生通道所有权/接管协议：现有raw tap不提供原生head/body/IMU模式，且停止清理可能与手柄写入竞争。本轮保留保护。前一版6ca5459网页音乐会话离开前台会结束；用户随后明确要求后台持续，已在29b9400完成独立生命周期并部署，见[后台运行验证](2026-10-26-background-music.md)。声音检测与身体模型能力仍按本页证据单独验收。
+Physical controller idle coexistence still requires native channel ownership/takeover protocol: the existing raw tap does not provide native head/body/IMU mode, and stop cleaning may compete with controller writes. Keep protection this round. The music session of the previous version 6ca5459 webpage will end when it leaves the foreground; the user then explicitly requested that the background continue, and the independent life cycle has been completed and deployed in 29b9400, see[Verification running in the background](2026-10-26-background-music.md). Sound detection and body model capabilities are still subject to separate acceptance based on the evidence on this page.
 
-后续先核对真实音乐的可靠节拍/头嘴表现；身体模型按用户选择另做仿真与验收。未接豆包/Jev、未重烧镜像或发布OTA。
+In the follow-up, the reliable beat/head and mouth performance of real music will be checked first; the body model will be simulated and accepted according to the user's choice. No Doubao/Jev, no image reburning or OTA released.
 
-数值与部署证据：根工作区 `artifacts/music-local-fix-20261026/`；最终语音Linux检查在 `artifacts/audio-interaction-20261025/linux-tests-2f24a6ae7b.json`。
+Numerical and Deployment Evidence: Root Workspace `artifacts/music-local-fix-20261026/`;Final voice Linux check in `artifacts/audio-interaction-20261025/linux-tests-2f24a6ae7b.json`.

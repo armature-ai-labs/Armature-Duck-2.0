@@ -1,22 +1,22 @@
-# 网页录制回放与灵动：实现及单机部署验收
+# Web page recording, playback and flexibility: implementation and stand-alone deployment acceptance
 
-日期：2026-10-25（东京时间；设备日志为 +08:00）。用户授权“开始吧……灵动……先做在网页版里头”，随后明确选择鸭子现有控制网址。
+Date: 2026-10-25 (Tokyo time; device log is +08:00). The user authorizes "Let's start... Smart... Do it in the web version first", and then select the existing control URL of the duck.
 
-## 本轮结果与范围
+## Results and scope of this round
 
-运行代码提交：`c18783c9a2b2e2635124c6c4d53007e3fefb3ba6`，已快进合入 `studio-dev`。原有未提交的路线/语音记录保留，没有重置工作区或改动语音源码。
+Run code submission:`c18783c9a2b2e2635124c6c4d53007e3fefb3ba6`, fast forward and merge `studio-dev`. The original unsubmitted routes/voice records are retained, and the workspace is not reset or the voice source code is modified.
 
-现有遥控区新增录制、暂停/继续、结束/命名保存、草稿丢弃、选择回放 1/3/5 次、暂停/继续/停止、改名/删除。旧舵机页灵动风格改为通过正常 `robot.head`/`robot.mouth` 意图输出，可单独开启或在录制中开启；生成后的目标被记录，回放不再随机生成。
+Added recording, pause/continue, end/name save, draft discard, select playback 1/3/5 times, pause/continue/stop, rename/delete to the existing remote control area. The smart style of the old servo page has been changed to normal `robot.head`/`robot.mouth` Intent output can be turned on individually or during recording; the generated target is recorded and playback is no longer randomly generated.
 
-首版每段 60 秒/6,000 事件/1 MiB，最多 20 段。内容保存在 Studio state 的 `motion-recordings/`，刷新与重启后保留。录制只包含被接受的网页移动、头/身体/嘴和已知声音，不含麦克风音频、摄像头视频、站坐/上力、设置或模型技能。缺少可靠技能完成回读，因此录制时在发送前拒绝踢腿、翻滚、捡取等技能；不把“停止发指令”当作物理技能已停止。
+First version 60 seconds per segment/6,000 events/1 MiB, maximum 20 segments. Content is saved in Studio state `motion-recordings/`, retained after refresh and restart. Recordings only contain accepted web movements, head/body/mouth, and known sounds, not microphone audio, camera video, standing/squatting, setup, or model skills. There is a lack of reliable skills to complete the readback, so skills such as kicking, rolling, and picking up are refused before sending when recording; "stop sending commands" is not regarded as the physical skills have stopped.
 
-录制/灵动/回放要求现有策略就绪、状态新鲜、无实体手柄冲突，且不自动站起或使能。每会话独立令牌，100ms 心跳、500ms 失效；退出控制区、后台/失焦、断网、接管、手柄连接、卸力和状态变化会停止，重连不续播。暂停清除连续目标；继续恢复头/身体/嘴姿态，速度等待后续有效帧。迟到目标合并，不集中补发过时运动。模型文件内容/配置指纹不匹配拒绝旧记录。
+Recording/smart/playback requires that the existing policy is ready, the status is fresh, there is no physical handle conflict, and it does not automatically stand up or enable. Independent token for each session, 100ms heartbeat, 500ms expiration; exiting the control area, background/out of focus, disconnection, takeover, controller connection, unloading and status changes will stop, and reconnection will not continue. Pause to clear consecutive targets; continue to restore the head/body/mouth posture, and wait for subsequent valid frames. Late goals are merged, and outdated campaigns are not focused on reissues. Model file content/configuration fingerprint mismatch rejects old records.
 
-## 软件验证
+## Software Verification
 
-最终通过 **351 项软件检查**：203 项动作/原手柄后端（44 + 159）、140 项 HTTP/原虚拟手柄/总览/传感器回归、7 项 Node 心跳测试、1 项新动作浏览器端到端测试。独立需求及代码审查的问题均有复现测试并修复，最终审查无待处理发现。
+Final pass **351 software checks**: 203 actions/original controller backend (44 + 159), 140 HTTP/original virtual controller/overview/sensor regression, 7 Node heartbeat tests, 1 new action browser end-to-end test. Problems in independent requirements and code reviews were reproduced and tested and fixed, and there were no pending findings in the final review.
 
-在 `software/studio` 运行（Windows Python 3.13，运行时依赖使用现有 `deps/`）：
+in `software/studio` Run (Windows Python 3.13, runtime dependencies use existing `deps/`):
 
 ```powershell
 py -3.13 -X utf8 -I -c "import sys;sys.path[:0]=['deps','.'];import unittest;unittest.main(module=None,argv=['x','tests.test_motion_studio','tests.test_pad'])"
@@ -25,15 +25,15 @@ py -3.13 -X utf8 -I -c "import sys;sys.path[:0]=['deps','.'];import unittest;uni
 py -3.13 -X utf8 -I -c "import sys;sys.path[:0]=['deps','.'];import unittest;unittest.main(module=None,argv=['x','tests.test_motion_studio_e2e'])"
 ```
 
-浏览器测试使用真实 Studio、fake robotd 和 Edge，走通灵动录制、暂停/继续、命名保存、回放暂停/继续/停止、3 次有限循环、改名、刷新保留、切页停止和删除。实际发出的有效动作帧：录制 30、普通回放 18、三轮回放 82，见到轮次 `[1,2,3]`，控制台错误 `[]`。回放会合并迟到连续帧，所以不要求每个过时样本都补发。桌面 1440px、手机 390/320px 截图已人工检查；最终集成到 `studio-dev` 后又通过 44 项动作测试。
+Browser test uses real Studio, fake robotd and Edge, through smart recording, pause/continue, name save, playback pause/continue/stop, 3 limited loops, name change, refresh retention, page cut stop and delete. Effective action frames actually sent: recording 30, normal playback 18, three-round playback 82, see the round `[1,2,3]`, console error `[]`. Replay will merge late consecutive frames, so every outdated sample is not required to be reissued. Desktop 1440px, mobile phone 390/320px screenshots have been manually checked; finally integrated into `studio-dev` Later passed 44 action tests.
 
-证据在工作区 `artifacts/web-motion-20261025/`：`backend-final.log`、`regression.log`、`browser-final2/browser.json` 和 `browser-final2/shots/`。最终 203 与 140 项均为 OK。更早一轮原配对测试在 Windows 删除临时日志时遇到文件占用；其断言完成，单项连续 5 次及最终整套均通过。保留说明，不把既有 teardown 资源竞争报成新的配对修复。
+Evidence in work area `artifacts/web-motion-20261025/`: `backend-final.log`, `regression.log`, `browser-final2/browser.json` and `browser-final2/shots/`. In the end, both 203 and 140 items were OK. An earlier round of the original pairing test encountered file occupation when Windows deleted the temporary log; its assertions were completed, and the single item passed 5 times in a row and finally the entire set passed. Keep the instructions and do not report the existing teardown resource competition into a new pairing fix.
 
-## duck-0de6 部署回读
+## duck-0de6 deployment readback
 
-部署目标为用户选择的 `http://duck-0de6:8000/#/pad`。先用冻结 Git 字节比较设备文件，确认依赖版本一致、安装路径无越界或符号链接、Python 能编译；即时回读 `motion/control`、`policy_enabled=false`，没有舵机会话标记，才切换程序。
+The deployment target is selected by the user `http://duck-0de6:8000/#/pad`。%E5%85%88%E7%94%A8%E5%86%BB%E7%BB%93 Git Compare device files by bytes to confirm that dependency versions are consistent and the installation path does not have out-of-bounds or symbolic links., Python Can compile; read back immediately `motion/control`, `policy_enabled=false`, there is no servo session mark, so the program is switched.
 
-更新 12 个文件：
+Updated 12 files:
 
 ```text
 studio/motion_store.py       studio/motion_studio.py
@@ -44,36 +44,36 @@ web/sensors.css              web/motion-heartbeat.js
 web/motion-studio.js         web/motion-studio.css
 ```
 
-其中 app/sensors/pad 的匹配资源包含此前本地内联摄像头及配对恢复版本，避免仅替换入口文件导致依赖不完整。未启用真实摄像头，未改网络、模型、主程序、padd、蓝牙或语音服务。
+The matching resources of app/sensors/pad include the previous local inline camera and pairing recovery version to avoid incomplete dependencies caused by just replacing the entry file. No real camera enabled, no changes to network, model, main program, padd, bluetooth or voice service.
 
-仅停止并重新启动 `microduck-studio`，PID 从 980 变为 15333，当前 active。部署前后 `robotd=1105`、`padd=1138`、`duck-echo=1110` 及各自单调启动时间相同，三个服务均 active，语音 enabled。安装的 12 个文件均与清单 SHA-256 一致。
+Stop and restart only `microduck-studio`, PID changed from 980 to 15333, currently active. Before and after deployment `robotd=1105`, `padd=1138`, `duck-echo=1110` The same monotonic startup time as each other, all three services are active, and voice is enabled. The 12 files installed all match the manifest SHA-256.
 
-`/`、`/healthz`、`/pad.js` 及三个新静态文件均返回 HTTP 200；服务的 JS/CSS 字节哈希与安装文件一致，静态资源 `Cache-Control: no-cache`。日志显示 Studio 正常连上接口 v40 主程序，无本次启动异常。原有 11 个用户数据文件与停止服务时备份逐字节一致。
+`/`, `/healthz`, `/pad.js` and three new static files all return HTTP 200; the JS/CSS byte hash of the service is consistent with the installation file, and the static resources `Cache-Control: no-cache`. The log shows that Studio is connected to the interface v40 main program normally, and there is no startup exception this time. The original 11 user data files are consistent byte by byte with the backup when the service was stopped.
 
-该设备现有网页登录保护，未经登录 `/api/session` 为 401；没有修改或绕过认证来取动作快照。应用打开控制页的请求为 queued，现有 Edge 最小化，因而不声称已经在真实登录页面看见入口或完成动作试验。已向用户发出刷新/登录及灵动试用问题；**真机动作效果仍待用户确认**。本轮未主动发送站起、行走、灵动或回放指令给真实鸭子。
+The device currently has web login protection and is not logged in. `/api/session` 401; no modification or authentication bypass to take action snapshot. The application's request to open the control page is queued, and the existing Edge is minimized, so it does not claim to have seen the entrance or completed the action test on the real login page. Refresh/login and smart trial issues have been issued to users;**The real action effect still needs to be confirmed by the user.**. No stand-up, walking, agility or playback instructions were actively sent to the real duck in this round.
 
-私有备份：`/home/radxa/.microduck-backups/web-motion-20261025-e6610b5e21`，目录权限 0700，含更新前运行文件、用户 state、清单及成功回执。本地 `artifacts/web-motion-20261025/device-before/full-runtime/` 保存更新前相关程序，`deployment-manifest.json`、`deployment-result.json`、`device-verification.json` 保存完整核对结果；不纳入公开包。
+Private backup:`/home/radxa/.microduck-backups/web-motion-20261025-e6610b5e21`, directory permissions 0700, including pre-update running files, user state, list and success receipt. local `artifacts/web-motion-20261025/device-before/full-runtime/` Save related programs before update,`deployment-manifest.json`, `deployment-result.json`, `device-verification.json` Save the complete verification results; not included in the public package.
 
-单机切换脚本在安装/服务健康检查失败时会恢复旧文件并重启 Studio。本次未触发失败回退；自动回退分支未做真机故障注入，不能称为已验证的通用 OTA 回退。人工恢复时先确保鸭子停止、没有舵机会话，再停止 Studio；按备份清单恢复原文件，删除清单中此前不存在的新文件，仅重新启动 Studio 并验证 HTTP。原 state 保留；备份内用户 state 仅作损坏恢复，不覆盖后来新保存的录制。
+Standalone switch script restores old files and restarts Studio when installation/service health check fails. Failure rollback was not triggered this time; the automatic rollback branch did not inject real device faults and cannot be called a verified universal OTA rollback. During manual recovery, first ensure that the duck is stopped and there is no servo session before stopping Studio; restore the original files according to the backup list, delete new files that did not exist before in the list, and only restart Studio and verify HTTP. The original state is retained; the user state in the backup is only used for damage recovery and does not overwrite subsequent newly saved recordings.
 
-## 冻结交付与后续
+## Freeze delivery and follow-up
 
-本地交付目录：工作区 `artifacts/web-motion-20261025/release/`，包含按 Git 提交生成的 Studio 源码归档、版本/哈希清单和本验收副本。包不含设备 state、个人密码、SSH 钥匙、家庭 Wi-Fi、配对或录制数据；它是维护与后续组件发布的可追溯输入，尚不是网页一键升级器。
+Local Delivery Directory: Workspace `artifacts/web-motion-20261025/release/`, contains the Studio source code archive generated by Git commit, version/hash list, and this acceptance copy. The package does not contain device state, personal passwords, SSH keys, home Wi-Fi, pairing or recording data; it is a traceable input for maintenance and subsequent component releases, and is not yet a web one-click upgrader.
 
-没有新建镜像、启用 updaterd 或发布到远端。现有镜像仍保持原版本。下一步先完成用户动作试用，再把语音和 Studio 整理成统一版本组件，设计通用安装/迁移/回退与新卡/旧系统两条验收；手柄/语音绑定保存回放仍是后续需求。
+No new image is created, updaterd is enabled, or published to the remote end. Existing images remain the original version. The next step is to complete the user action trial first, then organize voice and Studio into unified version components, and design universal installation/migration/rollback and new card/old system acceptance; controller/voice binding, save and playback are still follow-up requirements.
 
-## 用户截图后的状态判断修正
+## Correction of status judgment after user screenshots
 
-用户随后提供了真实网页截图，确认已出现“动作录制与回放”及“灵动”入口；按钮灰色，站姿是“站着（保持）”，却仍提示“上个模型技能没有可验证的完成状态，先手动停下策略”。日志显示用户已经执行过坐/站及“停下（站好）”。
+The user then provided a screenshot of the real web page, confirming that the "Action Recording and Playback" and "Agility" entrances have appeared; the button is gray, the stance is "Standing (Hold)", but it still prompts "The last model skill has no verifiable completion status, manual stop policy first". The log shows that the user has performed sit/stand and "stop (stand)".
 
-只读回读发现：`robot.policies.enabled=true`、`homed=true`、`sitting=false`，而 `robot.busStatus.policy_enabled=false`、`mode=motion`、`phase=control`、`homed=true`。主程序源码明确前者来自启动配置 `[policy] enabled`，不是运行开关。首版 `policy_feed` 错误地要求配置开关与运行开关同时为 false，导致真实机器停止策略后仍无法记录停止边界。原测试人为把两个开关同时置 false，未覆盖真机的配置保持 true 情况。
+Read-only readback found:`robot.policies.enabled=true`, `homed=true`, `sitting=false`, while `robot.busStatus.policy_enabled=false`, `mode=motion`, `phase=control`, `homed=true`. The main program source code makes it clear that the former comes from the startup configuration. `[policy] enabled`, not a running switch. first edition `policy_feed` Incorrectly requiring the configuration switch and the run switch to be false at the same time, resulting in the failure to record the stop boundary after the real machine stops the policy. The original tester artificially set both switches to false at the same time, which did not cover the situation where the real machine's configuration remained true.
 
-修正提交：`db970dd470f7cc1586b1ce3a4ed6a2792b1f71ce`。改用新鲜 `bus.policy_enabled=false` 确认实际停下；此后仍须观察运行开关 true、配置允许、双方 homed 及既有就绪条件，成功的 RPC 回执不单独解除阻塞。确认停下后的提示改成“点击上方「开始走」，等新鲜回读确认「准备好走」”。没有删除技能屏障或放宽普通开始动作的状态要求。
+Correction commit:`db970dd470f7cc1586b1ce3a4ed6a2792b1f71ce`. Use fresh instead `bus.policy_enabled=false` Confirm the actual stop; after that, you still have to observe the running switch true, configuration permission, homed of both parties, and existing ready conditions. Successful RPC receipts do not independently unblock. The prompt after confirming the stop is changed to "Click "Start Walking" above and wait for a fresh readback to confirm "Ready to Go"." The skill barrier is not deleted or the status requirements for normal starting actions are relaxed.
 
-新增两项后端回归：配置持续启用时，停止→重新启用→新鲜就绪可恢复录制/灵动；只有配置禁用、运行开关仍开不能代替停止证据。测试先重现失败，再通过修改；最终 **205 项动作/原手柄后端通过**，独立审查也重跑 205 项通过且无待处理发现。浏览器额外走通“模型技能→停止站好→灰色且提示开始走→开始走→按钮恢复”，再执行完整录制回放/保存/切页流程；1 项浏览器测试通过，`skill_gate_recovered=true`、控制台错误 `[]`、1440/390/320px 均通过。首轮的 140 项其他回归和 7 项 Node 测试没有在本次窄修正后重跑，不将它们宣称为新版本全量重测。
+Two new backend regressions are added: when the configuration is continuously enabled, stop → re-enable → fresh and ready to resume recording/animation; only the configuration is disabled and the running switch is still on cannot replace the stop evidence. The test first reproduces the failure and then passes the modification; finally **205 actions/original handle backend passed**, the independent review also reran with 205 passes and no pending findings. The browser additionally goes through "Model Skills → Stop and Stand → Gray and prompts Start Walking → Start Walking → Button Resume", and then perform the complete recording playback/save/page switching process; 1 browser test passed,`skill_gate_recovered=true`, console error `[]`, 1440/390/320px are all passed. The 140 other regressions and 7 Node tests in the first round were not rerun after this narrow revision, and they are not declared to be full retests of the new version.
 
-已通过 SSH 部署 db970dd，仅更新 `studio/motion_studio.py`，仅重启 Studio（15333→21540）。原机器人、手柄和语音进程仍为 1105/1138/1110，启动时间保持一致；四个服务 active，语音 enabled。安装文件 SHA-256 为 `966c16c1f833baef6d314af899a0ad166a9c0ef8bda0ea2f60b9a015dd4f676b`，HTTP 与静态资源检查通过，原有 12 个用户数据文件逐字节保持。
+Deployed db970dd via SSH, updates only `studio/motion_studio.py`, only restart Studio (15333→21540). The original robot, controller and voice processes are still 1105/1138/1110, and the startup time remains the same; the four services are active and voice is enabled. The installation file SHA-256 is `966c16c1f833baef6d314af899a0ad166a9c0ef8bda0ea2f60b9a015dd4f676b`, HTTP and static resource inspection passed, and the original 12 user data files are maintained byte by byte.
 
-本次私有备份为 `/home/radxa/.microduck-backups/web-motion-20261025-8ac5417e9b`（0700）。设备读取证据在工作区 `artifacts/web-motion-20261025/live-skill-gate-readback.json`，浏览器证据在同目录 `skill-gate-browser/`；单机更新清单、成功回执、服务/文件回读及新的冻结源码交付在 `artifacts/web-motion-20261025-skill-gate/`，原首轮记录保留。
+This private backup is `/home/radxa/.microduck-backups/web-motion-20261025-8ac5417e9b`(0700). Device reads evidence in workspace `artifacts/web-motion-20261025/live-skill-gate-readback.json`, the browser evidence is in the same directory `skill-gate-browser/`; Single machine update list, success receipt, service/file readback and new frozen source code delivery in `artifacts/web-motion-20261025-skill-gate/`, the original first round record is retained.
 
-已告知用户刷新、点“开始走”、等待“准备好走”再开启“灵动”。网页入口已由用户截图确认，修正后的真实头嘴动作效果仍待用户回复；没有由本轮脚本主动发出运动指令，没有更新镜像或启用通用在线升级。
+The user has been told to refresh, click "Start Walking", wait for "Ready to Go" and then turn on "Smart". The web page entrance has been confirmed by the user's screenshot, and the corrected real head and mouth movement effects are still waiting for the user's reply; there is no active movement command issued by this round of script, no image update or universal online upgrade enabled.

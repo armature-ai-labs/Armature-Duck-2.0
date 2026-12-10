@@ -1,29 +1,29 @@
-# IMU 初始方向可重复标定
+# IMU initial direction can be calibrated repeatedly
 
-用户重新授权的是“初始方向保存后仍能重新做、安装四元数也能重新校验”。之前取消的采集算法改造保持取消：不改变粗校的静止3秒／前倾3秒／扶正再 verify-imu，不改变站姿精校的方向采集算法。只做本地实现与模拟验证，不连接板子，不构建或烧录新镜像。
+The user re-authorization is "the initial direction can still be redone after saving, and the quaternion can also be re-verified". The previously canceled acquisition algorithm modifications remain cancelled: the coarse calibration of stilling for 3 seconds/leaning forward for 3 seconds/righting and then verify-imu does not change, and the direction acquisition algorithm of stance fine calibration does not change. Only local implementation and simulation verification are done, the board is not connected, and new images are not built or burned.
 
-## 已确认的问题与设计选择
+## Identified Issues and Design Choices
 
-`CoarseCard` 在 mount.verified 不是 false 时直接隐藏；后端 coarse/verify 又只接受 commissioning。因此已有错误配置或改变装法的用户无法通过网页回到初始粗校。只显示按钮仍不能完成恢复。motion 下直接写方向会绕过原 runtime 验证；整套 calib-commit 会重置关节零位。采用受控地临时返回 commissioning，保持原 verify-imu 流程。
+`CoarseCard` Hide directly when mount.verified is not false; the backend coarse/verify only accepts commissioning. Therefore, users who have misconfigured or changed the installation method cannot return to the initial rough calibration through the web page. Just showing the button still won't complete the recovery. Directly writing the direction under motion will bypass the original runtime verification; the entire set of calib-commit will reset the joint zero position. Use a controlled temporary return to commissioning, maintaining the original verify-imu process.
 
-## 用户流程
+## User flow
 
-1. IMU 页始终展示“初始方向标定（可重新做）”入口。已确认时不自动开始，点击“重新标定方向”并明确确认后才进入。
-2. motion 模式必须先由用户卸力，并有新鲜回读确认扭矩OFF、策略关闭、无起身或临时增益恢复；保持双手扶住。重新标定按钮说明会重启主程序，但保留关节标定和原IMU方向备份。
-3. 使用受控 helper 切回 commissioning；已有 factory commissioning 直接打开原粗校，不新增覆盖文件。
-4. 原样采静止、采实际前倾，算方向，回正后点击主程序验证，再按提示前倾。验证失败可重采，保存前不改旧IMU方向。
-5. 原来处于 motion 的重标定会话在验证成功并回读一致后恢复原运动模式，保持卸力。原本 factory commissioning 的流程不擅自切模式。粗校成功后入口仍可再次进入。
-6. 会话跨网页刷新、Studio重启和板子断电可恢复，界面显示“重标定未结束”，可继续验证或明确取消并恢复进入前备份。
+1. The IMU page always displays the "Initial Orientation Calibration (can be redone)" entry. It will not start automatically when confirmed. Click "Recalibrate Direction" and confirm clearly before entering.
+2. The motion mode must be unloaded by the user first, and there must be a fresh readback to confirm torque OFF, policy off, no stand-up or temporary gain restoration; keep holding on with both hands. The recalibration button description will restart the main program, but retain the joint calibration and original IMU direction backup.
+3. Use the controlled helper to switch back to commissioning; if there is already factory commissioning, open the original rough correction directly without adding a new coverage file.
+4. Take the original static position, take the actual forward tilt, calculate the direction, click the main program to verify after returning to alignment, and then follow the prompts to lean forward. If the verification fails, it can be retrieved again. The old IMU direction will not be changed before saving.
+5. The recalibration session that was originally in motion will be restored to the original motion mode after successful verification and consistent readback, maintaining unloading force. The original factory commissioning process does not change the model without authorization. After the rough calibration is successful, the entrance can still be entered again.
+6. The session can be restored across web page refreshes, Studio restarts, and board power outages. The interface displays "Recalibration Not Ended." You can continue to verify or explicitly cancel and restore the backup before entering.
 
-## 实现边界
+## Realizing boundaries
 
-- 新增固定 helper 动词 `imu-recalibrate`，仅接受 enter/status/finish/cancel，参数严格校验，无任意路径、命令、服务名。与 bus-take / calib-commit 共用锁，并阻止这些写操作干扰正在进行的重标定会话；卸力不被锁挡住。
-- enter 使用新鲜双快照门槛、保存当前主程序有效ExecStart、主／saved标定、控制服务状态及源信息。只允许直接robotd命令；生成唯一自有的持久commissioning drop-in，并先持久保存带版本及会话ID的manifest。重启后须读到commissioning及卸力。不能修改或删除出厂drop-in和其他人的配置。
-- original runtime verify 会把 motion_enabled 写成 false，并保存主／saved文件。finish 必须只恢复进入前的 motion_enabled，保留新验证的当前IMU方向；与进入前逐项比较，除该源安装和 motion_enabled 外任何关节零位／方向／限位、其他IMU和设置均不能变化。复用原子写入、文件校验、完整运行回读及回滚。删除覆盖文件前核对内容/所有权/原始ExecStart，原状态不明则拒绝。
-- enter失败恢复进入前状态；finish失败恢复重标定的安全commissioning状态且保留可重试会话；cancel明确恢复进入前标定与模式。不把取消后的旧方向称为本次新验证。
-- 后端粗校／验证沿用原计算与固件命令。只有后台确认本次verify成功并且回读 source、verified、quat 一致，才请求finish。不能仅凭helper或RPC accepted显示成功。
-- 前端不手工编辑四元数、不翻转模型符号、不改站姿精校的识别算法。只新增重做入口、进度、取消和恢复提示。
+- Add fixed helper verb `imu-recalibrate`, only enter/status/finish/cancel is accepted, the parameters are strictly verified, and there is no arbitrary path, command, or service name. Shares the lock with bus-take / calib-commit and prevents these writes from interfering with the ongoing recalibration session; unloading is not blocked by the lock.
+- enter Use fresh double snapshot threshold, save the current main program valid ExecStart, main/saved calibration, control service status and source information. Only direct robotd commands are allowed; generate a unique and persistent commissioning drop-in, and first persist the manifest with version and session ID. After restarting, you must read commissioning and unloading. Factory drop-in and other people's configurations cannot be modified or deleted.
+- original runtime verify will write motion_enabled to false and save the main/saved file. finish must only restore the motion_enabled before entry, retaining the newly verified current IMU direction; compared item by item with before entry, any joint zero position/direction/limit, other IMU and settings cannot be changed except for the source installation and motion_enabled. Reuse atomic writes, file verification, full run readback, and rollback. Check content/ownership/original ExecStart before deleting overwritten files, reject if original status is unknown.
+- Enter fails to restore the previous state; finish fails to restore the safe commissioning state of recalibration and retains the retryable session; cancel explicitly restores the previous calibration and mode. The old direction after cancellation is not called this new verification.
+- The back-end rough calibration/verification uses the original calculation and firmware commands. Only when the backend confirms that this verification is successful and the readback source, verified, and quat are consistent, finish is requested. Success cannot be shown by helper or RPC accepted alone.
+- The front-end does not manually edit quaternions, does not flip model symbols, and does not change the stance of the recognition algorithm. Only redo entry, progress, cancellation and recovery prompts are added.
 
-## 验证与交付
+## Verification and Delivery
 
-先补失败测试，再实现。覆盖verified=true入口、两步确认、已在commissioning直接重做、motion未卸力拒绝、原流程成功／失败／重试、持久会话重开、四元数回读不一致、runtime关闭motion_enabled后finish恢复、非2048零位及其他参数保持、覆盖文件被改动拒绝、重启失败回滚、冲突操作拒绝。跑原IMU计算／向导、helper／HTTP、浏览器回归。交付本地代码并说明明天先测试卡部署验证，再打包镜像；不把源码更新称为已完成镜像。
+Fix failed tests first and then implement them. Override verified=true entry, two-step confirmation, direct redo in commissioning, rejection without motion unloading, original process success/failure/retry, persistent session reopening, inconsistent quaternion readback, finish recovery after runtime closes motion_enabled, non-2048 zero bit and other parameters are maintained, overwritten files are rejected by changes, restart failure is rolled back, and conflicting operations are rejected. Run the original IMU calculation/wizard, helper/HTTP, and browser returns. Deliver the local code and explain that you will test the card deployment and verification tomorrow before packaging the image; do not call the source code update a completed image.

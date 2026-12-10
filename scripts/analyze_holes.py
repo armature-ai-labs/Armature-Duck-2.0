@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-"""从 STL 网格反推孔特征，用于还原紧固件清单。
+"""from STL Grid reverse hole feature for restoring fastener lists.
 
-思路：CAD 导出的网格里，一个孔就是一片圆柱面。
-  1. 焊接顶点，建面片邻接图
-  2. 按二面角切割（锐边处断开），region-grow 出「光滑曲面片」
-  3. 每片拟合圆柱：法向都垂直于轴 -> 轴 = 法向协方差最小特征向量
-  4. 投影到垂直轴的平面上拟合圆 -> 直径
-  5. 法向朝向轴心 = 孔；背离轴心 = 轴/凸台
+Ideas: CAD In the exported mesh, a hole is a cylindrical surface..
+  1. Weld vertices and build patch adjacency graph
+  2. Cut according to dihedral angle (break at sharp edge)), region-grow Produce ”smooth surface patch”’
+  3. Each fitted cylinder: the normal direction is perpendicular to the axis -> Shaft = Normal covariance minimum eigenvector
+  4. Fitting circle projected onto a plane with vertical axis -> diameter
+  5. Normal direction towards axis = hole; away from the axis = Shaft/Boss
 
-用法:
-    python scripts/analyze_holes.py <assets 目录> [输出 json]
+Usage:
+    python scripts/analyze_holes.py <assets Directory> [Output json]
 """
 import sys, os, struct, json, glob
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-SMOOTH_DEG   = 35.0     # 二面角阈值：小于此角认为同属一个光滑曲面
-AXIS_TOL     = 0.25     # |法向·轴| 上限，超过说明不是圆柱面
-FIT_TOL      = 0.03     # 圆拟合相对残差上限
-MIN_FACES    = 6        # 圆柱面至少要有这么多三角面
-MIN_DIA, MAX_DIA = 0.8, 14.0   # 只关心紧固件量级的孔 (mm)
+SMOOTH_DEG   = 35.0     # Dihedral angle threshold: angles smaller than this are considered to belong to a smooth surface
+AXIS_TOL     = 0.25     # |Normal·Shaft| Upper limit, if it exceeds the limit, it means it is not a cylindrical surface.
+FIT_TOL      = 0.03     # Upper limit of relative residual error of circle fitting
+MIN_FACES    = 6        # A cylindrical surface must have at least this many triangular surfaces
+MIN_DIA, MAX_DIA = 0.8, 14.0   # Only holes of fastener size are concerned (mm)
 
 
 def read_stl_mm(path):
-    """读二进制 STL，返回 (N,3,3) 顶点数组，单位 mm。"""
+    """Read binary STL, Back (N,3,3) Vertex array, unit mm."""
     b = open(path, 'rb').read()
     n = struct.unpack('<I', b[80:84])[0]
     a = np.frombuffer(b, dtype=np.uint8, count=n * 50, offset=84).reshape(n, 50)
@@ -33,7 +33,7 @@ def read_stl_mm(path):
 
 
 def weld(tris):
-    """合并重复顶点，返回 (顶点表, 面索引)。"""
+    """Merge duplicate vertices and return (Vertex table, Face index)."""
     P = tris.reshape(-1, 3)
     key = np.round(P, 4)
     _, idx, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
@@ -47,14 +47,14 @@ def face_normals(V, F):
 
 
 def smooth_patches(V, F, N):
-    """按二面角切割，把面片聚成光滑曲面片。"""
+    """Cut according to the dihedral angle and gather the dough pieces into smooth curved pieces.."""
     nf = len(F)
     e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
     e = np.sort(e, axis=1)
     fid = np.tile(np.arange(nf), 3)
     order = np.lexsort((e[:, 1], e[:, 0]))
     e, fid = e[order], fid[order]
-    same = np.all(e[1:] == e[:-1], axis=1)          # 相邻两条记录是同一条边
+    same = np.all(e[1:] == e[:-1], axis=1)          # Two adjacent records are on the same edge
     f1, f2 = fid[:-1][same], fid[1:][same]
     if len(f1) == 0:
         return np.zeros(nf, int), 1
@@ -65,7 +65,7 @@ def smooth_patches(V, F, N):
 
 
 def fit_circle(xy):
-    """Kasa 代数圆拟合，返回 (圆心, 半径, 相对残差)。"""
+    """Kasa Algebraic circle fitting, return (center of circle, Radius, Relative residual)."""
     x, y = xy[:, 0], xy[:, 1]
     A = np.c_[x, y, np.ones(len(x))]
     b = x ** 2 + y ** 2
@@ -93,7 +93,7 @@ def analyze(path):
         if len(sel) < MIN_FACES:
             continue
         n = N[sel]
-        # 圆柱面的法向都垂直于轴 -> 轴是法向协方差矩阵的最小特征向量
+        # The normal directions of the cylindrical surface are perpendicular to the axis -> The axis is the smallest eigenvector of the normal covariance matrix
         w, vec = np.linalg.eigh(n.T @ n)
         axis = vec[:, 0]
         if np.abs(n @ axis).max() > AXIS_TOL:
@@ -111,21 +111,21 @@ def analyze(path):
         dia = 2 * r
         if not (MIN_DIA <= dia <= MAX_DIA):
             continue
-        # 判断凹凸：法向指向轴心 = 孔
+        # Judgment of concavity and convexity: normal direction points to the axis = hole
         cen3 = c[0] * e1 + c[1] * e2
         fc = V[F[sel]].mean(1)
         radial = fc - (cen3 + np.outer(fc @ axis, axis))
         radial /= np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-9)
         inward = (np.einsum('ij,ij->i', n, radial) < 0).mean()
         if inward < 0.7:
-            continue                                  # 凸出去的是轴/凸台，不是孔
+            continue                                  # What protrudes is the shaft/Boss, not hole
         ang = np.arctan2(xy[:, 1] - c[1], xy[:, 0] - c[0])
         cover = np.degrees(np.ptp(np.sort(ang)))
         depth = float(np.ptp(pts @ axis))
-        holes.append({'直径mm': round(float(dia), 3),
-                      '深度mm': round(depth, 2),
-                      '包角deg': round(float(cover)),
-                      '面数': int(len(sel))})
+        holes.append({'diameter mm': round(float(dia), 3),
+                      'depth mm': round(depth, 2),
+                      'wrap angle deg': round(float(cover)),
+                      'face count': int(len(sel))})
     return holes
 
 
@@ -134,7 +134,7 @@ def main():
     out = sys.argv[2] if len(sys.argv) > 2 else "docs/hole_analysis.json"
     files = sorted(glob.glob(os.path.join(src, "*.stl")))
     if not files:
-        sys.exit("没找到 STL: " + src)
+        sys.exit("Not found STL: " + src)
     result = {}
     for f in files:
         name = os.path.basename(f)
@@ -145,10 +145,10 @@ def main():
             continue
         result[name] = h
         if h:
-            print(f"  {name:42s} {len(h):3d} 个孔")
+            print(f"  {name:42s} {len(h):3d} hole")
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     json.dump(result, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    print("\n写入", out)
+    print("\n Write", out)
 
 
 if __name__ == '__main__':

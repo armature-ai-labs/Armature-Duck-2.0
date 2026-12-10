@@ -1,8 +1,8 @@
 # Project research archive
 
-[Home](../README.en.md) · [Documentation](README.en.md) · [简体中文](项目研究归档.md)
+[Home](../README.en.md) · [Documentation](README.en.md) · [Translated reference](project-research-archive.md)
 
-> Archived from the README on 2026-10-25. These early investigations describe the upstream XL330 design and the state of the build at the time. Dimensions, prices, feasibility judgments and outstanding work are historical references. Use the current [CAD resources](https://github.com/fanhao375/microduck-replica-cad), [BOM](../BOM/README.md) and [image guide](../software/image/烧录和第一次使用.md) when building today. Run reproduction commands from the repository root.
+> Archived from the README on 2026-10-25. These early investigations describe the upstream XL330 design and the state of the build at the time. Dimensions, prices, feasibility judgments and outstanding work are historical references. Use the current [CAD resources](https://github.com/fanhao375/microduck-replica-cad), [BOM](../BOM/README.md) and [image guide](../software/image/flashing-and-first-use.md) when building today. Run reproduction commands from the repository root.
 
 ## 🔨 Build Progress
 
@@ -15,16 +15,16 @@
 
 ## Exploded Assembly View
 
-![Exploded view](../assembly-drawings/06_爆炸图_四分之三.png)
+![Exploded view](../assembly-drawings/06_exploded_three-quarter.png)
 
 Seven drawings under `assembly-drawings/`:
 
 | File | Contents |
 |---|---|
-| `01_正面` `02_侧面` `03_背面` `04_四分之三` | Front / side / rear / isometric, assembled, natural colors |
-| **`05_爆炸图_侧面`** | 15 parts exploded along the kinematic chain, labeled with names and masses |
-| **`06_爆炸图_四分之三`** | Isometric — shows the left/right leg mirroring clearly |
-| `07_分色对照_装配态` | Assembled state in the same color coding, for cross-reference |
+| `01_ Front` `02_ Side` `03_ Back` `04_ three quarters` | Front / side / rear / isometric, assembled, natural colors |
+| **`05_ Exploded View _ Side`** | 15 parts exploded along the kinematic chain, labeled with names and masses |
+| **`06_ Exploded View _ three quarters`** | Isometric — shows the left/right leg mirroring clearly |
+| `07_ Color separation control _ Assembly state` | Assembled state in the same color coding, for cross-reference |
 
 ## Assembly Structure
 
@@ -58,9 +58,9 @@ passive linkage and never enters the action space.
 
 ## 📋 Bill of Materials
 
-**Feetech build · compiled by 机械行者Robo · 2026-10-23: 33 printed items and 23 purchased items.** Includes materials, quantities, recorded prices and purchase links. XL330 servos and associated electronics need separate checks.
+**Feetech build · compiled by Mechanical Walker Robo · 2026-10-23: 33 printed items and 23 purchased items.** Includes materials, quantities, recorded prices and purchase links. XL330 servos and associated electronics need separate checks.
 
-**[Online preview](../BOM/README.md)** · **[Download the complete Excel file](../BOM/装配BOM-机械行者Robo-2026-10-23-带采购链接.xlsx)**. The same version is also provided in the CAD repository.
+**[Online preview](../BOM/README.md)** · **[Download the complete Excel file](../BOM/assembly-BOM-Mechanical-Walker-Robo-2026-10-23-with-shopping-links.xlsx)**. The same version is also provided in the CAD repository.
 
 The [early reverse-engineered parts estimate](../BOM.en.md) remains available as historical reference; use the current assembly shopping list above when preparing a build.
 
@@ -70,19 +70,19 @@ The [early reverse-engineered parts estimate](../BOM.en.md) remains available as
 
 | Servo version | Print resources |
 |---|---|
-| Feetech HD-1910 | [Feetech section](https://github.com/fanhao375/microduck-replica-cad#飞特-hd-1910-打印资料) |
-| Dynamixel XL330 | [XL330 section](https://github.com/fanhao375/microduck-replica-cad#dynamixel-xl330-打印资料) |
+| Feetech HD-1910 | [Feetech section](https://github.com/fanhao375/microduck-replica-cad#%E9%A3%9E%E7%89%B9-hd-1910-%E6%89%93%E5%8D%B0%E8%B5%84%E6%96%99) |
+| Dynamixel XL330 | [XL330 section](https://github.com/fanhao375/microduck-replica-cad#dynamixel-xl330-%E6%89%93%E5%8D%B0%E8%B5%84%E6%96%99) |
 
 The old `print/` parts and `cad/` assembly STLs came from upstream simulation geometry and did not include the physical CAD changes. Those files have been removed; the directories now contain download pointers. **Do not mix the two servo versions or print simulation/web-viewer meshes from this repository.**
 
-See the respective CAD sections for file versions, changes and printing methods, and the [printing notes](../print/README.en.md) for general guidance. CAD modelling and assembly documentation are by **机械行者Robo**, with attribution and licensing in the CAD repository. The [assembly videos](../README.en.md#-assembly-videos) walk through the build.
+See the respective CAD sections for file versions, changes and printing methods, and the [printing notes](../print/README.en.md) for general guidance. CAD modelling and assembly documentation are by **Mechanical Walker Robo**, with attribution and licensing in the CAD repository.
 
 ---
 
 ## Electronics, Reverse-Engineered from the Runtime
 
 <div align="center">
-  <img src="../assets/hw/01-物理布局.png" alt="Microduck electronics overview: where each board sits" width="880">
+  <img src="../assets/hw/01-physical-layout.png" alt="Microduck electronics overview: where each board sits" width="880">
   <br>
   <sub><b>Physical layout of the five modules.</b> Dashed grey = physical region, solid = module,
   dashed red = mounted <b>outside</b> the shell.<br>
@@ -90,7 +90,7 @@ See the respective CAD sections for file versions, changes and printing methods,
   The one thing people get wrong: <b>the compute board, the HAT and the camera are all in the head</b> —
   the camera sits ~13 mm from the board centre with no joint between them,<br>
   so the MIPI ribbon never crosses the neck. What does cross it is the servo bus and the power line.<br>
-  <a href="../docs/硬件入门.md">Full diagram set (Chinese) →</a>　·　<a href="../assets/hw/Microduck硬件图集.pdf">Download PDF (7 diagrams, A3)</a></sub>
+  <a href="../docs/hardware-getting-started.md">Full diagram set (Chinese) →</a> · <a href="../assets/hw/Microduck-hardware-atlas.pdf">Download PDF (7 diagrams, A3)</a></sub>
 </div>
 
 
@@ -123,7 +123,7 @@ no second bus, no host-side sensor fusion (the LSM6DSV16X's on-chip SFLP block e
 rotation quaternion and estimates its own gyro bias).
 
 **Full detail:** [Hardware Teardown](../docs/hardware-teardown.en.md) (English) ·
-[Spec Sheet](../docs/硬件规格速查.md) (Chinese)
+[Spec Sheet](../docs/hardware-specifications.md) (Chinese)
 
 ---
 
@@ -197,14 +197,14 @@ what it is good for.
 
 | Document | Contents |
 |---|---|
-| [**Hardware Spec Sheet**](../docs/硬件规格速查.md) | One-page reference — block diagram, part numbers, bus parameters, build list, pitfalls |
-| [**Hardware Primer**](../docs/硬件入门.md) | **Board by board** — what each of the five modules does, how one 20 ms control tick flows, what changes on the Feetech route, and a closing section on **five checks to run before you replicate** |
-| [**Electronics Sourcing (CN)**](../docs/电控采购清单.md) | Taobao links with verified availability — main board, camera, ToF, power, both PCBs, cabling and the debug adapter |
-| [**Mechanical Sourcing (CN)**](../docs/机械采购清单.md) | Bearings, M2 fasteners, heat-set inserts and the insertion tip, thread locker, filament |
+| [**Hardware Spec Sheet**](../docs/hardware-specifications.md) | One-page reference — block diagram, part numbers, bus parameters, build list, pitfalls |
+| [**Hardware Primer**](../docs/hardware-getting-started.md) | **Board by board** — what each of the five modules does, how one 20 ms control tick flows, what changes on the Feetech route, and a closing section on **five checks to run before you replicate** |
+| [**Electronics Sourcing (CN)**](../docs/electronics-shopping-list.md) | Taobao links with verified availability — main board, camera, ToF, power, both PCBs, cabling and the debug adapter |
+| [**Mechanical Sourcing (CN)**](../docs/mechanical-shopping-list.md) | Bearings, M2 fasteners, heat-set inserts and the insertion tip, thread locker, filament |
 | [**Hardware Teardown**](../docs/hardware-teardown.en.md) 🇬🇧 | **Full derivation with evidence citations — the main board, both custom boards, bus protocol, sensors, power** |
 | [**Actuator Selection**](../docs/actuator-selection.en.md) 🇬🇧 | XL330 parameters, BAM M6 config, five calibrated PD sets, backlash modeling — plus **why closed-loop steppers do not work here, what swapping to a Feetech STS3215 actually costs** (737 g vs 2107 g, measured), and a **cross-comparison of same-class servos** including a deep assessment of the Unitree S288 |
 | [**Fastener Reconstruction**](../docs/fastener-reconstruction.en.md) 🇬🇧 | Hole-feature scan across 47 STLs → M2 system and purchase quantities |
-| [Community Intelligence](../docs/社区动态.md) | X / GitHub signals, independent verification, noise and scam warnings |
+| [Community Intelligence](../docs/community-updates.md) | X / GitHub signals, independent verification, noise and scam warnings |
 | [Progress](../PROGRESS.md) | Status, decisions, open work |
 
 > 🇬🇧 marks documents available in English. The rest are Chinese-only for now — their
@@ -232,7 +232,7 @@ Requires `mujoco`, `numpy`, `pillow`, `scipy`. Rendering needs a working OpenGL 
 ## License
 
 - `scripts/`, the code in `software/studio/`, and `software/image/` — Apache-2.0
-- The walking and skill models in the replica image are not in this repository; they are under their author's personal non-commercial licence, so **the image must not be distributed with any paid product** (see the [model notes](../software/image/overlay/usr/share/doc/microduck/模型说明.txt), Chinese)
+- The walking and skill models in the replica image are not in this repository; they are under their author's personal non-commercial licence, so **the image must not be distributed with any paid product** (see the [model notes](../software/image/overlay/usr/share/doc/microduck/model-notes.txt), Chinese)
 - `assembly-drawings/` and retained simulation meshes — **CC BY-SA-NC 4.0**. Upstream 3D models are CC BY-SA-NC;
   ShareAlike requires derivatives to carry the same license. **Non-commercial only.**
 

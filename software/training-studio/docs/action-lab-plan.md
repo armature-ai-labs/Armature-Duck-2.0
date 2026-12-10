@@ -1,52 +1,52 @@
-# 动作实验室 Implementation Plan
+# Action Lab Implementation Plan
 
 > **For agentic workers:** Use subagent-driven-development to implement this plan task by task, with independent specification and quality reviews.
 
-**Goal:** 用户能在现有训练页面设置单脚平衡目标，并使用真实引擎训练、评估、保存和导出。
+**Goal:** Users can set single-leg balance targets on existing training pages and use the real engine to train, evaluate, save and export.
 
-**Architecture:** 专属 HD1910 任务承担物理动作；服务将有限的 skill 参数传入训练、评估和导出并归档；现有 Preact 抽屉增加可视化配置。配方白名单统一决定实验路径，所有进程所有权规则沿用现有服务。
+**Architecture:** The exclusive HD1910 task undertakes physical actions; the service passes limited skill parameters into training, evaluation, export and archiving; the existing Preact drawer adds visual configuration. The recipe whitelist uniformly determines the experimental path, and all process ownership rules follow existing services.
 
-**Tech Stack:** Python 3.12 stdlib service、mjlab 1.3.0 / rsl-rl 5.0.1、WSL2 CUDA、Preact/Three.js、unittest/pytest/Node/Playwright。
+**Tech Stack:** Python 3.12 stdlib service, mjlab 1.3.0 / rsl-rl 5.0.1, WSL2 CUDA, Preact/Three.js, unittest/pytest/Node/Playwright.
 
-## 1. 环境和基线
+## 1. Environment and Baseline
 
-- [x] 从 `9d0fe05` 建立独立工作区，保留稳定服务 8094。
-- [x] Windows 后端 56 项（53 通过、3 跳过），Node 11 项通过。
-- [x] 离线锁定虚拟环境 `/root/.cache/microduck-action-lab-20261023`，editable 指向新工作区；不改稳定环境。
+- [x] from `9d0fe05` Establish an independent workspace and retain stable services 8094.
+- [x] Windows backend 56 (53 passed, 3 skipped), Node 11 passed.
+- [x] Lock virtual environment offline `/root/.cache/microduck-action-lab-20261023`, editable points to the new workspace; the stable environment will not be changed.
 
-## 2. 新增平衡引擎
+## 2. Added new balancing engine
 
-Files: `software/training/src/mjlab_microduck/tasks/microduck_balance_env_cfg.py`、`tasks/mdp.py`、`tasks/__init__.py`、`scripts/export.py`；新增 `tests/test_balance_cfg.py`、`tests/test_balance_mdp.py`。
+Files: `software/training/src/mjlab_microduck/tasks/microduck_balance_env_cfg.py`, `tasks/mdp.py`, `tasks/__init__.py`, `scripts/export.py`;New `tests/test_balance_cfg.py`, `tests/test_balance_mdp.py`.
 
-- [x] 先写配置、阶段、左右脚、错误参数与成功判定失败用例，运行确认新增任务缺失导致失败。
-- [x] 实现专用命令、参数应用函数、奖励与成功计数、正确 HD1910 物理配置与注册。字段固定为 `support_side`、`lift_height_m`、`hold_seconds`。
-- [x] 验证参数通过真实 CLI 解析改变环境配置，评估/导出使用同一参数应用函数。
-- [x] 运行 CPU 测试及几何/姿态测量，记录目标的可行性边界。新测试应验证倒地抬脚不能成功、左右切换正确、完成保持后仍需落脚。
+- [x] First write the configuration, stage, left and right feet, error parameters and success judgment failure use cases, and run to confirm that the new task is missing and causes failure.
+- [x] Implement dedicated commands, parameter application functions, reward and success counting, correct HD1910 physical configuration and registration. The field is fixed to `support_side`, `lift_height_m`, `hold_seconds`.
+- [x] Validate parameters to change environment configuration via real CLI parsing and evaluate/export application functions using the same parameters.
+- [x] Run CPU tests and geometry/attitude measurements to record the feasibility boundaries of the target. The new test should verify that the foot lift cannot be successful when falling to the ground, the left and right switching is correct, and the foot still needs to be landed after completing the hold.
 
-## 3. 服务端配方与参数贯通
+## 3. Server-side recipes and parameters are connected
 
-Files: `training_studio/config.py`、`commands.py`、`service.py`、`environment.py`、`evaluate.py`；新增 `tests/test_skills.py`。
+Files: `training_studio/config.py`, `commands.py`, `service.py`, `environment.py`, `evaluate.py`;New `tests/test_skills.py`.
 
-- [x] 用真实 CPU 演示子进程测试 skill 参数改变后失去正式训练资格；旧行走记录仍匹配；参数无效时不创建进程。
-- [x] `validate_skill(recipe_id, value)` 返回规范化参数或 None；`experiment_for(run)` 只查服务端白名单并验证 task id；所有日志/检查点路径改用它。
-- [x] 新记录、恢复、来源 ZIP 和评估参数均保存一致 skill；真实命令仅使用固定旗标与经校验数值。
-- [x] 评估覆盖完整周期和多次尝试，保存每次结果与分项统计；读取摘要显示在所选检查点下，失败结果也必须可见。
-- [x] 运行全量 Windows/WSL 后端测试和引擎参数传递集成测试。
+- [x] Use a real CPU to demonstrate the child process to test the skill. After the parameters are changed, the formal training qualification will be lost; the old walking records still match; the process will not be created when the parameters are invalid.
+- [x] `validate_skill(recipe_id, value)` Return normalized parameters or None;`experiment_for(run)` Only check server whitelist and verify task id; all log/checkpoint paths use it instead.
+- [x] New records, restores, source ZIPs, and evaluation parameters are all saved in a consistent skill; real commands only use fixed flags and verified values.
+- [x] The evaluation covers a full cycle and multiple attempts, and each result and sub-statistics are saved; the read summary is displayed under the selected checkpoint, and the failure results must also be visible.
+- [x] Run full Windows/WSL backend tests and engine parameter passing integration tests.
 
-## 4. 同页面零代码操作
+## 4. Zero code operation on the same page
 
-Files: `web/skillform.js`、`state.js`、`newrun.js`、`views.js`、`ui.js`、`styles.css`、`tests/state.test.mjs`。
+Files: `web/skillform.js`, `state.js`, `newrun.js`, `views.js`, `ui.js`, `styles.css`, `tests/state.test.mjs`.
 
-- [x] 先写参数规范化/短试跑匹配/单位换算/摘要 Node 测试。
-- [x] 首页动作实验室入口、新配方和基础 skill 控件，范围来自后端；保留每配方草稿。
-- [x] 复用 Duck3D 制作带明确标注的目标示意；运动学厘米值不从绘图虚构。展示完整阶段说明与左右脚文字。
-- [x] 修正非 rough 一律显示平地的旧硬编码；实验详情、复制、比较和检查点评估都显示相应动作目标及结果。
-- [x] 1440/390 宽度浏览器测试：动作设置、旧配方切换、草稿、变参门禁、参数提交、详情与真/演示结果区分，无溢出/页面异常。
+- [x] Write parameter normalization/short test run matching/unit conversion/summary Node test first.
+- [x] Home page Action Lab entrance, new recipes and basic skill controls, scoped from the backend; retain each recipe draft.
+- [x] Reuse Duck3D to create clearly labeled target representations; kinematic centimeter values are not fictitious from the drawing. Shows complete stage descriptions with left and right foot text.
+- [x] Correct the old hard coding that non-rough always displays flat ground; experiment details, replication, comparison and checkpoint evaluation all display the corresponding action targets and results.
+- [x] 1440/390 width browser test: action settings, old recipe switching, draft, variable parameter access control, parameter submission, distinction between details and true/demo results, no overflow/page exception.
 
-## 5. 真实验证和交付
+## 5. Authentic Verification and Delivery
 
-- [x] 独立规格审查，再独立代码质量审查；修复具体问题。
-- [x] 新服务隔离状态，浏览器启动真实平衡短试跑 64×5，检查日志、PT、动作配置 YAML。
-- [x] 按完整动作周期评估多次，实际播放视频；导出 ONNX，检查输入输出、有限值和 PT/ONNX 一致性。
-- [x] 如短试跑只证明链路，明确报告成功率并保留实验模板，不宣称动作已学会；若需要调试奖励，先查看实测失败再修改。
-- [x] 更新使用指南与验收记录，提交后合入稳定工作区；保留用户其他改动，确认无活动任务后切换服务。
+- [x] Independent specification review, then independent code quality review; fix specific issues.
+- [x] New service isolation status, the browser starts a real balanced short test run 64×5, and checks the logs, PT, and action configuration YAML.
+- [x] Evaluate multiple times according to the complete action cycle, actually play the video; export ONNX, check input and output, limited values and PT/ONNX consistency.
+- [x] If the short test run only proves the link, clearly report the success rate and retain the experimental template, and do not claim that the actions have been learned; if debugging rewards are needed, first check the actual test failure and then modify it.
+- [x] Update the usage guide and acceptance record, and merge it into the stable workspace after submission; retain other user changes, and switch services after confirming that there are no active tasks.

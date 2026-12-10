@@ -20,7 +20,7 @@
  *   0x83 SYNC WRITE  (addr, dlen, [id, data]...) to broadcast; silent
  * Unknown instructions stay silent. No Reg Write, Reset, or flash writes.
  *
- * Register map (per hardware/imu_to_dxl/总线协议.md):
+ * Register map (per hardware/imu_to_dxl/bus-protocol.md):
  *   0..9 protocol-owned identity:
  *     0-1 firmware version (major, minor), 2 endian (0=little),
  *     3-4 model (0x4D44), 5 ID=200, 6 baud=0, 8 status level=1

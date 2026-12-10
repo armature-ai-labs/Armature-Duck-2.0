@@ -1,289 +1,289 @@
-# 项目进度
+# Project progress
 
-**项目**：Microduck 复刻
-**开始**：2026-08-28
-**历史进度基准**：2026-09-03（硬件开源状态勘误：HAT 板官方已开源）
-**仓库**：https://github.com/fanhao375/microduck-replica （公开）
+**Project**：Microduck replica
+**Start**: 2026-08-28
+**Historical progress benchmark**:2026-09-03 (Hardware open source status errata: HAT board has officially been open source)
+**Repository**: https://github.com/fanhao375/microduck-replica (Public)
 
-> **模型入口更新（2026-09-28）**：结构件、CAD 与打印工程统一到 [microduck-replica-cad](https://github.com/fanhao375/microduck-replica-cad) 下载。主仓旧 `print/`、`cad/` STL 已移除，目录只保留入口说明。下文分析批次与数量是历史记录；最新实物进度见 [构建日志](构建日志.md)，版本核对见 [CAD 记录](docs/CAD结构件版本核对-20260928.md)。
-
----
-
-## 目标
-
-复刻 Pollen Robotics 的 **Microduck**（25cm 双足机器鸭，$399，2026 圣诞开卖）。
-官方软件开源；硬件**部分开源** —— **HAT 板有完整 KiCad 工程与生产文件**
-（[`elec_RPI_Robot_HAT`](https://github.com/pollen-robotics/elec_RPI_Robot_HAT)，Apache-2.0），
-但 `imu_to_dxl` 板、可编辑机械 CAD、整机 BOM 与装配文档均未公开。
-
-> **勘误 2026-09-03**：此前记录为「硬件不开源、无 PCB 原理图」，**判断错误**。
-> 原因是只检索了 `microduck` 主仓，漏掉了同组织下 `elec_` 前缀的硬件仓库。
-
-本项目从官方公开的 **MJCF 仿真模型 + 47 个 STL** 反推出机械复刻所需的全部信息。
+> **Model entry update (2026-09-28)**: Structural parts, CAD and printing engineering are unified into [microduck-replica-cad](https://github.com/fanhao375/microduck-replica-cad) Download. Main repository old `print/`, `cad/` STL has been removed, the directory only retains the entry description. The batches and quantities analyzed below are historical records; see the latest physical progress [Build log](BUILD-LOG.md), see version verification [CAD record](docs/CAD-parts-revision-check-20260928.md).
 
 ---
 
-## 当前状态（2026-09-29）
+## target
 
-| 环节 | 已确认 | 还缺什么 |
+Replica of Pollen Robotics **Microduck**(25cm bipedal robotic duck, $399, on sale Christmas 2026).
+Official software open source; hardware**Partially open source** —— **HAT board with complete KiCad engineering and production files**
+([`elec_RPI_Robot_HAT`](https://github.com/pollen-robotics/elec_RPI_Robot_HAT), Apache-2.0),
+But `imu_to_dxl` Boards, editable mechanical CAD, complete machine BOM and assembly documents are not public.
+
+> **Errata 2026-09-03**: Previously recorded as "hardware not open source, no PCB schematic diagram",**Error in judgment**.
+> The reason is that only the search `microduck` Main repository, missing the same organization `elec_` Prefixed hardware repository.
+
+This project is released from the official **MJCF simulation model + 47 STL** Determine all the information required for mechanical reproduction.
+
+---
+
+## Current status (2026-09-29)
+
+| link | Confirmed | What else is missing? |
 |---|---|---|
-| 飞特机械 | 整机已装，09-18 完成站起/坐下演示；模型统一在 CAD 仓库 | 本轮测试 14 颗关节；嘴部 ID 29 按用户要求排除、未验收；装配零位与范围仍需逐关节核对 |
-| Armbian 与 HAT | DHCP 修复后的个人镜像已联网；HAT 经 `/dev/ttyS2` 读通关节；调试台 0.15.4 已部署 | 长时、带运动通信及保护配置验收 |
-| 50 Hz 回读目标 | 3000 轮、14 颗共 42000 状态，此窗口零错误，实际 46.8664 Hz；保持原姿势与设置 | 不含 IMU、推理或动作写入；不能等同整机 50 Hz 控制循环，其他窗口仍有偶发缺应答 |
-| 摄像头 | 正确排线下官方 B1 采集 40 帧、1920×1080 | 本项目 Armbian 配置复测及持续帧率 |
-| IMU 与 Rust | 0.2.0 固件的飞特接口有软件/模拟测试记录；Rust `feetech` fork 已有适配实现 | 真实混合总线、响应时序和整机上板验收未完成 |
-| 训练 | HD1910 工程、M6 参数及短训练检查已整合到 `software/training` | 本机标定、模型核对及实机步态 |
-| 公开镜像 | 旧版首登说明改为 `root / 1234`，向导后才创建 duck；新增 DHCP 修复候选版 | 候选镜像仅离线校验，尚未对新产物烧卡实测；基础镜像未装机器人运行时 |
+| Feetech Machinery | The whole machine has been installed, and the stand up/sit down demonstration was completed on 09-18; the models are unified in the CAD repository | 14 joints tested in this round; mouth ID 29 was excluded according to user requirements and not accepted; the assembly zero position and range still need to be checked joint by joint |
+| Armbian and HAT | DHCP repaired personal image is online; HAT has `/dev/ttyS2` Read through joint; Debugbench 0.15.4 deployed | Long-term, motion communication and protection configuration acceptance |
+| 50 Hz readback target | 3000 rounds, 14 pieces, 42000 states in total, zero error in this window, actual 46.8664 Hz; keep the original posture and settings | Does not include IMU, inference or action writing; cannot be equivalent to the 50 Hz control loop of the whole machine, and there are still occasional lack of responses in other windows |
+| Camera | Correctly arranged official B1 capture 40 frames, 1920×1080 | Armbian configuration retest and sustained frame rate of this project |
+| IMU and Rust | 0.2.0 firmware’s Feetech interface has software/simulation test records; Rust `feetech` Fork already has adaptation implementation | The real hybrid bus, response timing and board acceptance of the whole machine have not been completed. |
+| Training | HD1910 engineering, M6 parameters and short training checks have been integrated into `software/training` | Local machine calibration, model verification and real machine gait |
+| Public image | The old version’s first posting description is changed to `root / 1234`, create duck after wizard; add DHCP repair candidate version | The candidate image is only verified offline, and the new product has not been tested for card burning; the basic image does not have the robot runtime installed. |
 
-依据：[3000 轮测试摘要](tools/radxa/50Hz保持姿势读状态-20260928.md)、[镜像使用说明](tools/radxa/镜像使用说明.md)、[摄像头记录](tools/radxa/摄像头调试记录-20260928.md)。下一步是有实物支撑条件下逐关节小范围验证，再完成保护、IMU 和运行时接入。以下保留早期分析过程，其中的完成项和待办不能代替当前实机验收状态。
+Basis:[3000 round test summary](tools/radxa/50Hz-pose-hold-status-20260928.md), [Mirror usage instructions](tools/radxa/image-usage.md), [Camera recording](tools/radxa/camera-debug-log-20260928.md). The next step is to conduct joint-by-joint small-scale verification under physical support conditions, and then complete protection, IMU and runtime access. The following retains the early analysis process, and the completed items and to-dos therein cannot replace the current actual machine acceptance status.
 
-## 历史分析基准（2026-09-03）
+## Historical Analysis Baseline (2026-09-03)
 
-| 环节 | 状态 | 说明 |
+| link | Status | Description |
 |---|---|---|
-| 零件几何 | ✅ 完成 | 47 个 STL |
-| 装配关系 | ✅ 完成 | 精确到 0.1mm，已出爆炸图 |
-| CAD 装配体 | ✅ 完成 | 已应用世界变换，可直接导入 |
-| 关节参数 | ✅ 完成 | 14 个受控关节的轴线与行程 |
-| 质量惯量 | ✅ 完成 | 15 个刚体 |
-| 紧固件清单 | ✅ 完成 | 孔特征反推，M2 系统 |
-| 执行器选型 | ✅ 完成 | XL330 ×15，BAM M6 参数 |
-| 轴承规格 | ✅ 完成 | Ø22×16×4、Ø15×10×3 |
-| **电控方案** | ✅ 完成 | 从 Rust 源码完整还原，见「第 6 批」 |
-| 主控选型 | ✅ 完成 | **Radxa Zero 3W 市售模块**，非定制载板 |
-| **HAT 板** | ✅ 官方已开源 | KiCad + Gerber + BOM + 贴片坐标，直接打样（4 层板） |
-| **`imu_to_dxl` 板** | ✅ 已自绘（未打样） | 全网无公开工程；芯片/地址/协议已完整还原，本仓库提供原理图 + PCB |
-| **走线方案** | ❌ 缺失 | 官方无任何资料 |
-| **控制软件** | ✅ 可用 | 主控同款则官方 Rust 运行时直接跑；换主控才需移植 |
-| **策略重训** | ✅ 非必需 | 硬件同款则官方 9 个 ONNX 直接可用；改本体/电控才需重训 |
+| Part geometry | ✅ Complete | 47 STL |
+| Assembly relationship | ✅ Complete | Accurate to 0.1mm, exploded diagram has been produced |
+| CAD assembly | ✅ Complete | World transformation has been applied and can be imported directly |
+| Joint parameters | ✅ Complete | Axes and travel of 14 controlled joints |
+| Mass inertia | ✅ Complete | 15 rigid bodies |
+| Fastener List | ✅ Complete | Hole feature inversion, M2 system |
+| Actuator selection | ✅ Complete | XL330 ×15, BAM M6 parameters |
+| Bearing specifications | ✅ Complete | Ø22×16×4, Ø15×10×3 |
+| **Electronic control solution** | ✅ Complete | Complete restoration from Rust source code, see "Batch 6" |
+| Main control selection | ✅ Complete | **Radxa Zero 3W commercially available module**, non-customized carrier board |
+| **HAT board** | ✅ Officially open source | KiCad + Gerber + BOM + patch coordinates, direct proofing (4-layer board) |
+| **`imu_to_dxl` Board** | ✅ Self-painted (not proofed) | There are no public projects on the entire network; the chip/address/protocol has been completely restored, and this repository provides schematic + PCB |
+| **Cabling scheme** | ❌ missing | No official information |
+| **Control software** | ✅ Available | If the main control is the same, the official Rust runtime will run directly; transplantation is required when changing the main control. |
+| **Policy retraining** | ✅ Optional | If the hardware is the same, the official 9 ONNX can be used directly; retraining is required only if the body/electronic control is changed. |
 
 ---
 
-## 已完成
+## Completed
 
-### 第 1 批 · 资料摸底
+### Batch 1 · Data exploration
 
-- ~~确认 **Microduck 硬件不开源**~~：`microduck` 仓库全是 Rust 软件，
-  `docs/` 下 5 个子目录全是软件文档，全库搜不到任何 `.stl/.step/.f3d/bom` 文件
-  —— **这条结论下错了**（2026-09-03 更正）。只查了主仓，没查同组织下 `elec_` 前缀的
-  硬件仓库；**HAT 板在 [`elec_RPI_Robot_HAT`](https://github.com/pollen-robotics/elec_RPI_Robot_HAT)
-  里是完整开源的**（Apache-2.0，含 KiCad + Gerber + BOM + 贴片坐标）。
-  教训：判断「某项目有没有开源某部分」时，必须检索**整个组织**，不能只看主仓。
-- 确认 **`microduck_rl` 里有 47 个 STL + 完整 MJCF**，这是唯一的几何来源
-- 确认 **3D 模型许可证是 CC BY-NC-SA**（非商用），代码是 Apache-2.0
-- 排除了 Open Duck Mini v2 路线（见「决策记录」）
+- ~~Confirm **Microduck hardware is not open source**~~: `microduck` The repository is all Rust software,
+  `docs/` The next 5 subdirectories are all software documents, and none can be found in the entire database. `.stl/.step/.f3d/bom` File
+  —— **This conclusion is wrong**(Corrected on 2026-09-03). Only the main repository was checked, not those under the same organization. `elec_` prefixed
+  Hardware repository;**HAT board in [`elec_RPI_Robot_HAT`](https://github.com/pollen-robotics/elec_RPI_Robot_HAT)
+  It is completely open source**(Apache-2.0, with KiCad + Gerber + BOM + patch coordinates).
+  Lesson: When judging "whether a certain part of a project is open source", you must search**Entire Organization**, you can’t just look at the main repository.
+- Confirm **`microduck_rl` 47 STL + full MJCF**, which is the only geometric source
+- Confirm **3D model license is CC BY-NC-SA**(non-commercial), code is Apache-2.0
+- Open Duck Mini v2 route excluded (see Decision Record)
 
-### 第 2 批 · 装配图
+### Batch 2 · Assembly Drawing
 
-- 用 MuJoCo 离屏渲染，白色天空盒，1600×2100
-- 4 张常规视图 + 2 张爆炸图 + 1 张分色对照图
-- 爆炸图沿运动学链逐级偏移（每级 48mm），越靠链末端炸得越远
-- 自己实现了世界坐标→像素的投影，用于画标注引线与避让排版
-- 产出：`assembly-drawings/`（7 张），脚本 `scripts/render_assembly.py`
+- Off-screen rendering with MuJoCo, white skybox, 1600×2100
+- 4 regular views + 2 exploded views + 1 color separation view
+- The explosion map is offset step by step along the kinematic chain (48mm per step), the closer to the end of the chain the farther it is exploded
+- I implemented the projection of world coordinates → pixels, which is used to draw annotation leads and avoid typesetting.
+- Output:`assembly-drawings/`(7 pictures), script `scripts/render_assembly.py`
 
-### 第 3 批 · CAD 装配体
+### Batch 3 · CAD Assemblies
 
-- 上游 47 个 STL 都是**零件自身坐标系**，直接导入 CAD 会全部堆在原点
-- 从 MJCF 取每个 geom 的世界变换，应用后按刚体分组导出
-- 产出：`cad/` —— 整机单文件（796792 三角面）+ 15 个部件，单位 mm
-- 整机实测外形 **144 × 141 × 264 mm**（与官方标称 25cm 吻合）
-- 脚本 `scripts/export_assembly_stl.py`
+- The 47 upstream STLs are all**Part’s own coordinate system**, if imported directly into CAD, everything will be piled at the origin.
+- Get the world transformation of each geom from MJCF, apply it and export it by rigid body grouping
+- Output:`cad/` —— Complete machine single file (796792 triangles) + 15 parts, unit mm
+- Measured appearance of the whole machine **144 × 141 × 264 mm**(consistent with the official nominal 25cm)
+- Script `scripts/export_assembly_stl.py`
 
-### 第 4 批 · 紧固件反推
+### Batch 4 · Fastener Reverse Push
 
-- 写了孔特征识别：焊接顶点 → 建面片邻接图 → 按二面角 35° 切割光滑曲面片
-  → 每片拟合圆柱（轴 = 法向协方差最小特征向量）→ 投影拟合圆求直径
-  → 按法向朝向判别孔/凸台
-- 47 个零件扫完耗时 2.5 秒
-- 产出：`docs/紧固件反推.md`、`docs/hole_analysis.json`、`scripts/analyze_holes.py`
+- Wrote hole feature identification: welding vertices → building patch adjacency graph → cutting smooth curved patch according to dihedral angle 35°
+  → Each piece of fitting cylinder (axis = normal covariance minimum eigenvector) → Project the fitting circle to find the diameter
+  → Identify holes/bosses according to normal direction
+- It takes 2.5 seconds to scan 47 parts
+- Output:`docs/fastener-reconstruction.md`, `docs/hole_analysis.json`, `scripts/analyze_holes.py`
 
-### 第 10 批 · 英文文档
+### Batch 10 · English documentation
 
-- 背景：awesome 列表收录时特意标注 "In Chinese"；流量数据显示 Google 仅 5 次
-  而 Bing 132 次，英文圈基本没进来
-- 按访问量定优先级，先翻 `硬件方案逆向.md`（站内访问第 2，84 次），
-  因为它是**全网独有内容** —— HF 员工 @mishig25 做的 3D 解剖页（3.6 万浏览）
-  已覆盖「整机长什么样」那一层，规格类文档与其重合，而芯片地址、总线协议、
-  12 字节数据块布局这些只有本仓库有
-- 产出：`docs/hardware-teardown.en.md`（426 行）+ `docs/actuator-selection.en.md`（459 行），
-  均与中文版互相链接
-- 英文 README 的文档索引改为用 🇬🇧 标记哪些有英文版
+- Background: The awesome list is specially marked with "In Chinese"; traffic data shows Google only 5 times
+  And Bing 132 times, the English circle basically didn’t come in
+- Prioritize according to the number of visits, turn first `hardware-teardown.md`(2nd, 84th visit to the site),
+  because it is**Unique content across the entire network** — 3D anatomy page by HF employee @mishig25 (36,000 views)
+  The layer of "what does the whole machine look like" has been covered, and the specification documents overlap with it, while the chip address, bus protocol,
+  12-byte data block layout. These are only available in this repository.
+- Output:`docs/hardware-teardown.en.md`(line 426) + `docs/actuator-selection.en.md`(line 459),
+  All linked to the Chinese version
+- The document index of the English README is changed to use 🇬🇧 to mark which ones have English versions.
 
-### 第 9 批 · 执行器选型分析
+### Batch 9 · Actuator Selection Analysis
 
-- 回答两个高频问题：为什么用舵机不用闭环步进；能不能不改机械件换成便宜的 STS3215
-- **硬数据对照**：同为 15 刚体双足鸭，XL330 版 **737.2 g** vs STS3215 版 **2107.1 g**，
-  差 2.86 倍 —— Open Duck Mini v2 就是「STS3215 版的答案」（42cm / 2.1kg）
-- **执行器参数对照**：kp 差 32×、forcerange 差 3.5×、damping 与 frictionloss 各差 11×、
-  armature 差 15.5× —— 每一项都差一个数量级
-- 反直觉发现：XL330 建模的回差反而更大（±1.0° vs ±0.5°）
-- 结论：**没有中间路线** —— 保 XL330（舵机 ¥4500）或换 STS3215
-  （等于去做 Open Duck Mini v2）
-- **补充同级别舵机横向对比**：飞特 STS3032（20 g / 23.2×12.1×28.5 mm / 0.44 N·m /
-  4.8–6 V）尺寸比 XL330 还小、重量相当，但力矩约 85%（同电压口径）且电压上限 6 V；
-  SCS0009 仅 11 g 但只有 0.23 N·m（Pollen 自己用在 Amazing Hand 上）
-- 结论：空档明确为「18–20 g / ≥0.9 N·m / 7.4 V / 总线」，目前只有 Robotis 一家满足
-- **深度评估宇树 S288**（通读官方 11 页手册）：19.5 g / 34×20×23 mm /
-  **减速比 288.35:1 与 XL330 完全相同** / M2 固定 / 单线半双工 —— 机械上几乎是平替
-- S288 的两个实质升级：**阻抗控制**（τ = τ_ff + k_p·Δp + k_d·Δω）和
-  **输出端编码器**（OutPos 13 位）—— 后者可直接消灭回差建模的整套复杂度
-- S288 的三个硬约束：电压 12.6 V (3S) vs Microduck 的 7.4 V (2S)；
-  总线地址空间仅 0~14 装不下第 16 个设备（IMU 须另走 SPI）；
-  **力矩标注存疑**（转子端/输出端两种解读都说不通），已列出向厂商求证的四个问题
-- 产出：重写 `docs/执行器选型.md`（106 → 424 行）
+- Answer two high-frequency questions: Why use a servo instead of a closed-loop stepper? Can the mechanical parts be replaced with a cheaper STS3215?
+- **Hard data comparison**: Same as 15 rigid body bipedal duck, XL330 version **737.2 g** vs STS3215 version **2107.1 g**,
+  2.86 times worse - Open Duck Mini v2 is the "STS3215 answer" (42cm / 2.1kg)
+- **Actuator parameter comparison**:kp difference is 32×, forcerange difference is 3.5×, damping and frictionloss are each 11× difference,
+  armature difference 15.5× —— each item is an order of magnitude different
+- Counter-intuitively found: the backlash of XL330 modeling is larger (±1.0° vs ±0.5°)
+- Conclusion:**No middle way** ——Keep XL330 (servo ¥4500) or replace with STS3215
+  (equivalent to doing Open Duck Mini v2)
+- **Supplementary horizontal comparison of servos of the same level**：Feetech STS3032 (20 g / 23.2×12.1×28.5 mm / 0.44 N·m /
+  4.8–6 V) is smaller than XL330 and has the same weight, but has about 85% of the torque (same voltage caliber) and an upper voltage limit of 6 V;
+  SCS0009 only 11 g but only 0.23 N·m (used by Pollen himself on the Amazing Hand)
+- Conclusion: The gap is clearly "18–20 g / ≥0.9 N·m / 7.4 V / bus", and currently only Robotis meets it
+- **In-depth evaluation of Yushu S288**(Read through the official 11-page manual): 19.5 g / 34×20×23 mm /
+  **Reduction ratio 288.35:1 is exactly the same as XL330** / M2 fixed / single wire half duplex - almost mechanically equivalent
+- Two substantial upgrades to the S288:**Impedance control**(τ = τ_ff + k_p·Δp + k_d·Δω) and
+  **Output encoder**(OutPos 13-bit) - The latter directly eliminates the entire complexity of hysteresis modeling
+- Three hard constraints for the S288: voltage 12.6 V (3S) vs Microduck’s 7.4 V (2S);
+  The bus address space is only 0~14 and cannot accommodate the 16th device (IMU must use separate SPI);
+  **Questionable moment labeling**(Both interpretations of the rotor end/output end make no sense), four questions for verification from the manufacturer have been listed
+- Output: Rewrite `docs/actuator-selection.md`(106 → 424 lines)
 
-### 第 8 批 · X 社区情报与外部验证 ⭐
+### Batch 8 · X Community Intelligence & External Validation ⭐
 
-- 通过 opencli 的 twitter read 命令（search / thread）读取 X 公开帖
-- **核心收获：逆向结论获得外部独立验证** —— @tspy 的硬件拆解（169 赞）
-  独立列出 Radxa ZERO 3W / RK3566，与本仓库完全一致
-- 记录热度数据：官方三条推合计约 860 万浏览；GitHub 三天涨 3.7 倍
-- 记录社区已做出的二次开发（R2D2 语音合成、激光笔追踪、翻筋斗、霹雳舞）
-- **识别并标注噪音**：大量 meme 币蹭热度；「Microdino」经查回复区
-  充斥 scam 指控且 CAD 问题含糊其辞，**判定为不可信，不予引用**
-- 明确一个前提：**截至 8/31 市面无实物**，所有公开 teardown 都是推理而非物理拆解
-- 产出：`docs/社区动态.md`（150 行）
+- Read X public posts through opencli’s twitter read command (search / thread)
+- **Core harvest: The reverse conclusion has been externally and independently verified.** — Hardware Teardown by @tspy (169 likes)
+  Independently listed Radxa ZERO 3W / RK3566, exactly the same as this repository
+- Record popularity data: the three official tweets have a total of about 8.6 million views; GitHub increased 3.7 times in three days
+- Record the secondary developments that the community has made (R2D2 speech synthesis, laser pointer tracking, somersaults, break dancing)
+- **Identify and label noise**: A large number of meme coins are gaining popularity; "Microdino" is checked in the reply area
+  Riddled with scam accusations and vague CAD issues,**Determined as untrustworthy and will not be quoted.**
+- Clarify a premise:**As of 8/31, there is no physical product on the market.**, all public teardowns are reasoning rather than physical teardowns
+- Output:`docs/community-updates.md`(line 150)
 
-### 第 7 批 · 官方规格交叉验证 + 社区动态
+### Batch 7 · Official specification cross-validation + community updates
 
-- 官方 2026-08-27 发布，公布部分规格；与本仓库逆向结果**逐项对照**
-- 互相印证：RK3566 / NP-F550 / 8×8 ToF / 宽 140mm 全部对上
-- 官方补足：RAM 1GB + 32GB eMMC（**正是 Radxa Zero 3W 的 SKU，反向佐证主控判断**；源码中无佐证，复刻建议 2G/16G）、
-  NPU 0.8 TOPS、NFC 双天线
-- 逆向独有：主控型号、主总线方案、全部芯片地址与协议
-- **发现一处矛盾**：官方标 2 个 IMU，源码里只有 1 个在用（BMI088 标注 dormant）
-- 记录官方开源立场：Pollen 明确要求媒体**不要**称其为"开源硬件"（但加了 "for now"）
-- 记录社区三个未获回复的 issue（#175 STEP / #173 打印源文件 / #174 电源板原理图）
+- Officially released on 2026-08-27, announcing some specifications; reverse engineering results with this repository**item by item comparison**
+- Mutual confirmation: RK3566 / NP-F550 / 8×8 ToF / Width 140mm All aligned
+- Official supplement: RAM 1GB + 32GB eMMC (**It is the SKU of Radxa Zero 3W, which reversely supports the main control judgment.**; There is no supporting evidence in the source code, it is recommended to reproduce 2G/16G),
+  NPU 0.8 TOPS, NFC dual antenna
+- Reverse unique: main control model, main bus scheme, all chip addresses and protocols
+- **A contradiction found**: Officially marked 2 IMUs, only 1 is in use in the source code (BMI088 marked dormant)
+- Documenting the official open source position: Pollen explicitly asks the media**No**Call it "open source hardware" (but add "for now")
+- Record three unanswered issues in the community (#175 STEP / #173 Print source file / #174 Power board schematic diagram)
 
-### 第 6 批 · 硬件方案逆向 ⭐
+### Batch 6 · Hardware Solution Reverse ⭐
 
-- 思路：**运行时要驱动真实硬件，就必须写死设备路径、I2C 地址、寄存器偏移、
-  波特率和协议 —— 代码即规格书**
-- 从 `duck-control/src/{model,imu,bus}.rs`、`deploy/*.dts`、`deploy/robotd.toml`、
-  `tof/`、`mediad/` 里逐项挖出完整电控方案
-- 产出：`docs/硬件方案逆向.md`（394 行，完整推导）+ `docs/硬件规格速查.md`（270 行，一页纸速查）
+- Idea:**To drive real hardware at runtime, the device path, I2C address, register offset, and
+  Baud rates and protocols – the code is the specification**
+- from `duck-control/src/{model,imu,bus}.rs`, `deploy/*.dts`, `deploy/robotd.toml`,
+  `tof/`, `mediad/` Digging out the complete electronic control scheme item by item
+- Output:`docs/hardware-teardown.md`(394 lines, complete derivation) + `docs/hardware-specifications.md`(270 lines, quick one page)
 
-### 第 5 批 · 执行器选型
+### Batch 5 · Actuator Selection
 
-- 整理 BAM M6 配置、三项域随机化范围、回差编码器建模
-- 提取 `joints_properties.xml` 里 5 组 BAM 实测标定的原生 PD 参数
-- 产出：`docs/执行器选型.md`
-
----
-
-## 关键发现
-
-1. **整机是 M2 螺丝系统。**
-   Ø2.2 过孔 ×77、Ø4.4 沉头孔 ×28、Ø1.6 攻丝底孔 ×20。
-   Ø2.2 与 Ø4.4 成对出现 = M2 内六角柱头的过孔+沉孔组合。
-   交叉验证：`xl330.stl` 自身是 Ø2.0×4 + Ø1.6×8，与 XL330 的 M2 安装孔一致。
-   结构件过孔约 **146 个**。
-
-2. **是 15 个舵机，不是 14 个。**
-   `xl330` 网格在整机 MJCF 中被引用 **15 次**。14 个进策略动作空间
-   （左腿 5 + 颈头 4 + 右腿 5），第 15 个驱动喙/下颚，走 `passive_*` 连杆。
-   这与官方 README 的 "15 servos" 一致 —— 只数关节列表会漏掉。
-
-3. **头部占整机四分之一重量。**
-   躯干 199g，头部总成 189g，整机 737g。重心很高，
-   这解释了为什么它的行走策略难训。
-
-4. **回差建模是 sim2real 的关键细节。**
-   真实舵机磁编码器在齿轮间隙的**输出侧**，固件位置环闭环在
-   `主关节角 + 回差角` 上；舵机在死区空转时测到的位置不变，PD 误差也不变。
-
-5. **自己造比买贵。**
-   15 个 XL330 按渠道从 $359（ROBOTIS 国际站）到 €629（MyBotShop）不等，
-   即从略低于到远超整机 $399 售价。核价见 BOM.md。
-
-6. **⭐ 主控是市售模块，不是定制载板 —— 此前判断有误。**
-   （2026-08-31 补充：此结论已获 X 上 @tspy 的独立拆解验证）
-   设备树里写死 `compatible = "radxa,zero-3w", "rockchip,rk3566"`，
-   就是市面上能买到的 **Radxa Zero 3W**（Pi Zero 形态，65×30mm，与 STL 吻合）。
-   这直接推翻了「电控是硬墙」的结论。
-
-7. **IMU 挂在 Dynamixel 总线上，不走 I2C。**
-   自制 `imu_to_dxl` v2 板：LSM6DSV16X，总线 ID 200，寄存器 124，12 字节块
-   （陀螺 6 字节 + SFLP 四元数 fp16 6 字节）。和 15 个舵机在**同一次 sync_read**
-   里读回，零额外总线开销，主机不用跑姿态融合。
-
-8. **没有电量计，没有 ADC。**
-   电池电压直接读舵机通过 Dynamixel 报告的自身供电电压。
-   所以 6.6–8.2V 是「带载可用区间」而非电芯量程。复刻时**不需要设计任何电池监测电路**。
+- Clean up BAM M6 configuration, three-term domain randomization range, hysteresis encoder modeling
+- Extraction `joints_properties.xml` 5 sets of BAM measured and calibrated native PD parameters
+- Output:`docs/actuator-selection.md`
 
 ---
 
-## 决策记录
+## Key findings
 
-| 决策 | 结论 | 理由 |
+1. **The whole machine is M2 screw system.**
+   Ø2.2 via hole ×77, Ø4.4 countersunk hole ×28, Ø1.6 tapping bottom hole ×20.
+   Ø2.2 and Ø4.4 appear in pairs = via + counterbore combination of M2 hexagon socket head.
+   Cross-validation:`xl330.stl` It is Ø2.0×4 + Ø1.6×8, consistent with the M2 mounting hole of XL330.
+   Structural component vias approx. **146**.
+
+2. **It’s 15 servos, not 14.**
+   `xl330` The grid is referenced in the overall MJCF **15 times**. 14 strategic action spaces
+   (left leg 5 + neck 4 + right leg 5), 15th drive beak/jaw, go `passive_*` Connecting rod.
+   This is consistent with the official README's "15 servos" - just counting the joint list will miss out.
+
+3. **The head accounts for a quarter of the weight of the entire machine.**
+   The trunk is 199g, the head assembly is 189g, and the whole machine is 737g. The center of gravity is very high,
+   This explains why its walking policy is difficult to train.
+
+4. **Hysteresis modeling is a key detail of sim2real.**
+   Real servo magnetic encoder in gear gap**Output side**, the firmware position loop is closed at
+   `Main joint angle + Backlash angle` Up; the measured position of the servo when idling in the dead zone remains unchanged, and the PD error also remains unchanged.
+
+5. **Making it yourself is more expensive than buying it.**
+   15 XL330 ranging from $359 (ROBOTIS International) to €629 (MyBotShop) by channel,
+   That is, from slightly less than to much more than the $399 price of the whole machine. See BOM.md for verified prices.
+
+6. **⭐ The main control is a commercially available module, not a customized carrier board - the previous judgment was wrong.**
+   (Added on 2026-08-31: This conclusion has been independently disassembled and verified by @tspy on X)
+   Hardcoded in the device tree `compatible = "radxa,zero-3w", "rockchip,rk3566"`,
+   Just what you can buy on the market **Radxa Zero 3W**(Pi Zero form, 65×30mm, consistent with STL).
+   This directly overturns the conclusion that "electronic control is a hard wall".
+
+7. **The IMU is hung on the Dynamixel bus and does not use I2C.**
+   Homemade `imu_to_dxl` v2 board: LSM6DSV16X, bus ID 200, register 124, 12-byte block
+   (gyro 6 bytes + SFLP quaternion fp16 6 bytes). and 15 servos in**The same sync_read**
+   Read back, zero extra bus overhead, the host does not need to run attitude fusion.
+
+8. **No fuel gauge, no ADC.**
+   The battery voltage directly reads the servo's own supply voltage reported through Dynamixel.
+   So 6.6–8.2V is the “available range with load” rather than the battery range. When replication**No need to design any battery monitoring circuit**.
+
+---
+
+## Decision Record
+
+| Decision | Conclusion | Reason |
 |---|---|---|
-| 做 Microduck 还是 Open Duck Mini v2 | **做 Microduck** | 用户明确要 Microduck 本身。Open Duck Mini v2 虽然全套开源（BOM/CAD/STL/装配指南齐全），但那是另一台机器人 |
-| 仓库公开还是私有 | **公开** | 用户选择。CC BY-NC-SA 允许转发，已配好署名、同协议、非商用声明 |
-| 是否把 6 个上游仓库一起打包 | **不打包** | 分析脚本使用 `scripts/fetch_upstream.sh` 获取上游。2026-09-04 曾提供 `print/` STL 副本；2026-09-28 为避免误打已移除，模型下载统一指向 CAD 仓库。训练工程的来源与许可证另见 `software/training/UPSTREAM.md`。 |
-| 许可证 | **双协议** | `scripts/` 原创 → Apache-2.0；`assembly-drawings/` `cad/` 是 CC BY-SA-NC 衍生作品 → 依 ShareAlike 沿用同协议 |
-| 遇到 PCB 这堵墙怎么办 | **机械照抄 + 电控自建** | 100% 复刻不可能。用户表示能自己做 PCB，所以这条路可行 |
+| Microduck or Open Duck Mini v2 | **Make a Microduck** | The user explicitly wants Microduck itself. Open Duck Mini v2 is fully open source (complete with BOM/CAD/STL/assembly guide), but it is another robot |
+| Is the repository public or private? | **Public** | User selection. CC BY-NC-SA allows reposting, and has been equipped with signature, agreement, and non-commercial statement |
+| Whether to package the 6 upstream repositorys together | **Not packed** | Analysis script usage `scripts/fetch_upstream.sh` Get the upstream. 2026-09-04 once provided `print/` STL copy; removed on 2026-09-28 to avoid accidental typing, and model downloads are directed to the CAD repository. Sources and licenses for training projects see also `software/training/UPSTREAM.md`. |
+| License | **Dual Agreement** | `scripts/` Original → Apache-2.0;`assembly-drawings/` `cad/` It is a derivative work of CC BY-SA-NC → Use the same license under ShareAlike |
+| What to do when encountering the PCB wall? | **Mechanical copying + self-built electronic control** | 100% impossible to reproduce. Users said that they can make PCB by themselves, so this path is feasible. |
 
 ---
 
-## 早期待办存档（以下为历史状态）
+## Early pending archive (the following is the historical status)
 
-### 优先级 高
-- [x] **画 `imu_to_dxl` 板** —— **原理图与 PCB 都已完成**（2026-09-07）。
-      STM32G031F8P6 + LSM6DSV16X + SN74LVC2G241 半双工缓冲；
-      45 × 22 mm 双层板，底层整片 GND，22 个网络全通、DRC 0 违规。
-      **未打样、无实物验证** → [工程与复查结果](hardware/imu_to_dxl/)
-- [ ] **`imu_to_dxl` 打样验证** —— 下单前先跑器件标准化、复核丝印；
-      连接器高度（直插 8 mm vs 躯干内腔）需用 STEP 在装配体里确认
-- [x] ~~**PCB 板框反推**~~ —— **已作废**：官方 KiCad 工程与 Gerber 直接提供精确板框、
-      孔位与连接器开口，无需从 STL 反推
-- [ ] **决定 HAT 板做不做** —— 不要录音/喇叭的话可完全省略，
-      ToF 直接挂 i2c3，电源用现成 UBEC
+### High priority
+- [x] **Painting `imu_to_dxl` Board** —— **Schematic and PCB are complete**(2026-09-07).
+      STM32G031F8P6 + LSM6DSV16X + SN74LVC2G241 Half-duplex buffering;
+      45 × 22 mm Double-layer board, whole bottom layer GND, 22 All networks available, DRC 0 Violation.
+      **No proofing, no physical verification** → [Engineering and review results](hardware/imu_to_dxl/)
+- [ ] **`imu_to_dxl` Proofing verification** —— Before placing an order, run device standardization and review screen printing;
+      Connector height (straight plug 8 mm vs Trunk cavity) required STEP Confirm in assembly
+- [x] ~~**PCB frame reverse push**~~ —— **Canceled**:Official KiCad Engineering and Gerber directly provide accurate frame,
+      Holes and connector openings, no need to STL Backward
+- [ ] **Decide whether to use HAT board or not** ——If you don’t want recording/speaker, you can omit it completely.
+      ToF Hang directly i2c3, Ready-made power supply UBEC
 
-### 优先级 中
-- [x] ~~英文化~~ **已完成**：硬件方案逆向 / 执行器选型 / 紧固件反推 三份全部英文化，
-      加上 README 共 4 份双语。`社区动态.md` 与 `PROGRESS.md` 不翻 ——
-      前者时效性强会过期，后者是内部进度
-- [ ] `硬件规格速查.md` 暂不翻 —— 与 @mishig25 的 3D 解剖 Space 内容重合度高
-- [ ] **STL 可打印性检查** —— 验证 47 个网格是否水密、是否有非流形边，
-      判断能否直接切片
-- [ ] **打印工艺评估** —— 仿真网格无配合公差，需评估哪些孔位要放量、
-      哪些面需要支撑
-- [ ] **走线通道分析** —— 从装配体的内部空腔反推可行走线路径
+### Priority Medium
+- [x] ~~English culture~~ **Completed**：Hardware solution reverse engineering/actuator selection/fastener reverse engineering, all three copies in English,
+      Add README Total 4 bilingual.`community-updates.md` with `PROGRESS.md` Do not turn over ——
+      The former is timely and will expire, while the latter is an internal progress
+- [ ] `hardware-specifications.md` Not turning it over yet - it has a high degree of overlap with the content of @mishig25's 3D Anatomy Space
+- [ ] **STL printability check** —— Verify whether the 47 meshes are watertight and have non-manifold edges,
+      Determine whether it can be sliced directly
+- [ ] **Printing process evaluation** ——The simulation grid has no fit tolerance, and it is necessary to evaluate which holes need to be increased.
+      Which sides need support
+- [ ] **Trace channel analysis** —— Reverse the traversable line path from the internal cavity of the assembly
 
-### 优先级 低
-- [ ] **控制软件方案** —— Rust 运行时绑定 RK3566，评估移植成本
-      vs 用 Python 重写控制循环
-- [ ] **策略重训** —— 换电控后官方 ONNX 失效，需用 `microduck_rl` 重训
-      （需 CUDA GPU，或用 `--hf-jobs` 跑在 HuggingFace 上）
-
----
-
-## 风险与已知局限
-
-1. **仿真 STL ≠ 可打印工程件。** 仿真只保证外形与惯量，不保证配合公差、
-   螺纹孔、热熔螺母座、走线空间。直接打印大概率装不起来。
-2. **紧固件是反推的，不是图纸。** 螺丝长度按孔深推算，是区间不是实测值。
-   打印收缩还会改变实际孔径（FDM 上 Ø2.2 通常偏小 0.1–0.3mm）。
-3. **`imu_to_dxl` 板需自绘。** 全网无公开工程，只能照还原出的协议自己设计。
-   （HAT 板官方已开源，含 Gerber，**不构成阻塞**。）
-4. **官方策略不可迁移。** 换电控后 9 个 ONNX 全部失效，必须重训。
-5. **非商用限制。** 所有几何衍生内容受 CC BY-SA-NC 约束，不得用于商业产品。
+### Priority low
+- [ ] **Control software solution** ——Rust runtime binding RK3566, evaluating porting costs
+      vs use Python Rewrite control loop
+- [ ] **Policy retraining** ——The official ONNX is invalid after replacing the electronic control and needs to be used `microduck_rl` Retraining
+      (required CUDA GPU, Or use `--hf-jobs` running on HuggingFace Up)
 
 ---
 
-## 文件索引
+## Risks and Known Limitations
 
-| 路径 | 内容 |
+1. **Simulation STL ≠ printable engineering parts.** The simulation only guarantees the shape and inertia, but does not guarantee the fit tolerance.
+   Threaded holes, hot melt nut seats, wiring space. If you print it directly, you will most likely not be able to install it.
+2. **Fasteners are reversed, not from the drawing.** The screw length is calculated based on the hole depth, which is a range and not an actual measured value.
+   Print shrinkage also changes the actual aperture diameter (Ø2.2 on FDM is typically 0.1–0.3mm smaller).
+3. **`imu_to_dxl` The board needs to be painted by yourself.** There are no public projects in the entire network, and we can only design them according to the original protocol.
+   (HAT board is officially open source, including Gerber,**Does not constitute blocking**.)
+4. **Official policies cannot be migrated.** After replacing the electronic control, all 9 ONNXs have failed and must be retrained.
+5. **Non-commercial restriction.** All geometry-derived content is subject to CC BY-SA-NC and may not be used in commercial products.
+
+---
+
+## File index
+
+| path | Content |
 |---|---|
-| `README.md` | 项目总览、装配结构、关节参数、可行性分析 |
-| `PROGRESS.md` | 本文档 |
-| `NOTICE.md` | 署名与来源 |
-| `assembly-drawings/` | 7 张装配图 |
-| `cad/`、`print/` | CAD 仓库下载入口；旧 STL 与对照表已移除，历史分析产出可从 Git 历史追溯 |
-| `docs/紧固件反推.md` | M2 螺丝系统、采购量、轴承规格 |
-| `docs/执行器选型.md` | XL330 参数、BAM M6、5 组标定 PD、回差建模 |
-| `docs/硬件规格速查.md` | 一页纸硬件规格表 |
-| `docs/硬件方案逆向.md` | 电控方案完整推导与证据 |
-| `docs/社区动态.md` | X / GitHub 情报、外部验证、噪音与风险 |
-| `docs/hole_analysis.json` | 孔扫描原始数据 |
-| `scripts/` | 拉上游 / 渲染 / 导出 CAD / 扫孔，4 个脚本 |
+| `README.md` | Project overview, assembly structure, joint parameters, feasibility analysis |
+| `PROGRESS.md` | This document |
+| `NOTICE.md` | Signature and Source |
+| `assembly-drawings/` | 7 assembly drawings |
+| `cad/`, `print/` | CAD repository download entrance; old STL and comparison table have been removed, historical analysis output can be traced from Git history |
+| `docs/fastener-reconstruction.md` | M2 screw system, purchase quantity, bearing specifications |
+| `docs/actuator-selection.md` | XL330 parameters, BAM M6, 5 groups of calibration PD, hysteresis modeling |
+| `docs/hardware-specifications.md` | One-page hardware specification sheet |
+| `docs/hardware-teardown.md` | Complete derivation and evidence of electronic control scheme |
+| `docs/community-updates.md` | X/GitHub Intelligence, External Validation, Noise and Risk |
+| `docs/hole_analysis.json` | Hole scan raw data |
+| `scripts/` | Pull upstream / render / export CAD / scan holes, 4 scripts |

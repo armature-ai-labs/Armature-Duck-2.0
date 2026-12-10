@@ -1,60 +1,59 @@
-# 文档导航
+# Document Navigation
 
-[返回首页](../README.md) · [English](README.en.md)
+[Return to homepage](../README.md) · [English](README.en.md)
 
-按要做的事找资料。初次装机从「使用与装配」开始，研究推导和旧进展放在后面的归档里。
+Find information based on what you want to do. The initial installation starts with "Use and Assembly", and the research derivation and old progress are placed in the later archives.
 
-## 使用与装配
+## Use and assembly
 
-| 资料 | 内容 |
+| Information | Content |
 |---|---|
-| [首次使用指南](上手指南/README.md) | 烧录、配网、标定、手柄与 PDF 指南 |
-| [CAD 与打印件](https://github.com/fanhao375/microduck-replica-cad) | 飞特 HD-1910 / XL330 对应版本的模型与打印工程 |
-| [BOM 采购清单](../BOM/README.md) | 2026-10-23 飞特版在线预览与 Excel 下载 |
-| [装配视频教程](../README.md#-装配视频教程) | 按部件分集的 B 站视频 |
+| [First time user guide](first-use-guide/README.md) | Programming, Networking, Calibration, Controller and PDF Guide |
+| [CAD and prints](https://github.com/fanhao375/microduck-replica-cad) | Model and printing project for Feetech HD-1910 / XL330 corresponding versions |
+| [BOM purchasing list](../BOM/README.md) | 2026-10-23 Feetech version online preview and Excel download |
 
-## 软件与训练
+## Software and Training
 
-| 资料 | 内容 |
+| Information | Content |
 |---|---|
-| [Studio 网页中控](../software/studio/README.md) | 标定、遥控、设备状态与模型管理 |
-| [镜像构建与发布](../software/image/README.md) | 镜像构建方式与发布说明 |
-| [软件更新与本地语音](软件更新与语音使用说明-20261027.md) | 旧卡一次性引导、网页签名升级/回退、R3坐下与站起来 |
-| [训练平台](../software/training-studio/README.md) | 网页实验管理、评估与模型导出 |
-| [训练工程](../software/training/README.md) | 训练环境与运行方法 |
-| [训练前数据清单](HD-1910训练前数据清单.md) | 几何、舵机、IMU 与实测项 |
-| [软件来源与改动](软件来源与我们的改动.md) | 上游来源和本项目的修改 |
-| [官方更新跟踪](官方更新跟踪.md) | 正式版、开发分支、待合并 PR、摄像头与情绪动作等更新，以及本项目适配建议 |
+| [Studio web control](../software/studio/README.md) | Calibration, remote control, equipment status and model management |
+| [Image construction and release](../software/image/README.md) | Image construction method and release notes |
+| [Software updates and local voice](software-update-and-voice-guide-20261027.md) | One-time boot for old cards, web signature upgrade/rollback, R3 sit down and stand up |
+| [Training platform](../software/training-studio/README.md) | Web page experiment management, evaluation and model export |
+| [Training Project](../software/training/README.md) | Training environment and operating methods |
+| [Pre-training data list](HD-1910-pretraining-data-checklist.md) | Geometry, servo, IMU and measured items |
+| [Software sources and changes](software-origins-and-changes.md) | Upstream sources and modifications to this project |
+| [Official update tracking](upstream-update-tracker.md) | Official version, development branch, PR to be merged, camera and emotional actions, etc. updates, as well as adaptation suggestions for this project |
 
-## 工具
+## Tools
 
-[工具导航](../tools/README.md)：按烧卡、串口调试、资料和分析查找软件下载及使用说明。
+[Tool Navigation](../tools/README.md): Press Burn Card, Serial Port Debugging, Data and Analysis to find software download and usage instructions.
 
-- [Rufus 便携版与烧卡说明](../tools/rufus/README.md) · [飞特 FD、驱动与串口助手](../tools/飞特/README.md) · [飞特官方手册与 SDK](飞特资料/README.md)
-- [网页舵机调试台](../tools/servo-web/README.md) · [HD1910M 测试工具](../tools/FeeTech_HD1910M_Servo/README.md) · [STS3215 测试工具](../tools/sts3215Servo_testtool/README.md)
-- [IMU 协议检查](../tools/imu200/imu200.py) · [步态分析](../tools/gait-analysis/README.md) · [主板分析脚本](../tools/radxa/onboard-analysis/README.md)
+- [Rufus portable version and card burning instructions](../tools/rufus/README.md) · [Feetech FD, driver and serial port assistant](../tools/feetech/README.md) · [Feetech official manual and SDK](feetech-reference/README.md)
+- [Web page servo debugging bench](../tools/servo-web/README.md) · [HD1910M test tool](../tools/FeeTech_HD1910M_Servo/README.md) · [STS3215 test tool](../tools/sts3215Servo_testtool/README.md)
+- [IMU protocol check](../tools/imu200/imu200.py) · [Gait Analysis](../tools/gait-analysis/README.md) · [Motherboard analysis script](../tools/radxa/onboard-analysis/README.md)
 
-## 电气与排障
+## Electrical and Troubleshooting
 
-| 资料 | 内容 |
+| Information | Content |
 |---|---|
-| [电路板工程](../hardware/README.md) · [IMU 固件](../hardware/imu_to_dxl/README.md) | 工程文件、接线与固件验证范围 |
-| [硬件入门](硬件入门.md) · [规格速查](硬件规格速查.md) | 各模块作用与参数 |
-| [踩坑记录](../踩坑记录.md) | 现象、原因与解决方法 |
-| [调试记录](../调试记录.md) · [构建日志](../构建日志.md) | 实机调试和机械装配过程 |
+| [Circuit Board Engineering](../hardware/README.md) · [IMU firmware](../hardware/imu_to_dxl/README.md) | Project Documentation, Wiring and Firmware Verification Scope |
+| [Getting Started with Hardware](hardware-getting-started.md) · [Quick Specification Check](hardware-specifications.md) | Functions and parameters of each module |
+| [Trampling on pit records](../TROUBLESHOOTING.md) | Phenomenon, causes and solutions |
+| [Debug log](../DEBUG-LOG.md) · [Build log](../BUILD-LOG.md) | Real machine debugging and mechanical assembly process |
 
-## 深入研究与归档
+## In-depth research and archiving
 
-早期分析和采购记录保留原日期、方案及验证范围，装机时优先看当前指南与 BOM。
+Keep the original date, plan and verification scope for early analysis and procurement records, and give priority to the current guide and BOM during installation.
 
-| 资料 | 内容 |
+| Information | Content |
 |---|---|
-| [历史更新](历史更新.md) | 从首页移出的逐日更新 |
-| [社区贡献与鸭友项目](社区贡献.md) | 贡献者署名、合并记录与社区项目 |
-| [项目研究归档](项目研究归档.md) | 爆炸图、装配结构、关节参数、早期可行性与重现命令 |
-| [硬件方案逆向](硬件方案逆向.md) | 电控推导及证据出处 |
-| [执行器选型](执行器选型.md) · [紧固件反推](紧固件反推.md) | 舵机比较与孔位分析 |
-| [电控采购分析](电控采购清单.md) · [机械采购分析](机械采购清单.md) | 早期选型、采购与成本记录 |
-| [不打 HAT 的方案](不打HAT.md) | 替代方案与接线说明 |
-| [生态导航](生态导航.md) · [社区动态](社区动态.md) | 上游资源、模型和社区信息 |
-| [许可与署名](../NOTICE.md) · [模型使用条款](../software/image/overlay/usr/share/doc/microduck/模型说明.txt) | 各部分来源和使用范围 |
+| [Historical update](update-history.md) | Daily updates moved from the homepage |
+| [Community Contribution and Duck Friends Project](community-contributions.md) | Contributor Attribution, Merger Records and Community Projects |
+| [Project Research Archive](project-research-archive.md) | Exploded views, assembly structures, joint parameters, early feasibility and reproduction commands |
+| [Hardware Solution Reverse](hardware-teardown.md) | Electronic control derivation and evidence sources |
+| [Actuator selection](actuator-selection.md) · [Fastener pushback](fastener-reconstruction.md) | Servo comparison and hole location analysis |
+| [Electronic control procurement analysis](electronics-shopping-list.md) · [Machinery Procurement Analysis](mechanical-shopping-list.md) | Early selection, procurement and cost recording |
+| [Solution without HAT](hatless-build.md) | Alternatives and Wiring Instructions |
+| [Ecological Navigation](ecosystem.md) · [Community updates](community-updates.md) | Upstream resources, models and community information |
+| [License and Attribution](../NOTICE.md) · [Model Terms of Use](../software/image/overlay/usr/share/doc/microduck/model-notes.txt) | Source and scope of use of each part |

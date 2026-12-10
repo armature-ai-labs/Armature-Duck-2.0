@@ -6,7 +6,7 @@ Example: python Tools/imu_probe.py --port COM6 --seconds 30 --csv Build/imu.csv
 Use a USB single-wire half-duplex bus adapter; the log UART is a different port.
 No torque, position, Flash, baud, or other write instructions are sent.
 
-Register layout (firmware control table, per 总线协议.md):
+Register layout (firmware control table, per bus-protocol.md):
   0..9     identity (ver major/minor, endian, model 0x4D44, ID 200, baud, level)
   56..70   15-byte fast block: gyro i16 x3 + SFLP quat x/y/z fp16 + counter +
            status bits + reserved(0)

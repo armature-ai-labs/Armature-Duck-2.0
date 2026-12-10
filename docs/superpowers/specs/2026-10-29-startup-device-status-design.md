@@ -64,10 +64,10 @@ The servo page lists responding/missing/unknown per ID and uses nullable raw
 feedback without treating it as calibrated angles. Existing controls stay gated
 by posture and native motion checks. No active serial fallback is added.
 
-Startup errors naming IMU/host IMU must read `等待 IMU 数据` and show the configured
+Startup errors naming IMU/host IMU must read `Waiting IMU Data` and show the configured
 source when available, rather than guessing servo power is off. The onboarding
 header, commit readiness and tuning phase labels must not contradict this. Generic
-bus waits say `等待总线设备响应`, with raw error retained. No password or model changes.
+bus waits say `Waiting for response from bus device`, with raw error retained. No password or model changes.
 
 ## Verification and delivery
 

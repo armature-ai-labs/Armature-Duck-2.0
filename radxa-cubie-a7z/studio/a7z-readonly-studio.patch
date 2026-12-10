@@ -40,8 +40,8 @@
      if phase in STARTING_PHASES:
          return "ok", f"主程序还在启动阶段（{phase}），没发过目标"
 +    if mode == "read_only":
-+        return (("ok", "只读主控，禁止电机写入") if readonly_ready(bus)
-+                else ("refuse", "只读主控暂无完整新鲜反馈，稍后重试"))
++        return (("ok", "Read-only master, prohibit motor writing") if readonly_ready(bus)
++                else ("refuse", "There is no complete fresh feedback from the read-only master, please try again later."))
      if mode == "commissioning":
          return "ok", "标定模式"
      if mode != "motion" or phase != "control":
@@ -51,8 +51,8 @@
      start = exec_start(op)
 +    if "--read-only" in start:
 +        if strict:
-+            raise Stop(EXIT_STATE, "read_only", "当前为只读主控；请先在舵机页校准，运动许可和 IMU 确认需另行完成")
-+        return "read_only", "只读主控，尚未开放运动"
++            raise Stop(EXIT_STATE, "read_only", "It is currently a read-only master; please calibrate, move permission and IMU Confirmation needs to be completed separately")
++        return "read_only", "Read-only master, not yet open for movement"
      if "--commissioning" in start:
          if strict:
              raise Stop(EXIT_STATE, "foreign_commissioning",
@@ -71,7 +71,7 @@
          # 起来了 = 运动模式 control，或者标定模式的实时快照（ready / moving / read_error / stop_unconfirmed / power_pending）
 +        if readonly_ready(bus):
 +            hold_stop(op)
-+            return op.finish(EXIT_OK, "soft", "交还好了：已恢复只读主控，未开启运动或手柄服务",
++            return op.finish(EXIT_OK, "soft", "Handed back: Read-only master control has been restored, motion or controller services have not been enabled.",
 +                             {"mode": "read_only", "motor_writes_blocked": True})
          if robotd_up(bus) and startup_step4(op) == "success":
              pads_start(op)
@@ -83,7 +83,7 @@
 +        if verb in ("calib-commit", "imu-recalibrate", "robotd-update", "bus-give-back") and "--read-only" in exec_start(op):
 +            prohibited = verb in ("calib-commit", "imu-recalibrate", "robotd-update")
 +            if prohibited or (verb == "bus-give-back" and "marker" in args):
-+                raise Stop(EXIT_STATE, "read_only", "只读主控阶段只开放舵机页手动校准；不会自动切运动模式或接手保持")
++                raise Stop(EXIT_STATE, "read_only", "In the read-only master control stage, only manual calibration of the servo page is enabled; it will not automatically switch to motion mode or take over and hold.")
          if verb in ('bus-take','bus-give-back','calib-commit') or (verb=='imu-recalibrate' and args.get('action')!='status'):
              native_update_conflict(op)
          if verb == "bus-take":
@@ -109,7 +109,7 @@
  | 连接    | 只做什么                                                      |
  | stream  | robot.subscribe {"hz":10}。有人在看才开，最后一个人走了 10 秒后才关 |
 -| poll    | hello（一次）、health 2 s、busStatus 1 s（卸力确认时 10 Hz）、policies 2 s、calibration-status（连上时、phase 变成 control 时各一次，只认这次 hello 之后的） |
-+| poll    | hello（一次）、health 2 s、busStatus 10 Hz（各运行模式保持一致）、policies 2 s、calibration-status（连上时、phase 变成 control 时各一次，只认这次 hello 之后的） |
++| poll    | hello(once), health 2 s, busStatus 10 Hz(Consistent across operating modes), policies 2 s, calibration-status(When connected, phase become control Every time comes once, only recognize this time hello After) |
  | cmd     | 运动命令（S1b 才用）                                           |
  | 卸力    | 只发 robot.relax；每次新开一条连接（不留长连接）                   |
  | 启动步骤 | robot.startupSubscribe：这次 hello 的四步没全成功时开，全成功 / 有一步失败就关（startup.py） |
@@ -120,7 +120,7 @@
 -                       loop.create_task(self._supervise("configd 轮询", self._configd_loop), name="configd-poll"),
                         loop.create_task(self._supervise("启动步骤订阅", lambda: startup_loop(self)), name="robotd-startup")]
 +        if self.cfg.addr != "none":
-+            self._tasks.append(loop.create_task(self._supervise("configd 轮询", self._configd_loop), name="configd-poll"))
++            self._tasks.append(loop.create_task(self._supervise("configd Polling", self._configd_loop), name="configd-poll"))
  
      async def stop(self):
          # 正在路上的卸力先让它发完（最多等 1 秒），别在关 Studio 时把它掐掉
@@ -130,7 +130,7 @@
 -                    # 标定模式 10 Hz：IMU 页的实时读数、站着校准都从 last_sample 拿（标定模式没有 robot.state）
 -                    every = 0.1 if (self.bus.value or {}).get("mode") == "commissioning" else 1.0
 -                    bus, asked = await self._ask("bus", "robot.busStatus", every=every)
-+                    # 显示回读 500 ms 后过期；各模式和首次连接都以 10 Hz 更新，避免轮询间隙闪成未知。
++                    # Display readback 500 ms expires later; all modes and first connections end with 10 Hz Update to avoid polling gaps flashing into unknown.
 +                    bus, asked = await self._ask("bus", "robot.busStatus", every=0.1)
                      if bus is not None:
                          self.bus.set(bus)
@@ -164,7 +164,7 @@
      return {
          "t": "servo", "state": state, "error": error, "sim": sim, "source": "robotd",
 -        "port": "主程序", "online": sum(1 for r in rows if r["fresh"]), "total": len(IDS),
-+        "port": "主程序", "online": (None if sampled is not None and not any(r["fresh"] for r in rows) else sum(1 for r in rows if r["fresh"])), "total": len(IDS),
++        "port": "Main program", "online": (None if sampled is not None and not any(r["fresh"] for r in rows) else sum(1 for r in rows if r["fresh"])), "total": len(IDS),
          "hz": None, "avg_volts": avg_v, "battery_pct": battery_percent(avg_v), "drop_rate": None, "bus": None,
          "holding": sum(1 for r in rows if r["torque"] == 1), "all_off": False, "latched": False,
          "relaxing": False, "last_relax": None, "rows": rows,
@@ -287,7 +287,7 @@
    const postureText = st ? ({ starting: st.start_wait?.text || (st.starting_long ? '一直报启动中' : '启动中'), absent: '主程序没在跑', homing: '在站起来',
      servo_session: '调舵机中' }[st.posture] || WAS[st.posture] || '状态不明') : null;
    const modeText = !st ? '连接中'
-+    : st.mode === 'read_only' ? '只读主控 · 可进入舵机页校准'
++    : st.mode === 'read_only' ? 'Read-only master · You can enter the servo page calibration'
      : st.mode === 'commissioning' ? (st.posture === 'commissioning' ? '标定模式' : `标定模式 · ${postureText}`)
      : st.mode === 'motion' && st.posture !== 'absent' && st.posture !== 'servo_session' ? `运动模式 · ${postureText}`
      : postureText;
@@ -295,7 +295,7 @@
              : `已经 ${st.starting_s} 秒了。主程序可能其实起来了、只是状态没更新（旧版主程序的毛病），也可能卡在启动：去日志页看主程序最后说了什么。` };
        }
        return { h: '主程序正在启动', sub: st.start_error ? `卡在：${st.start_error}` : '通常 10 秒内完成。' };
-+    case 'read_only': return { h: '只读主控', sub: '舵机页可手动校准。主控保持只读，尚未开放站立、走路或翻滚。' };
++    case 'read_only': return { h: 'Read-only master', sub: 'The servo page can be calibrated manually. The master remains read-only and is not yet available for standing, walking or rolling..' };
      case 'commissioning': return { h: '标定模式', sub: '出厂第一次：先粗校 IMU、再一键中位，第 3 步写进主程序会自动切到运动模式。' };
      case 'limp': return { h: `${name}软着`, sub: '双手托起它，往下滑到「遥控」点「站起来」（或者按手柄 +）。' };
      case 'homing': return { h: '正在站起来…', sub: '扶着它，别松手。' };
@@ -304,7 +304,7 @@
        <span class="label">舵机</span>
        <span class="num" style="display:flex;align-items:baseline;gap:4px"><span class="big">${s.online ?? '—'}</span><span class="unit">/ ${s.total ?? 15}</span></span>
 -      <span class="small">${s.hottest ? `最热 ${Math.round(s.hottest.c)} °C · ${s.hottest.name}` : '—'}</span>
-+      <span class="small">${s.read_error ? '同步读取异常' : s.online == null ? '等待有效回读' : s.hottest ? `最热 ${Math.round(s.hottest.c)} °C · ${s.hottest.name}` : '—'}</span>
++      <span class="small">${s.read_error ? 'Synchronous read exception' : s.online == null ? 'Waiting for valid readback' : s.hottest ? `hottest ${Math.round(s.hottest.c)} °C · ${s.hottest.name}` : '—'}</span>
      </div>
      <a href="#/imu">
        <span class="label">IMU</span>
@@ -326,10 +326,10 @@
          self.assertLess(self.rd.bus.age(), 1.5)
          n_bus = len([m for _, m in self.fake.calls if m == "robot.busStatus"])
 -        self.assertLess(n_bus, 6, "出错的那项不能让循环 20 Hz 空转")
-+        self.assertGreaterEqual(n_bus, 15, "health 失败不能阻断 10 Hz 总线状态刷新")
-+        self.assertLess(n_bus, 30, "出错的那项不能让循环 20 Hz 空转")
++        self.assertGreaterEqual(n_bus, 15, "health Failure cannot be blocked 10 Hz Bus status refresh")
++        self.assertLess(n_bus, 30, "The item in error cannot be looped 20 Hz Idling")
 +        n_health = sum(m == "robot.health" for _, m in self.fake.calls)
-+        self.assertLessEqual(n_health, 3, "失败的 health 查询仍须退避")
++        self.assertLessEqual(n_health, 3, "failed health Query still needs to be backed off")
  
      async def test_relax_is_not_blocked_by_a_slow_poll(self):
          self.fake.delays["robot.busStatus"] = 10.0                   # poll 连接上挂一个 10 秒不回的请求

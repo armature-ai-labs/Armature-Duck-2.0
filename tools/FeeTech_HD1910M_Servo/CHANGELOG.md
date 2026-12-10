@@ -1,99 +1,99 @@
-# 更新日志（CHANGELOG）
+# CHANGELOG
 
-本文件记录 HD1910M 舵机测试工具的所有重要变更。
+This document documents all important changes to the HD1910M servo test tool.
 
 ## [0.2.0] - 2026-10-03
 
-作者：漂移菌
+Author: Drift Bacteria
 
-本次更新的主线：**补齐与飞特 FD 调试软件对标的"零位校准"和"活动区间限制"能力**，
-并在 microduck 实机（15 颗 HD-1910，固件 3.46）上完成全量验证。
+The main line of this update:**Complete the "zero calibration" and "activity range limit" capabilities of the Feetech FD debugging software.**,
+And completed full verification on a real microduck machine (15 HD-1910, firmware 3.46).
 
-### 新增功能
+### New features
 
-#### 1. 零位校准 `zero`（0x0B 位置校准指令）—— 核心新增
+#### 1. Zero calibration `zero`(0x0B position calibration command) - new core
 
-等同飞特 FD 调试软件的"设置零位/中位校准"按钮：把舵机**当前机械位置**标定为指定读数
-（默认中位 2048），舵机自动计算并修改 31 号位置偏移寄存器。
+Equivalent to the "Set zero/neutral calibration" button of the Feetech FD debugging software: turn the servo**Current mechanical position**Calibrated to specified reading
+(default center position 2048), the servo automatically calculates and modifies the position offset register No. 31.
 
-> 为什么不能用老办法：HD-1910（HLS 系固件 ≥3.43）**不支持**"扭矩开关写 128"的中位校准
-> （写了回"成功"但偏移寄存器不变）。0x0B 是本机型唯一正确的校准指令。
+> Why can’t we use the old method: HD-1910 (HLS system firmware ≥3.43)**Not supported**Neutral Calibration of "Torque Switch Write 128"
+> (Write back "success" but the offset register remains unchanged). 0x0B is the only correct calibration command for this model.
 
-使用方法（装机时逐颗操作）：
-
-```bash
-feetech-HD1910M-tester torque off      # 1. 松轴
-# 2. 用手把关节摆到机械零位并扶住（中间别等待，重力会压偏）
-feetech-HD1910M-tester zero            # 3. 校准：当前位置 → 2048，自动掉电保存
-feetech-HD1910M-tester torque on       # 4. 恢复扭矩
-feetech-HD1910M-tester zero --to 1024  # 也可以标定为任意读数（0~4095）
-```
-
-命令内部流程：读校准前位置 → 解锁 EPROM → 发 0x0B → 重新上锁 → 延时 →
-**回读"当前位置 + 位置偏移"双重确认**（偏差 >4 个单位即报错）。
-因为飞特对不支持的操作也可能回"成功"，一切以回读为准。
-
-#### 2. 重启命令 `reboot`（0x08）
-
-等效断电重上电：SRAM 从 EPROM 重新加载。用于**不物理断电**验证 EPROM 写入是否落盘
-（robotd 更换舵机流程用的也是这条指令）。
+How to use (operate one by one during installation):
 
 ```bash
-feetech-HD1910M-tester reboot          # 重启后等约 1 秒再通信
+feetech-HD1910M-tester torque off      # 1. loose shaft
+# 2. Move the joint to the mechanical zero position with your hands and hold it (don’t wait in the middle, gravity will bias it))
+feetech-HD1910M-tester zero            # 3. Calibration: current position → 2048, Automatically save after power off
+feetech-HD1910M-tester torque on       # 4. Restoring torque
+feetech-HD1910M-tester zero --to 1024  # Can also be calibrated to any reading(0~4095)
 ```
 
-验证 EPROM 落盘的技巧：先写一个 SRAM 标记值（如 `torque-limit 300`）→ `reboot` →
-读回发现恢复为EPROM/上电默认值（1000），即证明重启真实发生，此时 EPROM 项读回什么就是什么。
+Internal command flow: read pre-calibration position → unlock EPROM → send 0x0B → re-lock → delay →
+**Read back "current position + position offset" double confirmation**(An error will be reported if the deviation is >4 units).
+Because Feetech may return "success" to unsupported operations, everything is subject to readback.
 
-#### 3. 协议层新增指令
+#### 2. Restart command `reboot`(0x08)
 
-`Instruction::Reboot = 0x08`、`Instruction::ResetTurns = 0x0A`（多圈圈数重置）、
-`Instruction::Calibrate = 0x0B`，附组包单元测试。
-
-### 功能增强
-
-#### `limits` 活动区间限制（9/11 号最小/最大角度）
-
-- 新增 `--deg`：直接按角度输入，如 `limits 90 270 --deg --save`（0~360° 对应 0~4095）
-- 新增交叉校验：`min >= max` 直接拒绝；多圈模式的 `0 0` 特判放行
-  （原来会被 max-angle 名义下限 1 误拒）
-- `--save` 改为**一次解锁/上锁写两个寄存器**（EPROM 往返减半），
-  且任何一步失败都保证重新上锁
-- 写入后**回读确认**并按角度显示
+Equivalent to power off and on again: SRAM is reloaded from EPROM. used for**No physical power outage**Verify whether the EPROM write is written to disk
+(robotd also uses this command to replace the servo).
 
 ```bash
-feetech-HD1910M-tester limits 1024 3072 --save   # 原始值：中位 ±90°
-feetech-HD1910M-tester limits 90 270 --deg       # 角度值：只改内存，调试用
+feetech-HD1910M-tester reboot          # Wait for appointment after restarting 1 Communicate again in seconds
 ```
 
-### 修复
+Tips for verifying EPROM placement: first write a SRAM tag value (such as `torque-limit 300`)→ `reboot` →
+Read back and find that it returns to the EPROM/power-on default value (1000), which proves that the restart actually occurs. At this time, whatever the EPROM item is read back is what it is.
 
-- **`set --defer` 异步写之前跳过范围校验**：越界值会被直接编码发出。现在所有写入路径
-  （`write_reg` / `sync_write` / `set --defer`）统一走 `Register::check_value()`。
+#### 3. New instructions added to the protocol layer
 
-### 内部改进
+`Instruction::Reboot = 0x08`, `Instruction::ResetTurns = 0x0A`(Multiple lap number reset),
+`Instruction::Calibrate = 0x0B`, attached package unit test.
 
-- `Register::check_value()`：范围校验从三处重复代码收敛为一处
-- `ServoError::Malformed` 改为携带 `String`，可报告动态错误信息
-- 简化 `pid` 命令中的冗余分支
-- 新增单元测试：0x0B 组包、check_value 边界（共 8 个测试全过）
+### Function enhancement
 
-### 实机验证记录（microduck，15 颗 HD-1910，固件 3.46）
+#### `limits` Activity range limit (minimum/maximum angle No. 9/11)
 
-- **0x0B 校准实测**：位置 2958（+80°）→ 校准后精确 2048，偏移寄存器自动写入 910
-  （= 2958−2048，实测确认偏移语义为"反馈值 = 原始值 − 偏移量"），掉电保存
-- **0x08 重启实测可用**（项目文档"台架待验"事项可以划掉）
-- **15 颗全量验收**：ID 表（10-14/20-24/30-34）、固件 3.46、字节序 0、波特率 1M、
-  应答级别 1、模式 4、电压窗口 4.0~10.0V、卸载条件 13（电压+过热+过流）全部达标；
-  各关节读数与站姿目标偏差 ≤4 个单位
+- New `--deg`: Input directly by angle, such as `limits 90 270 --deg --save`(0~360° corresponds to 0~4095)
+- Added cross-check:`min >= max` Direct rejection; multi-turn mode `0 0` Special release
+  (originally will be mistakenly rejected by the nominal lower limit of max-angle 1)
+- `--save` Change to**Write two registers for unlocking/locking at one time**(EPROM round trip halved),
+  And if any step fails, re-locking is guaranteed.
+- After writing**Read back confirmation**And display by angle
+
+```bash
+feetech-HD1910M-tester limits 1024 3072 --save   # Original value: median ±90°
+feetech-HD1910M-tester limits 90 270 --deg       # Angle value: only change the memory, for debugging
+```
+
+### Repair
+
+- **`set --defer` Skip range check before asynchronous write**: Out-of-bounds values will be directly encoded and sent out. Now all write paths
+  (`write_reg` / `sync_write` / `set --defer`) go together `Register::check_value()`.
+
+### Internal improvements
+
+- `Register::check_value()`: The range check converges from three repeated codes to one
+- `ServoError::Malformed` Carry instead `String`, can report dynamic error information
+- Simplify `pid` Redundant branch in command
+- New unit tests: 0x0B group package, check_value boundary (a total of 8 tests passed)
+
+### Real machine verification record (microduck, 15 HD-1910, firmware 3.46)
+
+- **0x0B Calibration actual measurement**: Position 2958 (+80°) → accurate to 2048 after calibration, the offset register is automatically written to 910
+  (= 2958−2048, actual measurement confirms that the offset semantics is "feedback value = original value − offset"), saved after power off
+- **0x08 Restart actual measurement available**(The item "Bench to be verified" in the project document can be crossed out)
+- **15 pieces fully accepted**:ID table (10-14/20-24/30-34), firmware 3.46, byte order 0, baud rate 1M,
+  Response level 1, mode 4, voltage window 4.0~10.0V, unloading condition 13 (voltage + overheating + overcurrent) all meet the standards;
+  The deviation between each joint reading and the stance target is ≤4 units
 
 ---
 
-## [0.1.0] - 初始版本
+## [0.1.0] - Initial version
 
-- FT-SCS 协议完整实现：PING / READ / WRITE / REG WRITE / ACTION / SYNC WRITE / 恢复出厂
-- 覆盖官方 HLS_2 内存表全部寄存器的 `dump` / `get` / `set`（支持键名/十进制/十六进制地址）
-- `scan` 总线扫描、`monitor` 实时监控（位置/速度/负载/电压/温度/电流）
-- `goto` / `angle` / `swing` 运动控制，`torque` / `torque-limit` / `goal-current` 力控
-- 三环 PID 调参（`pid`）、保护参数（`protect`）、ID/波特率设置（`set-id` / `set-baud`）
-- EPROM 锁存机制（`lock` / `--save`）：解锁→写入→上锁，保护 EPROM 寿命
+- Complete implementation of FT-SCS protocol: PING / READ / WRITE / REG WRITE / ACTION / SYNC WRITE / Factory reset
+- Cover all registers of the official HLS_2 memory table `dump` / `get` / `set`(Supports key name/decimal/hexadecimal address)
+- `scan` Bus scan,`monitor` Real-time monitoring (position/speed/load/voltage/temperature/current)
+- `goto` / `angle` / `swing` Motion Control,`torque` / `torque-limit` / `goal-current` Force control
+- Three-loop PID parameter adjustment (`pid`), protection parameters (`protect`), ID/Baud rate setting (`set-id` / `set-baud`)
+- EPROM latch mechanism (`lock` / `--save`): unlock → write → lock, protect EPROM life

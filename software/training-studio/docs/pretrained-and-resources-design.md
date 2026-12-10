@@ -1,24 +1,24 @@
-# 预训练模型目录与执行端资源 · 2026-10-23
+# Pre-training model directory and execution-side resources · 2026-10-23
 
-用户要求把 kissqy 已训练模型加入动作实验室，并核对官方 V8；训练详情需要显示 GPU 型号、温度、显存、CPU 与内存，以及训练进度。沿用已确定的独立动作实验室和中控风格，拆成两个可独立验收的改动。
+The user requests to add the kissqy trained model to the action lab and check the official V8; the training details need to show the GPU model, temperature, video memory, CPU and memory, and training progress. Following the established independent action laboratory and central control styles, it is split into two changes that can be independently accepted.
 
-## 预训练模型
+## Pre-trained model
 
-动作实验室内区分训练配方与预训练模型。配方创建新实验；模型条目展示已有权重的来源、版本、硬件、用途、格式、获取地址和验证范围。通过来源与关键词筛选，详情解释当前能力。界面不将外部权重伪装成本机已完成实验。
+Distinguish between training recipes and pre-trained models in Action Lab. The recipe creates a new experiment; the model entry displays the already weighted source, version, hardware, purpose, format, acquisition address, and verification scope. Filter by sources and keywords to explain current capabilities in detail. The interface does not disguise external weights as the native machine has completed the experiment.
 
-官方来源固定为 `pollen-robotics/microduck-policies` V8（`665ae4eb20bfe13bca1ef4ea6d4bb6b4a096e448`），manifest 明确 XL330、61 输入、14 输出、50 Hz。kissqy 固定为 `525a215a19397767a073b782f57e97cf53683761` 的 V167 发布清单，HD1910，包含源码中可见的 ONNX 与发布包内权重。模型获取链接指向原发布方，保留署名、版本与许可信息，不重新分发受个人非商业许可约束的模型。
+The official source is fixed as `pollen-robotics/microduck-policies` V8(`665ae4eb20bfe13bca1ef4ea6d4bb6b4a096e448`), the manifest specifies XL330, 61 inputs, 14 outputs, 50 Hz. kissqy is fixed as `525a215a19397767a073b782f57e97cf53683761` The V167 release manifest, HD1910, contains ONNX visible in the source code and weights in the release package. The model acquisition link points to the original publisher, retains the attribution, version and license information, and does not redistribute models subject to personal non-commercial licenses.
 
-当前接入是可浏览和获取的现成模型目录。ONNX 没有完整 PPO 优化器和训练检查点，不能沿用现有“继续训练”；单纯 61→14 也不证明命令、HOME、舵机动力学兼容。页面明确本地评估/续训未接入，不改写当前机器人策略。增加收录只需要扩展服务端清单。
+The current access is to a directory of ready-made models that can be browsed and retrieved. ONNX does not have a complete PPO optimizer and training checkpoint, and the existing "continue training" cannot be used; simply 61→14 does not prove that commands, HOME, and servo dynamics are compatible. The page makes it clear that local assessment/continuation training is not connected and the current robot policy will not be rewritten. To add inclusion, you only need to expand the server list.
 
-## 当前执行端资源
+## Current execution end resources
 
-训练详情增加资源面板，通过独立只读 `/api/resources` 获取。后台懒启动、约每 3 秒缓存系统读数，GPU 探测有超时，不占训练锁，也不影响原 `/api/state` 的轮询。GPU 支持多卡，展示型号、负载、温度及显存；CPU 展示型号、核心、利用率、可读取的温度；内存展示已用/总量。轮次与吞吐量继续来自实际训练日志。
+Add resource panel to training details, through independent read-only `/api/resources` Get. Lazy startup in the background, cached system readings approximately every 3 seconds, GPU detection has a timeout, does not occupy training locks, and does not affect the original `/api/state` Polling. GPU supports multiple cards and displays model, load, temperature and video memory; CPU displays model, core, utilization and readable temperature; memory displays used/total amount. Epochs and throughput continue to come from actual training logs.
 
-这些是执行端当前整体读数。WSL CPU/内存是子系统可见范围，GPU 包含其他进程；查看已结束实验也不能当作历史占用。缺失温度或不支持的驱动字段返回 null 和原因，初次采样及连接中断分别显示采样中、数据过期，不伪造零占用。演示环境不生成虚构硬件读数。
+These are the current overall readings on the execution side. WSL CPU/memory is the visible range of the subsystem, and the GPU includes other processes; viewing completed experiments cannot be regarded as historical occupation. Missing temperature or unsupported driver fields return null and reason. Initial sampling and connection interruption show sampling in progress and data expired respectively, and zero occupancy is not forged. The demo environment does not generate fictitious hardware readings.
 
-## 实施与验收
+## Implementation and Acceptance
 
-1. 新增 `training_studio/pretrained.py` 与受版本控制的模型清单；测试唯一 ID、固定来源、HTTPS、格式/硬件、不可续训和返回副本。接入 `state.pretrained_models`。
-2. 新增 `training_studio/resources.py` 和 API；先测 CSV 空值/多卡、CPU 差分、内存、温度不可用、超时与缓存/关闭，再实现探测器。实读本机 WSL 的 NVIDIA 状态。
-3. 新增 `web/pretrained.js`、`web/resources.js`，更新动作库和 RunView；测试查询与格式化逻辑，在桌面及 390/320 宽度验收来源筛选、详情、外链、空值、断线与资源显示。
-4. 独立审查、Python/Node 回归与浏览器测试通过后合入现用分支。只有原服务无活动任务时重启，保留所有实验。不触发训练、模型部署或付费云操作。
+1. New `training_studio/pretrained.py` With versioned model manifest; testing unique IDs, fixed origins, HTTPS, format/hardware, non-renewable, and return replicas. Access `state.pretrained_models`.
+2. New `training_studio/resources.py` and API; first test CSV null value/multiple cards, CPU differential, memory, temperature unavailability, timeout and cache/close, and then implement the detector. Real read of NVIDIA status of native WSL.
+3. New `web/pretrained.js`, `web/resources.js`, update the action library and RunView; test query and formatting logic, accept source filtering, details, external links, null values, disconnections and resource display on the desktop and 390/320 width.
+4. After independent review, Python/Node regression and browser testing are passed, it will be merged into the active branch. Only restart the original service when there are no active tasks, and retain all experiments. No training, model deployment, or paid cloud operations are triggered.
