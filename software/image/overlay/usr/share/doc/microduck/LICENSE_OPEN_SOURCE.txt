@@ -1,37 +1,29 @@
-Microduck 复刻镜像 —— 开源许可说明
+Microduck Replica Image -- Open Source License Notice
 
-本镜像由 microduck-replica 项目制作，免费下载，只供个人学习和非商业复刻，
-不随任何收费产品分发。本镜像与 Pollen Robotics、Radxa、Armbian、飞特都没有隶属关系，
-也没有得到它们的背书。
+Built by the microduck-replica / Armature project for personal learning and non-commercial reproduction.
+This image is not affiliated with or endorsed by Pollen Robotics, Radxa, Armbian, or Feetech.
 
-各部分的许可
-------------
-1. 系统底座：Armbian 26.2.1（基于 Debian 13 trixie），内核 6.1.115-vendor-rk35xx，
-   Radxa 的 U-Boot。各软件包按各自的许可分发，许可全文在 /usr/share/doc/<包名>/copyright。
-   Linux 内核和 U-Boot 是 GPL-2.0，源码见 Armbian 和 Radxa 的公开仓库。
+Component Licenses
+------------------
+1. Base OS: Armbian 26.2.1 (Debian 13 trixie), kernel 6.1.115-vendor-rk35xx, Radxa U-Boot.
+   Package copyrights live under /usr/share/doc/<pkg>/copyright. Linux & U-Boot are GPL-2.0.
 
-2. 官方 Microduck 运行时 0.15.1（Pollen Robotics；源码提交 1fa8438，在鸭子上编译安装）：
-   /opt/robot/daemon/ 下的 configd、btd、updaterd 等程序，/usr/local/bin/robotctl，
-   以及 /var/lib/robot/sounds/ 的声音素材。Apache License 2.0，版权归 Pollen Robotics
-   及各贡献者。官方仓库没有 NOTICE 文件。
+2. Official Microduck Runtime 0.15.1 (Pollen Robotics; commit 1fa8438):
+   /opt/robot/daemon/ binaries (configd, btd, updaterd), /usr/local/bin/robotctl, and /var/lib/robot/sounds/.
+   Licensed under Apache License 2.0 (Copyright Pollen Robotics and contributors).
 
-3. /opt/robot/feetech-ft5-r5/ 下的 robotd、padd、mediad：在官方 0.15.1 的基础上，
-   加了飞特 HD-1910 舵机总线、I²C IMU 模块、总线 IMU 协议识别、陀螺融合、UDP 手柄等改动后编译的版本，
-   仍按 Apache-2.0 分发。改动说明和对应的源码提交见 microduck-replica 仓库的
-   software/image/README.md。同目录的 LICENSE 只覆盖这三个程序，不覆盖 models/ 和
-   roller/ 下的模型。
+3. /opt/robot/feetech-ft5-r5/ (robotd, padd, mediad):
+   Built on 0.15.1 with Feetech HD-1910 bus, I2C/bus IMU, gyro fusion, and UDP pad support (Apache-2.0).
+   Scope excludes models/ and roller/ in that directory.
 
-4. Microduck Studio（/home/radxa/studio-dev/），以及首次开机、配网、root 小助手脚本
-   （/usr/local/sbin/microduck-firstboot、microduck-netcheck、microduck-helper）：
-   microduck-replica 项目编写，Apache-2.0。
+4. Armature Studio (/home/radxa/studio-dev/ and /opt/microduck/software/current/studio/),
+   firstboot, netcheck, and root helper (/usr/local/sbin/microduck-*): Apache-2.0.
 
-5. 第三方组件（ONNX Runtime、Studio 用的前端库和 Python 包、Studio 里的 3D 网格）：
-   见同目录的 第三方.txt。
+5. Third-party dependencies (ONNX Runtime, Python wheels, vendor JS, 3D meshes): see THIRD_PARTY.txt.
 
-6. 走路和动作模型：见同目录的 模型说明.txt。它们是个人非商业许可，不是开源许可。
+6. Gait and skill policy weights: see MODEL_NOTES.txt (Personal Non-Commercial License).
 
-以下为 Apache License 2.0 全文。
-
+Full Apache License 2.0 text follows:
 
                                  Apache License
                            Version 2.0, January 2004

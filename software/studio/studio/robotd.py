@@ -19,10 +19,11 @@ from .log import log_cmd
 from .rpc import Conn, RpcError, Timeout, Unreachable, call_once, encode, open_conn, read_message
 from .startup import StartupTrack, startup_loop
 
-API_VERSION = 42                     # duck-ipc-proto; mismatch logs a warning without refusing
+API_VERSION = 43                     # duck-ipc-proto; mismatch logs a warning without refusing
+SUPPORTED_API_VERSIONS = (42, 43)
 KNOWN_BUILDS = ("1fa8438-feetech-ft6-control.43", "4734cbb-feetech-imu-auto-control.44",
                 "0791fcd-feetech-qinmo-control.45", "0791fcd-feetech-qinmo-control.46",
-                "0791fcd-feetech-qinmo-control.47")
+                "0791fcd-feetech-qinmo-control.47", "replica-imu-verify-control.48")
 BACKOFF = (0.5, 1.0, 2.0, 5.0)
 STREAM_HZ = 10
 STREAM_LINGER_S = 10.0
@@ -291,8 +292,8 @@ class Robotd:
                     hello_link = self.poll.reconnects
                     self._ask_calib(again=True)
                     v = r.get("api_version") if isinstance(r, dict) else None
-                    if v != API_VERSION:
-                        self.log.warn(f"robotd API version is {v}, Studio expects {API_VERSION}", cat="robotd",
+                    if v not in SUPPORTED_API_VERSIONS:
+                        self.log.warn(f"robotd API version is {v}, Studio supports {SUPPORTED_API_VERSIONS}", cat="robotd",
                                       hint="Usually compatible; any unsupported feature will report its own error")
                     ver = r.get("daemon_version") if isinstance(r, dict) else None
                     self.log.info(f"Connected to robotd (API v{v}, daemon {ver})", cat="robotd")

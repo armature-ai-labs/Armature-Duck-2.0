@@ -42,7 +42,7 @@ TICK_ADDRESS = 0x20000A34
 SNAPSHOT_SIZE = 60
 SENSOR_STALE_MS = 100
 HOST_STALE_MS = 350
-SWD_FREQUENCY_HZ = 100_000  # 与 J-Link 路径相同：首板 4 MHz 下载出过传输失败
+SWD_FREQUENCY_HZ = 100_000  # Same as J-Link path: 4 MHz caused transfer errors on initial board
 
 
 class BridgeError(RuntimeError):
@@ -52,12 +52,12 @@ class BridgeError(RuntimeError):
 def validate_probe_settings(dll_path: Path | None, serial: int | None) -> tuple[Path, int]:
     """Require an explicit probe identity and installed DLL before hardware access."""
     if isinstance(serial, bool) or not isinstance(serial, int) or not 1 <= serial <= 0xFFFFFFFF:
-        raise BridgeError("真板模式必须填写有效的 --probe-serial / probe_serial（J-Link 正整数序列号，不能为 0）。")
+        raise BridgeError("Live mode requires a valid --probe-serial / probe_serial (positive non-zero J-Link integer serial).")
     if dll_path is None:
-        raise BridgeError("真板模式必须填写 --dll / dll，指向本机安装的 JLink_x64.dll。")
+        raise BridgeError("Live mode requires --dll / dll pointing to the local JLink_x64.dll.")
     path = Path(dll_path).expanduser().resolve()
     if not path.is_file():
-        raise BridgeError(f"J-Link DLL 文件不存在：{path}；请填写实际安装路径。")
+        raise BridgeError(f"J-Link DLL file does not exist: {path}; specify the actual installation path.")
     return path, serial
 
 
@@ -115,7 +115,7 @@ def read_firmware_image(firmware: Path) -> bytes:
             raise ValueError("missing EOF or non-contiguous flash image")
         return bytes(cells[address] for address in range(0x08000000, max(cells) + 1))
     except (ValueError, UnicodeError) as exc:
-        raise BridgeError(f"固件 HEX 无效：{exc}") from exc
+        raise BridgeError(f"Invalid firmware HEX: {exc}") from exc
 
 
 def validate_firmware_layout(binary: Path, map_file: Path | None = None) -> FirmwareLayout:
@@ -123,7 +123,7 @@ def validate_firmware_layout(binary: Path, map_file: Path | None = None) -> Firm
     image = read_firmware_image(binary)
     digest = hashlib.sha256(image).hexdigest()
     if digest != VALIDATED_SHA256:
-        raise BridgeError("固件文件与已验证版本不同：需先核对 RAM 结构及地址，禁止猜测读取。")
+        raise BridgeError("Firmware image does not match the validated build; verify RAM layout and addresses before reading.")
     if map_file is None:
         return FirmwareLayout(image, digest, SAMPLE_ADDRESS, TICK_ADDRESS)
     text = map_file.read_text(encoding="utf-8", errors="replace")
@@ -134,13 +134,13 @@ def validate_firmware_layout(binary: Path, map_file: Path | None = None) -> Firm
             text, re.MULTILINE,
         )
         if len(matches) != 1:
-            raise BridgeError(f"链接映射中的 {name} 缺失或不唯一。")
+            raise BridgeError(f"Symbol {name} missing or not unique in linker map.")
         found, found_size, owner = matches[0]
         value = int(found, 16)
         if int(found_size) != size or value != address or not owner.startswith(object_name + "("):
-            raise BridgeError(f"{name} 的地址、大小或所属模块与已验证固件不匹配。")
+            raise BridgeError(f"Address, size, or owner of {name} does not match validated firmware.")
         if not 0x20000000 <= value < value + size <= 0x20002000:
-            raise BridgeError(f"{name} 超出 STM32G031 的 SRAM 范围。")
+            raise BridgeError(f"{name} is outside STM32G031 SRAM range.")
         return value
 
     sample = symbol("sample", SNAPSHOT_SIZE, SAMPLE_ADDRESS, "imu.o")
@@ -155,13 +155,13 @@ def decode_quaternion(packed: tuple[int, int, int]) -> list[float]:
     (IEEE negative zero) is a valid identity rotation, not the marker.
     """
     if not any(packed):
-        raise BridgeError("四元数为未就绪标记。")
+        raise BridgeError("Quaternion is the unready marker.")
     xyz = struct.unpack("<3e", struct.pack("<3H", *packed))
     if not all(math.isfinite(value) for value in xyz):
-        raise BridgeError("四元数包含 NaN 或无穷值。")
+        raise BridgeError("Quaternion contains NaN or infinity.")
     squared = sum(value * value for value in xyz)
     if squared > 1.02:
-        raise BridgeError("四元数超出 SFLP 有效范围。")
+        raise BridgeError("Quaternion exceeds valid SFLP norm range.")
     values = [*xyz, math.sqrt(max(0.0, 1.0 - squared))]
     norm = math.sqrt(sum(value * value for value in values))
     return [value / norm for value in values]
@@ -184,7 +184,7 @@ def empty_frame(mode: str, status: str, message: str) -> dict[str, Any]:
 def decode_snapshot(raw: bytes, tick_ms: int, *, voltage_mv: int | None = None,
                     coherence: str = "best_effort") -> dict[str, Any]:
     if len(raw) != SNAPSHOT_SIZE:
-        raise BridgeError(f"快照长度错误：{len(raw)}，预期 {SNAPSHOT_SIZE}。")
+        raise BridgeError(f"Invalid snapshot length: {len(raw)}, expected {SNAPSHOT_SIZE}.")
     ready, who_am_i, configured, error = raw[:4]
     gyro = struct.unpack_from("<3h", raw, 4)
     accel = struct.unpack_from("<3h", raw, 10)
@@ -197,7 +197,7 @@ def decode_snapshot(raw: bytes, tick_ms: int, *, voltage_mv: int | None = None,
     # Normal timer wrap (e.g. last=0xfffffff8, tick=3) still yields +11 ms.
     inconsistent_time = gyro_age >= 0x80000000 or quat_age >= 0x80000000
     age = None if inconsistent_time else max(gyro_age, quat_age)
-    frame = empty_frame("live", "stale", "等待 IMU 有效采样。")
+    frame = empty_frame("live", "stale", "Waiting for valid IMU samples.")
     frame.update({
         "connected": True, "ready": ready, "who_am_i": who_am_i,
         "configured": configured, "error": error,
@@ -208,15 +208,15 @@ def decode_snapshot(raw: bytes, tick_ms: int, *, voltage_mv: int | None = None,
         "raw_accel": list(accel), "raw_gyro": list(gyro), "quat_fp16": list(packed),
     })
     if inconsistent_time:
-        frame.update(coherence="inconsistent", message="快照时间戳不一致，暂停姿态并等待重新读取。")
+        frame.update(coherence="inconsistent", message="Inconsistent snapshot timestamps; attitude paused pending re-read.")
     elif who_am_i != 0x70 or ready not in (0, 1) or configured not in (0, 1):
-        frame.update(status="error", message="IMU 标识或状态异常，停止显示姿态。")
+        frame.update(status="error", message="Invalid IMU ID or status flags; attitude display stopped.")
     elif error:
-        frame.update(status="error", message=f"IMU 报告错误码 {error}。")
+        frame.update(status="error", message=f"IMU reported error code {error}.")
     elif not ready or not configured or not sample_count:
-        frame["message"] = "IMU 尚未就绪，等待初始化和有效采样。"
+        frame["message"] = "IMU not ready yet; waiting for initialization and valid samples."
     elif age >= SENSOR_STALE_MS:
-        frame["message"] = f"传感器采样已过期（{age} ms），姿态已暂停。"
+        frame["message"] = f"Sensor sample stale ({age} ms); attitude paused."
     else:
         try:
             quaternion = decode_quaternion(packed)
@@ -227,7 +227,7 @@ def decode_snapshot(raw: bytes, tick_ms: int, *, voltage_mv: int | None = None,
                 status="live", live=True, quaternion_xyzw=quaternion,
                 accel_g=[value * 0.000122 for value in accel],
                 gyro_dps=[value * 0.0175 for value in gyro],
-                message="正在读取真实板卡；姿态可跟随板子运动。",
+                message="Reading live board; attitude tracks board motion.",
             )
     return frame
 
@@ -244,7 +244,7 @@ class FreshnessTracker:
             self.changed_at = now
         elif self.changed_at is not None and (now - self.changed_at) * 1000 >= HOST_STALE_MS:
             frame.update(status="stale", live=False, quaternion_xyzw=None, accel_g=None,
-                         gyro_dps=None, message="采样计数停止增长，姿态已暂停。")
+                         gyro_dps=None, message="Sample counter stopped advancing; attitude paused.")
         return frame
 
 
@@ -266,12 +266,12 @@ class JLinkReader:
         error = ct.create_string_buffer(1024)
         rc = self.lib.JLINKARM_ExecCommand(command.encode("ascii"), error, len(error))
         if rc < 0 or error.value:
-            raise BridgeError(f"J-Link 设置失败 {command}: {rc} {error.value.decode(errors='replace')}")
+            raise BridgeError(f"J-Link command failed {command}: {rc} {error.value.decode(errors='replace')}")
 
     def connect(self) -> None:
         self.dll_path, self.serial = validate_probe_settings(self.dll_path, self.serial)
         if os.name != "nt" or ct.sizeof(ct.c_void_p) != 8:
-            raise BridgeError("实时模式需要 Windows 64 位 Python 和本机 J-Link 驱动。")
+            raise BridgeError("Live mode requires 64-bit Windows Python and the local J-Link driver.")
         self.dll_directory = os.add_dll_directory(str(self.dll_path.parent))
         self.lib = ct.CDLL(str(self.dll_path))
         callback_type = ct.CFUNCTYPE(None, ct.c_char_p)
@@ -293,10 +293,10 @@ class JLinkReader:
                         "SetRestartOnClose = 0"):
             self.command(command)
         if self.lib.JLINKARM_EMU_SelectByUSBSN(self.serial) < 0:
-            raise BridgeError("未找到指定 J-Link；检查 USB，并让 Keil 退出调试。")
+            raise BridgeError("Specified J-Link probe not found; check USB and exit Keil debugger.")
         error = self.lib.JLINKARM_OpenEx(self.callback, self.callback)
         if error:
-            raise BridgeError("J-Link 打开失败；请让 Keil 退出调试、关闭其他探针工具。" + error.decode(errors="replace"))
+            raise BridgeError("Failed to open J-Link; exit Keil debugger and close other probe tools. " + error.decode(errors="replace"))
         self.opened = True
         # SDK Close defaults to a Go-equivalent resume. Configure before Open
         # (so unsupported options fail before acquiring a probe) and repeat
@@ -308,7 +308,7 @@ class JLinkReader:
         for command in ("DisableFlashDL", "DisableFlashBPs", "InhibitConnectRetries = 1"):
             self.command(command)
         if self.lib.JLINKARM_TIF_Select(1) != 0:
-            raise BridgeError("无法选择 SWD 接口。")
+            raise BridgeError("Unable to select SWD interface.")
         self.lib.JLINKARM_SetSpeed(100)
         self.command("Device = STM32G031F8")
         # Apply after device selection, before target connect. Firmware
@@ -319,38 +319,38 @@ class JLinkReader:
         self.command("SetRestartOnClose = 0")
         connected = self.lib.JLINKARM_IsConnected()
         if connected < 0:
-            raise BridgeError("无法读取目标连接状态。")
+            raise BridgeError("Unable to read target connection status.")
         if connected == 0 and self.lib.JLINKARM_Connect() < 0:
-            raise BridgeError("SWD 连接失败，检查 SWDIO、SWCLK、GND、VTref 接线。")
+            raise BridgeError("SWD connection failed; check SWDIO, SWCLK, GND, and VTref wiring.")
         if self.lib.JLINKARM_IsConnected() != 1:
-            raise BridgeError("J-Link 未连接到目标芯片。")
+            raise BridgeError("J-Link is not connected to the target MCU.")
         # Read from the actual target; this never programs the supplied image.
         self.command("InvalidateCache")
         actual = self.read(0x08000000, len(self.layout.image))
         if actual != self.layout.image:
-            raise BridgeError("板上固件与已验证文件不一致，拒绝继续读取 RAM 或恢复执行。")
+            raise BridgeError("Board flash does not match validated firmware; refusing to read RAM or resume CPU.")
         halted = self.lib.JLINKARM_IsHalted()
         if halted not in (0, 1):
-            raise BridgeError("无法读取 CPU 运行状态，未尝试恢复执行。")
+            raise BridgeError("Unable to read CPU run state; execution was not resumed.")
         if halted == 1:
             if not self.resume:
-                raise BridgeError("目标 CPU 已暂停。固件已验证；如需恢复运行，在 IMU 配置中设置 resume: true 后重启服务。")
+                raise BridgeError("Target CPU is halted. Firmware verified; to resume execution, set resume: true in IMU config and restart service.")
             self.lib.JLINKARM_Go()
             if self.lib.JLINKARM_IsHalted() != 0:
-                raise BridgeError("恢复运行失败；检查 Keil 残留断点。")
+                raise BridgeError("Failed to resume execution; check for leftover breakpoints in Keil.")
 
     def read_voltage(self) -> int:
         status = HardwareStatus()
         if self.lib.JLINKARM_GetHWStatus(ct.byref(status)) != 0:
-            raise BridgeError("无法读取探针参考电压，连接可能已断开。")
+            raise BridgeError("Unable to read probe reference voltage; connection may be lost.")
         self.voltage_mv = int(status.VTarget)
         if not 3000 <= self.voltage_mv <= 3500:
-            raise BridgeError(f"目标参考电压为 {self.voltage_mv} mV，不在已验证的 3.3 V 范围内。")
+            raise BridgeError(f"Target reference voltage is {self.voltage_mv} mV, outside validated 3.3 V range.")
         return self.voltage_mv
 
     def read(self, address: int, size: int) -> bytes:
         if address < 0 or size <= 0 or address + size > 0x100000000:
-            raise BridgeError("读取地址或长度超出有效范围。")
+            raise BridgeError("Read address or length out of valid range.")
         # SEGGER UM08002, JLINKARM_ReadMemEx: AccessWidth=4 forces U32
         # accesses, 1 forces U8; NumBytes remains a byte count. Use aligned
         # words so an updating 32-bit tick/counter is not assembled from four
@@ -359,12 +359,12 @@ class JLinkReader:
         buf = (ct.c_uint32 * (size // 4))() if width == 4 else (ct.c_uint8 * size)()
         count = self.lib.JLINKARM_ReadMemEx(address, size, buf, width)
         if count != size:
-            raise BridgeError(f"读取失败 0x{address:08X}：{count}/{size} 字节。请检查接线并重新启动连接。")
+            raise BridgeError(f"Read failed at 0x{address:08X}: {count}/{size} bytes. Check wiring and reconnect.")
         return bytes(buf)
 
     def snapshot(self) -> dict[str, Any]:
         if self.lib.JLINKARM_IsHalted() != 0:
-            raise BridgeError("目标 CPU 已暂停；未自动恢复，姿态显示已停止。")
+            raise BridgeError("Target CPU is halted; not auto-resumed, attitude display stopped.")
         # No explicit halt per frame. Equal bracketing counters improve detection
         # of torn reads, but are not a seqlock: telemetry explicitly says so.
         return bracketed_snapshot(self.read, self.layout, self.voltage_mv)
@@ -379,7 +379,7 @@ class JLinkReader:
 
 
 def bracketed_snapshot(read, layout: FirmwareLayout, voltage_mv: int | None) -> dict[str, Any]:
-    """与 JLinkReader.snapshot 同一套读法：快照前后各读一次采样计数，相等才算没撕裂。"""
+    """Same read pattern as JLinkReader.snapshot: read sample counter before and after snapshot; equal means untorn."""
     address = layout.sample_address
     for attempt in range(2):
         before = struct.unpack("<I", read(address + 24, 4))[0]
@@ -396,19 +396,22 @@ def bracketed_snapshot(read, layout: FirmwareLayout, voltage_mv: int | None) -> 
 
 
 class SwdReader:
-    """pyOCD 观察：ST-Link / CMSIS-DAP(DAPLink)。J-Link 不走这里，用 --imu-jlink。
+    """pyOCD observer for ST-Link / CMSIS-DAP (DAPLink). For J-Link use --imu-jlink instead.
 
-    不烧写、不写 RAM、不复位、不暂停：connect_mode=attach，resume_on_disconnect=False
-    （断开时不隐式 Go），no_config=True（不加载当前目录的 pyocd.yaml / 用户脚本）。
-    target_override=cortex_m：按通用 Cortex-M 连，只读内存，不需要芯片包和 Flash 算法。
-    跟 JLinkReader 一样先逐字节比对板上 Flash 与 HEX，不一致就不读 RAM。
+    Never flashes, writes RAM, resets, or halts: uses connect_mode=attach,
+    resume_on_disconnect=False (no implicit Go on disconnect), and no_config=True
+    (ignores pyocd.yaml / user scripts in cwd). target_override=cortex_m connects as
+    a generic Cortex-M for memory reads without requiring CMSIS packs or flash algorithms.
+    Like JLinkReader, compares board Flash byte-for-byte against HEX before reading RAM.
 
-    这不等于对目标零影响：attach 仍会写调试寄存器（DHCSR.C_DEBUGEN、DEMCR.TRCENA、
-    FPB/DWT 使能），断开后 C_DEBUGEN 保持置位 —— 这期间固件里的 BKPT 会停住 CPU 而不是进 HardFault。
-    实测（ST-LINK/V2，100 kHz）连续连接不会让板子重启。
+    Note this is not zero-side-effect: attach still writes debug registers (DHCSR.C_DEBUGEN,
+    DEMCR.TRCENA, FPB/DWT enables) and C_DEBUGEN stays set after disconnect, so firmware
+    BKPT instructions will halt the CPU instead of entering HardFault. Tested on ST-LINK/V2
+    at 100 kHz: repeated connects do not reset the board.
 
-    J-Link 经 pyOCD 会默认从 19 脚供 5 V（jlink.power）、可能静默升级探针固件、
-    关闭时不保证不 Go，绕开了 JLinkReader 的保护，所以这里直接拒绝。
+    J-Link via pyOCD supplies 5 V on pin 19 by default (jlink.power), may silently update
+    probe firmware, and does not guarantee suppressing Go on close, bypassing JLinkReader
+    safeguards; therefore J-Link probes are explicitly refused here.
     """
 
     def __init__(self, layout: FirmwareLayout, probe_id: str | None = None, resume: bool = False) -> None:
@@ -428,23 +431,23 @@ class SwdReader:
     def choose_probe(self, probes: list[Any]) -> Any:
         def is_jlink(p: Any) -> bool:
             return type(p).__name__ == "JLinkProbe"
-        found = "；".join(f"{p.description} {p.unique_id}" for p in probes)
-        jlink_hint = "J-Link 请改用 --imu-jlink（走 SEGGER 官方 DLL，带不供电、不升级固件、不隐式恢复运行的保护）。"
+        found = "; ".join(f"{p.description} {p.unique_id}" for p in probes)
+        jlink_hint = "For J-Link use --imu-jlink (uses official SEGGER DLL with power, firmware-update, and resume guards)."
         if not probes:
-            raise BridgeError("没找到调试器（ST-Link / DAPLink）；检查 USB 和驱动，"
-                              "并关掉 Keil 调试、CubeProgrammer 等占用调试器的程序。")
+            raise BridgeError("No debug probe found (ST-Link / DAPLink); check USB and drivers, "
+                              "and close Keil debug, CubeProgrammer, or other tools holding the probe.")
         if self.probe_id is None or self.probe_id == "auto":
             usable = [p for p in probes if not is_jlink(p)]
             if not usable:
-                raise BridgeError("只找到 J-Link。" + jlink_hint)
+                raise BridgeError("Only J-Link probe found. " + jlink_hint)
             if len(usable) > 1:
-                raise BridgeError(f"插了 {len(usable)} 个调试器，用 --imu-swd <UID> 指定一个：{found}")
+                raise BridgeError(f"Found {len(usable)} debug probes; select one with --imu-swd <UID>: {found}")
             return usable[0]
         matches = [p for p in probes if p.unique_id == self.probe_id]
         if not matches:
-            raise BridgeError(f"没找到 UID 为 {self.probe_id} 的调试器；现在插着的：{found}")
+            raise BridgeError(f"No debug probe found with UID {self.probe_id}; connected: {found}")
         if is_jlink(matches[0]):
-            raise BridgeError("指定的是 J-Link。" + jlink_hint)
+            raise BridgeError("Selected probe is J-Link. " + jlink_hint)
         return matches[0]
 
     def connect(self) -> None:
@@ -453,50 +456,50 @@ class SwdReader:
             from pyocd.core.session import Session
             from pyocd.core.target import Target
         except ImportError as exc:
-            raise BridgeError("SWD 模式需要 pyOCD：pip install pyocd") from exc
+            raise BridgeError("SWD mode requires pyOCD: pip install pyocd") from exc
         self.halted_state = Target.State.HALTED
         chosen = self.choose_probe(list(ConnectHelper.get_all_connected_probes(blocking=False)))
         self.probe_name, self.probe_uid = chosen.description, chosen.unique_id
-        LOGGER.info("SWD 探针：%s %s（%s）", self.probe_name, self.probe_uid, type(chosen).__name__)
+        LOGGER.info("SWD probe: %s %s (%s)", self.probe_name, self.probe_uid, type(chosen).__name__)
 
-        # 第 1 步：只打开调试器、不碰芯片，先看目标电压（JLinkReader 也是连芯片前查电压）。
+        # Step 1: open only the probe without touching the target, and check target voltage.
         probe_only = Session(chosen, options=self.options())
         try:
             probe_only.open(init_board=False)
         except Exception as exc:
             self.close_session(probe_only)
-            raise BridgeError(f"打开调试器失败（{type(exc).__name__}: {exc}）：可能被 Keil 调试、"
-                              "CubeProgrammer 占用，或 ST-Link 固件太旧（用 CubeProgrammer 升级）。") from exc
+            raise BridgeError(f"Failed to open debug probe ({type(exc).__name__}: {exc}): may be held by Keil debug "
+                              "or CubeProgrammer, or ST-Link firmware is outdated (update via CubeProgrammer).") from exc
         try:
             self.check_voltage(probe_only.probe)
         finally:
             self.close_session(probe_only)
 
-        # 第 2 步：attach 到芯片。
+        # Step 2: attach to the target MCU.
         self.session = Session(chosen, options=self.options())
         try:
             self.session.open()
         except Exception as exc:
-            raise BridgeError(f"SWD 连接芯片失败（{type(exc).__name__}: {exc}）："
-                              "检查 SWDIO、SWCLK、GND、VTref 接线和板子供电。") from exc
+            raise BridgeError(f"Failed to attach SWD to target ({type(exc).__name__}: {exc}): "
+                              "check SWDIO, SWCLK, GND, VTref wiring and board power.") from exc
         self.target = self.session.target
-        # 第 3 步：只读板上 Flash 做比对，从不烧写。
+        # Step 3: read board Flash for byte-for-byte verification (never flashes).
         actual = self.read(0x08000000, len(self.layout.image))
         if actual != self.layout.image:
-            raise BridgeError("板上固件与已验证文件不一致，拒绝继续读取 RAM 或恢复执行。")
+            raise BridgeError("Board flash does not match validated firmware; refusing to read RAM or resume CPU.")
         if self.is_halted():
             if not self.resume:
-                raise BridgeError("目标 CPU 已暂停。固件已验证；如需恢复运行，退出 Keil 调试后重新上电。")
+                raise BridgeError("Target CPU is halted. Firmware verified; to resume, exit Keil debug and power-cycle the board.")
             try:
                 self.target.resume()
             except Exception as exc:
-                raise BridgeError(f"恢复运行失败（{type(exc).__name__}: {exc}）。") from exc
+                raise BridgeError(f"Failed to resume CPU ({type(exc).__name__}: {exc}).") from exc
             if self.is_halted():
-                raise BridgeError("恢复运行失败；检查 Keil 残留断点。")
+                raise BridgeError("Failed to resume CPU; check for leftover breakpoints in Keil.")
 
     def check_voltage(self, probe: Any) -> int | None:
-        # pyOCD 里只有 ST-Link 能测目标电压（私有接口 _link）。没有这个接口（DAPLink）就不显示、不拦；
-        # 有接口但读失败或读不到，按连接异常处理，不悄悄放过。
+        # In pyOCD only ST-Link exposes target voltage (private _link). Probes without it (DAPLink)
+        # omit voltage and proceed; if present and reading fails, treat as connection error.
         link = getattr(probe, "_link", None)
         getter = getattr(link, "get_target_voltage", None)
         if getter is None:
@@ -506,14 +509,14 @@ class SwdReader:
             getter()
             volts = link.target_voltage
         except Exception as exc:
-            raise BridgeError(f"读目标电压失败（{type(exc).__name__}: {exc}），调试器可能已断开。") from exc
+            raise BridgeError(f"Failed to read target voltage ({type(exc).__name__}: {exc}); probe may be disconnected.") from exc
         if not isinstance(volts, (int, float)) or not math.isfinite(volts):
-            raise BridgeError("读不到目标电压：检查 J3.6 是否接到调试器的 VTref/TVCC。")
+            raise BridgeError("Target voltage unavailable: check that J3.6 is connected to probe VTref/TVCC.")
         self.voltage_mv = int(round(volts * 1000))
         if self.voltage_mv < 500:
-            raise BridgeError(f"目标电压只有 {self.voltage_mv} mV：J3.6 没接到 VTref/TVCC，或者板子没上电。")
+            raise BridgeError(f"Target voltage is only {self.voltage_mv} mV: J3.6 is not connected to VTref/TVCC or board has no power.")
         if not 3000 <= self.voltage_mv <= 3500:
-            raise BridgeError(f"目标参考电压为 {self.voltage_mv} mV，不在已验证的 3.3 V 范围内。")
+            raise BridgeError(f"Target reference voltage is {self.voltage_mv} mV, outside validated 3.3 V range.")
         return self.voltage_mv
 
     def read_voltage(self) -> int | None:
@@ -523,29 +526,29 @@ class SwdReader:
         try:
             return self.target.get_state() == self.halted_state
         except Exception as exc:
-            raise BridgeError(f"读 CPU 运行状态失败（{type(exc).__name__}: {exc}）："
-                              "板子可能掉电了，或 SWD 线松了。") from exc
+            raise BridgeError(f"Failed to read CPU state ({type(exc).__name__}: {exc}): "
+                              "board may have lost power or SWD wires are loose.") from exc
 
     def read(self, address: int, size: int) -> bytes:
         if address < 0 or size <= 0 or address + size > 0x100000000:
-            raise BridgeError("读取地址或长度超出有效范围。")
+            raise BridgeError("Read address or length out of valid range.")
         try:
-            # 对齐时按 32 位字读，免得正在更新的计数被拆成 4 次字节读拼出来。
+            # Use 32-bit word reads when aligned so updating counters are not torn across 4 byte reads.
             if address % 4 == 0 and size % 4 == 0:
                 words = self.target.read_memory_block32(address, size // 4)
                 data = struct.pack(f"<{len(words)}I", *words)
             else:
                 data = bytes(self.target.read_memory_block8(address, size))
         except Exception as exc:
-            raise BridgeError(f"读取失败 0x{address:08X}（{type(exc).__name__}: {exc}）。"
-                              "请检查接线并重新启动连接。") from exc
+            raise BridgeError(f"Read failed at 0x{address:08X} ({type(exc).__name__}: {exc}). "
+                              "Check wiring and reconnect.") from exc
         if len(data) != size:
-            raise BridgeError(f"读取失败 0x{address:08X}：{len(data)}/{size} 字节。")
+            raise BridgeError(f"Read failed at 0x{address:08X}: {len(data)}/{size} bytes.")
         return data
 
     def snapshot(self) -> dict[str, Any]:
         if self.is_halted():
-            raise BridgeError("目标 CPU 已暂停；未自动恢复，姿态显示已停止。")
+            raise BridgeError("Target CPU is halted; not auto-resumed, attitude display stopped.")
         return bracketed_snapshot(self.read, self.layout, self.voltage_mv)
 
     @staticmethod
@@ -553,14 +556,14 @@ class SwdReader:
         try:
             session.close()
         except Exception as exc:
-            LOGGER.warning("关闭调试器连接出错：%s: %s", type(exc).__name__, exc)
-        # 打开到一半失败时 session.close() 可能认为探针没开，USB 却已被占住，这里再兜底关一次。
+            LOGGER.warning("Error closing debug session: %s: %s", type(exc).__name__, exc)
+        # If open failed halfway, session.close() may skip closing the USB handle; close probe directly as fallback.
         probe = getattr(session, "probe", None)
         if probe is not None and getattr(probe, "is_open", False):
             try:
                 probe.close()
             except Exception as exc:
-                LOGGER.warning("关闭调试器 USB 出错：%s: %s", type(exc).__name__, exc)
+                LOGGER.warning("Error closing probe USB handle: %s: %s", type(exc).__name__, exc)
 
     def close(self) -> None:
         session, self.session, self.target = self.session, None, None
@@ -575,7 +578,7 @@ class BridgeService:
                  hz: float = 20.0, connect_attempts: int = 3,
                  backend: str = "jlink", probe_id: str | None = None) -> None:
         if backend not in ("jlink", "swd"):
-            raise BridgeError(f"未知探针后端：{backend}")
+            raise BridgeError(f"Unknown probe backend: {backend}")
         if not demo and backend == "jlink":
             dll_path, serial = validate_probe_settings(dll_path, serial)
         self.demo, self.resume, self.backend, self.probe_id = demo, resume, backend, probe_id
@@ -586,12 +589,12 @@ class BridgeService:
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.last_publish = time.monotonic()
-        connecting = "正在连接 J-Link 并校验固件。" if backend == "jlink" else "正在连接调试器（pyOCD）并校验固件。"
-        self.frame = empty_frame("demo" if demo else "live", "disconnected", "正在启动演示。" if demo else connecting)
+        connecting = "Connecting to J-Link and verifying firmware." if backend == "jlink" else "Connecting to probe (pyOCD) and verifying firmware."
+        self.frame = empty_frame("demo" if demo else "live", "disconnected", "Starting demo." if demo else connecting)
 
     def publish(self, frame: dict[str, Any]) -> None:
         frame["timestamp_ms"] = int(time.time() * 1000)
-        frame.setdefault("backend", self.backend)  # 连接中的帧也带上，网页标签不会先显示成 J-Link
+        frame.setdefault("backend", self.backend)  # Tag connecting frames so UI does not briefly show J-Link
         with self.lock:
             self.frame = frame
             self.last_publish = time.monotonic()
@@ -602,13 +605,13 @@ class BridgeService:
             elapsed_ms = (time.monotonic() - self.last_publish) * 1000
         if result["live"] and elapsed_ms >= HOST_STALE_MS:
             result.update(status="stale", live=False, quaternion_xyzw=None, accel_g=None,
-                          gyro_dps=None, hz=0.0, message="数据流已超时，姿态显示暂停。")
+                          gyro_dps=None, hz=0.0, message="Stream timed out; attitude paused.")
         return result
 
     def start(self) -> None:
         with self.lifecycle_lock:
             if self.thread is not None and self.thread.is_alive():
-                raise BridgeError("一个服务只允许一个探针读取线程。")
+                raise BridgeError("Only one probe reader thread is allowed per service.")
             self.stop_event.clear()
             self.thread = threading.Thread(target=self._run, name="imu-probe-owner", daemon=True)
             self.thread.start()
@@ -622,17 +625,17 @@ class BridgeService:
         if self.thread is not None:
             self.thread.join(timeout=10)
             if self.thread.is_alive():
-                raise BridgeError("探针调用仍在退出，禁止启动第二个连接；请稍后重试。")
+                raise BridgeError("Probe call is still exiting; refusing to start a second connection, retry shortly.")
 
     def disconnect(self) -> None:
         self.stop()
-        self.publish(empty_frame("demo" if self.demo else "live", "disconnected", "连接已释放；可以返回 Keil 调试，或重新启动服务连接。"))
+        self.publish(empty_frame("demo" if self.demo else "live", "disconnected", "Connection released; you may return to Keil debug or restart the service."))
 
     def reconnect(self) -> None:
         with self.lifecycle_lock:
             self._stop_locked()
             self.stop_event.clear()
-            self.publish(empty_frame("demo" if self.demo else "live", "disconnected", "正在重新连接。"))
+            self.publish(empty_frame("demo" if self.demo else "live", "disconnected", "Reconnecting."))
             self.thread = threading.Thread(target=self._run, name="imu-probe-owner", daemon=True)
             self.thread.start()
 
@@ -641,7 +644,7 @@ class BridgeService:
         while not self.stop_event.is_set():
             elapsed = time.monotonic() - started
             x, y, z = (math.sin(elapsed * factor) * amplitude for factor, amplitude in ((0.7, 0.23), (0.9, 0.3), (0.4, 0.25)))
-            frame = empty_frame("demo", "live", "演示数据：没有连接或读取真实板卡。")
+            frame = empty_frame("demo", "live", "Demo data: not connected to or reading a real board.")
             frame.update(connected=False, live=True, ready=1, configured=1, error=0,
                          quaternion_xyzw=[x, y, z, math.sqrt(1 - x*x - y*y - z*z)],
                          accel_g=[0.0, 0.0, 1.0], gyro_dps=[0.0, 0.0, 0.0],
@@ -668,7 +671,7 @@ class BridgeService:
                     reader.close()
                     if attempt + 1 >= self.connect_attempts:
                         raise
-                    frame = empty_frame("live", "disconnected", f"连接尝试 {attempt + 1}/{self.connect_attempts}：{exc}")
+                    frame = empty_frame("live", "disconnected", f"Connection attempt {attempt + 1}/{self.connect_attempts}: {exc}")
                     self.publish(frame)
                     if self.stop_event.wait(3):
                         return
@@ -697,7 +700,7 @@ class BridgeService:
                 self.stop_event.wait(max(0.0, 1 / self.hz - (time.monotonic() - started)))
         except Exception as exc:
             LOGGER.exception("IMU connection stopped")
-            frame = empty_frame("live", "error", str(exc) + " 确认接线和 Keil 已退出调试后，重新启动本工具。")
+            frame = empty_frame("live", "error", str(exc) + " Verify wiring and ensure Keil has exited debug, then restart this tool.")
             self.publish(frame)
         finally:
             if reader is not None:

@@ -113,9 +113,10 @@ python3 tools/deploy_to_duck.py
 python3 tools/deploy_to_duck.py --host 192.168.100.245
 ```
 
-For full details on the wiring harness and architecture:
+For full details on the wiring harness, bench bring-up, and architecture:
 - 🤖 [AI & Developer Handoff Document](HANDOFF.md)
 - 📖 [Hardware Wiring Guide](docs/HARDWARE_WIRING_GUIDE.md)
+- 🔬 [Hardware Bench Bring-Up & Logic Analyzer Guide](docs/HARDWARE_BENCH_BRINGUP_AND_LA_GUIDE.md)
 - 📐 [System Architecture Documentation](docs/SYSTEM_ARCHITECTURE.md)
 - 📊 [Full Electronics BOM Spreadsheet](BOM/Microduck_Replica_Electronics_BOM.xlsx)
 

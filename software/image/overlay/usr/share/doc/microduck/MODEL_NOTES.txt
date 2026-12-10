@@ -1,0 +1,69 @@
+Microduck Replica Image -- Model Notes
+
+Scope: All policy models listed under /opt/robot/feetech-ft5-r5/models/ and roller/ in this image.
+
+1. Author & License
+-------------------
+Author: kissqy (GitHub user kissqy, project Microduck-kissqy).
+
+These policy weights are governed by the author's Personal Non-Commercial License (full text at bottom):
+  - Permitted for personal learning, evaluation, and free non-commercial redistribution;
+  - Not permitted for commercial products, bundled hardware sales, or paid services without written permission;
+  - Organizations and companies must obtain prior written permission from the author.
+
+Note that /opt/robot/feetech-ft5-r5/LICENSE (Apache-2.0) covers the robotd, padd, and mediad binaries only,
+not the model weights under models/ and roller/. These weights are independently trained policies rather than
+official Pollen Robotics weights.
+
+2. Modifications Summary
+------------------------
+  - policy.onnx and companion manifest.json, deployment-*.json / .toml, and model-info.json files are unmodified.
+  - Training archives and export notes were omitted to save space and avoid confusion
+    (export-data.zip, training-config.json, training-request.json, upstream-params/, usage notes).
+  - Runtime parameters follow /etc/robot/feetech-ft5/robotd.toml, using action_scale = 0.7 for walk.
+
+3. Policy Directory Map (Xbox Controller Layout)
+------------------------------------------------
+  Directory                               Action              Daemon Name         Controller Binding
+  models/1cbf8730eadd75a5704332c9f3c10f60  Walk                walk                Start to stand, Start again to walk; LS walk, RS turn
+  models/1c94934c6421ec72ed48079cea749668  Sit / Stand         sitstand            D-pad Down
+  models/b14e3a8b56ddbb8d2d831e727774a168  Ground Pick         ground_pick         A (bottom)
+  models/59e15d7b04d0c40e9b11b8a70bdecae6  Roulade (1.0s)      roulade (skill)     X (left)
+  models/ee0376c927044cdece056ba1d3e6eac7  Left Kick (0.5s)    kick_left (skill)   LB
+  models/67ad09d82f4865d222a7ae06f250cf9f  Right Kick (0.5s)   kick_right (skill)  RB
+  roller/swizzle                           Roller Glide        roller walk         Left stick in roller mode
+  roller/crouch, roller/spin               Roller Crouch/Spin  roller crouch/spin  A; hold D-pad Left 2s to toggle crouch/spin
+  roller/standup                           Roller Recovery     roller_stand        L3 click (manual test)
+
+  - Passive roller attachments are required for roller policies. Hold D-pad Up 3s to switch walk <-> roller mode.
+  - Other bindings: Y head mode, B body posture, Triggers open beak, D-pad Right reboot servos.
+  - Select short press: emergency torque disable; Hold 2s: sit, disable torque, power off.
+
+4. Policy Checksums (policy.onnx SHA-256)
+-----------------------------------------
+Computed at image build time from the installed image tree:
+
+@@MODEL_LIST@@
+
+5. Personal Non-Commercial License v1.0 (2026-10-07)
+----------------------------------------------------
+Rights remain with the respective authors. This license applies only to
+original material expressly identified in the repository's LICENSE scope
+and only to rights the authors are entitled to license separately.
+
+Natural persons may study, use, modify and share that material free of
+charge for personal, non-commercial purposes. Redistribution of source,
+modifications or corresponding compiled forms must retain this license,
+its scope, author attribution, third-party notices and notices of changes.
+Do not remove these restrictions from the covered original material.
+Organizational use, commercial use, paid services and distribution with
+paid products require prior written permission from the relevant holders.
+
+Third-party code, configurations, models, assets and material already
+subject to an express license remain governed by their original licenses.
+This license does not override, restrict or revoke third-party rights or
+rights previously validly granted. No rights not owned are purported granted.
+
+The material is provided AS IS, without warranties or liability to the
+extent permitted by applicable law. No trademark rights or endorsement
+are granted.

@@ -1,49 +1,47 @@
-# Radxa Zero 3W · 做一张能直接开机的 Armbian 卡
+# Radxa Zero 3W: Build a Ready-to-Boot Armbian SD Card
 
-> **2026-10-21：9 月的两个底包镜像（20260920、20260929）已从 Releases 撤下**，太旧了。要现成的卡请用[复刻镜像](https://github.com/fanhao375/microduck-replica/releases/latest)：烧了就能用，带主程序、走路模型和 Studio。这个目录的做卡脚本保留，自己做卡照旧可用；下面提到那两个 Release 的地方只是历史记录。
+> **2026-10-21: Both September base-pack images (20260920 and 20260929) have been removed from Releases** as obsolete. For a ready-to-flash image, use the [replica release image](https://github.com/fanhao375/microduck-replica/releases/latest): flash and boot directly, with the main daemon, walking policy, and Studio preinstalled. The card-building scripts in this directory are kept and still work if you want to build a card yourself; references below to those two September Releases are kept as historical records.
 
-配合 [不打 HAT · 第 1 步](../../docs/不打HAT.md#第-1-步--主控点亮什么都别接) 用。
-此前本机 V1.12 板（AIC8800 Wi-Fi）使用所测 Armbian 原版镜像启动失败，经引导程序对照和替换后解决；不同批次见镜像说明。**双闪本身不是故障码**，2026-09-28 官方 B1 在正常联网和采集时也使用 `heartbeat` 双闪。
-此前排查指向 Armbian 所用主线 U-Boot / 内存初始化固件与本机的兼容性，换用瑞莎引导后能够启动。
-这个目录把换引导、写 WiFi、配置 DHCP、开串口、开 USB 控制台打进镜像里，供首次启动联网使用。
+Use together with [No-HAT Setup - Step 1](../../docs/%E4%B8%8D%E6%89%93HAT.md#%E7%AC%AC-1-%E6%AD%A5--%E4%B8%BB%E6%8E%A7%E7%82%B9%E4%BA%AE%E4%BB%80%E4%B9%88%E9%83%BD%E5%88%AB%E6%8E%A5).
+Previously, our local V1.12 board (AIC8800 Wi-Fi) failed to boot with the tested stock Armbian image; comparing and replacing the bootloader resolved the issue. See the image guide for other hardware batches. **A double-blink green LED by itself is not a fault code** -- on 2026-09-28 the official B1 image also used the `heartbeat` double-blink pattern while connected to Wi-Fi and capturing data normally.
+Prior troubleshooting pointed to compatibility between Armbian's mainline U-Boot / DRAM init firmware and this board; switching to Radxa's bootloader allows it to boot.
+This directory packages bootloader replacement, Wi-Fi config, DHCP setup, UART setup, and the USB gadget serial console into the image so it can connect to the network on first boot.
 
-2026-09-28 已修正做卡脚本遗漏 `wlan0` DHCP 的问题；9 月 20 日 Release 的镜像和校验值仍为旧文件，没有包含此修复。已经烧录旧镜像的用户按[联网步骤](镜像使用说明.md#4-连-wifi)补配置即可，不必仅为此重刷；卡内的旧联网提示也以这篇说明为准。本机修复后的个人镜像已实测取得 DHCP 地址并通过 SSH 登录；这不代表所有板卡和路由器均已验证，见[实测记录](联网与HAT调试记录-20260928.md)。
+On 2026-09-28 the card script was fixed for omitting DHCP on `wlan0`; the 2026-09-20 Release image and checksum remain the original files and do not include this fix. Users who already flashed the old image can add the config per [Wi-Fi setup steps](IMAGE_USAGE.md#4-connect-to-wi-fi) without reflashing just for this; any older Wi-Fi notes inside the card are superseded by that guide. Our locally fixed private image has been verified on hardware to obtain a DHCP address and accept SSH logins; that does not mean the public Release was replaced or that all connectivity issues are resolved. See [network & HAT test log](NETWORK_HAT_DEBUG-20260928.md).
 
-**不想自己做卡？** 用[复刻镜像](https://github.com/fanhao375/microduck-replica/releases/latest)（烧了就能用，带主程序和 Studio）。下面这段是 9 月底包镜像的历史说明（不带 WiFi，插 USB 当串口进去连），
-首次配置和板卡批次差异见[镜像使用说明](镜像使用说明.md)。更换电脑不影响系统；更换 WiFi 需重新填写连接信息，不必重刷。
+**Don't want to build a card yourself?** Use the [replica release image](https://github.com/fanhao375/microduck-replica/releases/latest) (flash and boot with main software and Studio). The notes below describe the historical September base-pack image (without Wi-Fi preconfigured; plug USB in as a serial console to connect).
+See [IMAGE_USAGE.md](IMAGE_USAGE.md) for initial setup and board batch differences. Switching computers does not affect the OS; switching Wi-Fi networks only requires updating the connection config without reflashing.
 
-**首次登录勘误（2026-09-29）：`root / 1234`。** 完成 Armbian 向导后才创建 `duck / duck1234` 并改 root 密码；`card.conf` 中的用户名密码是向导预设，不是首次认证凭据。请随即改掉默认密码。新的 20260929 候选镜像预置 DHCP、更新卡内说明并移除预生成 SSH 主机密钥，经过离线检查，尚未烧卡实测。旧卡不必重刷，按指南修复 DHCP 和重建 SSH 主机密钥即可。
+**First-login erratum (2026-09-29): `root / 1234`.** `duck / duck1234` is only created and the root password updated after completing the Armbian first-boot wizard; the username/password in `card.conf` are wizard presets, not initial login credentials. Change the default passwords immediately after setup. The 20260929 candidate image preconfigures DHCP, updates the on-card instructions, and removes pregenerated SSH host keys; it passed offline verification and has not yet been flashed and tested on hardware. Existing cards do not need reflashing -- just fix DHCP and regenerate SSH host keys per the guide.
 
-| 文件 | 干什么 |
+| File | Purpose |
 |---|---|
-| `card.conf` | 改 WiFi 名 / 密码；首次 `root / 1234` 登录后，向导默认创建 `duck` / `duck1234`。国内要装官方软件时可填 HTTP 代理。**WiFi 两行留空 = 公开镜像模式**，不写 WiFi 认证信息，仍预置 DHCP |
-| `镜像使用说明.md` | 给 release 里那张镜像用的：烧卡、USB 串口登录、连 WiFi、换引导救别的批次的板子 |
-| [摄像头调试记录-20260928.md](摄像头调试记录-20260928.md) | 排线接线参考图、官方 B1 对照结果、IMX219 识别与限量抓帧命令；原 Armbian 正确接线复测待完成 |
-| [联网与HAT调试记录-20260928.md](联网与HAT调试记录-20260928.md) | DHCP 修复后的主板登录、HAT 舵机只读通讯结果和待排查项 |
-| `1-做卡.ps1` | Windows 右键「使用 PowerShell 运行」，选下载的 `.img.xz`，出一个 `xxx-鸭子卡.img`，Rufus 烧它 |
-| `build-armbian-card.sh` | 实际干活的脚本，Linux / WSL 里 `sudo bash build-armbian-card.sh xxx.img.xz card.conf` |
-| `kissqy-r1-v112.sh` | 在 kissqy 的「一键系统镜像 R1」上换瑞莎引导、写 extlinux，让 V1.12 板能开机；他的固件、模型、首次配网原样保留。可选 `--no-camera`、`--no-tof`、`--overlay i2c4-m0`。`sudo bash kissqy-r1-v112.sh microduck-zero3w-0.15.1-R1.img.xz [选项]`。为什么要改、离线验证结果见 [kissqy 镜像 R1 分析](../../docs/HD1910-20261012-kissqy镜像R1分析.md)；**还没上机** |
+| `card.conf` | Edit Wi-Fi SSID / password; after first login with `root / 1234`, the wizard defaults to creating `duck` / `duck1234`. Optionally set an HTTP proxy for outbound setup. **Leaving Wi-Fi fields blank = public image mode**: omits Wi-Fi credentials while still preconfiguring DHCP |
+| `IMAGE_USAGE.md` | Guide for the Release image: flashing, USB serial login, Wi-Fi setup, swapping bootloader/DTB for other board batches |
+| [CAMERA_DEBUG-20260928.md](CAMERA_DEBUG-20260928.md) | Ribbon cable wiring reference, official B1 comparison results, IMX219 detection and bounded frame-capture commands; retesting stock Armbian with corrected wiring is pending |
+| [NETWORK_HAT_DEBUG-20260928.md](NETWORK_HAT_DEBUG-20260928.md) | Board login after DHCP fix, read-only HAT servo communication results, and pending items |
+| `1-prepare-card.ps1` | Windows right-click -> "Run with PowerShell", select the downloaded `.img.xz`, outputs `xxx-duck-card.img` to flash with Rufus |
+| `build-armbian-card.sh` | Main build script; in Linux / WSL run `sudo bash build-armbian-card.sh xxx.img.xz card.conf` |
+| `kissqy-r1-v112.sh` | Patches kissqy's "One-Click System Image R1" with Radxa's bootloader and `extlinux.conf` so V1.12 boards can boot; keeps his firmware, policy model, and initial hotspot provisioning untouched. Optional `--no-camera`, `--no-tof`, `--overlay i2c4-m0`. `sudo bash kissqy-r1-v112.sh microduck-zero3w-0.15.1-R1.img.xz [options]`. See [kissqy R1 image analysis](../../docs/HD1910-20261012-kissqy%E9%95%9C%E5%83%8FR1%E5%88%86%E6%9E%90.md) for why and offline verification; **not yet tested on hardware** |
 
-两个脚本都会先找同目录下的瑞莎引导包 `u-boot-rk2410_2017.09-64-39cd993_arm64.deb`，没有才去 radxa-repo.github.io 下载。WSL 里 curl 下这个站偶尔 SSL 中断，这时先在 Windows 上下好，放到脚本同目录（校验值脚本会核对）。用完删掉，别把这个 .deb 提交进仓库。
+Both scripts check the current directory first for Radxa's bootloader package `u-boot-rk2410_2017.09-64-39cd993_arm64.deb`, downloading from `radxa-repo.github.io` only if absent. Under WSL, `curl` downloads from that host can occasionally suffer SSL drops; if so, download it manually on Windows and place it alongside the script (the script verifies its SHA256). Delete it afterwards; do not commit this `.deb` to the repository.
 
-镜像用 **Armbian 26.2.1 trixie vendor 6.1.115 minimal**（Pollen 官方指定；国内镜像站只剩 26.8.1，
-26.2.1 在 `https://fi.mirror.armbian.de/archive/radxa-zero3/archive/`）。瑞莎引导程序从
-`radxa-repo.github.io` 的 `u-boot-rk2410` 包自动下载，脚本里锁了版本和 sha256。
+The base image is **Armbian 26.2.1 trixie vendor 6.1.115 minimal** (specified by Pollen; domestic mirrors only keep 26.8.1, while 26.2.1 is at `https://fi.mirror.armbian.de/archive/radxa-zero3/archive/`). Radxa's bootloader is fetched automatically from `radxa-repo.github.io`'s `u-boot-rk2410` package, with version and sha256 pinned in the script.
 
-脚本做的五件事：
+The script performs five steps:
 
-1. 扇区 64 写 `idbloader.img`，扇区 16384 写 `u-boot.itb`（瑞莎 u-boot-rk2410 2017.09-64，DDR v1.25，BL31 v1.46）
-2. `/boot/extlinux/extlinux.conf`：瑞莎 U-Boot 认 extlinux 不认 Armbian 的 boot.scr；挂 `uart2-m0`（舵机串口 `/dev/ttyS2`）和 `dwc3-peripheral`（OTG 口当 USB 串口）两个 overlay，内核控制台放 tty1
-3. 首次登录向导预设 `/root/.not_logged_in_yet`（用户、密码、时区、locale），在认证后才应用；`wpa_supplicant-wlan0.conf` 配置 WiFi 认证，`/etc/systemd/network/25-wlan0.network` 配置无线 DHCP；移除底包预生成的 SSH 主机密钥，保留原系统的首次启动生成服务
-4. `g_serial` + `serial-getty@ttyGS0`：板子插电脑多出一个 COM 口，115200，root 能登
-5. mask 掉 `serial-getty@ttyS2` / `ttyFIQ0`，登录控制台不占舵机串口
+1. Writes `idbloader.img` at sector 64 and `u-boot.itb` at sector 16384 (Radxa `u-boot-rk2410` 2017.09-64, DDR v1.25, BL31 v1.46).
+2. Writes `/boot/extlinux/extlinux.conf` (Radxa U-Boot reads `extlinux`, not Armbian's `boot.scr`); enables `uart2-m0` (servo UART `/dev/ttyS2`) and `dwc3-peripheral` (OTG port as USB serial) overlays, with kernel console on `tty1`.
+3. Writes first-login wizard presets to `/root/.not_logged_in_yet` (user, password, timezone, locale), applied only after authentication; configures `wpa_supplicant-wlan0.conf` for Wi-Fi auth and `/etc/systemd/network/25-wlan0.network` for wireless DHCP; removes pregenerated SSH host keys from the base image while keeping first-boot key generation enabled.
+4. Enables `g_serial` + `serial-getty@ttyGS0`: plugging the board into a PC exposes a COM port at 115200 where `root` can log in.
+5. Masks `serial-getty@ttyS2` / `ttyFIQ0` so login consoles do not occupy the servo UART.
 
-完成首次登录向导和网络配置后，路由器里找 `radxa-zero3`，用 `ssh duck@IP` 登录。基础镜像不含完整机器人控制环境，不能仅凭联网就认为网页或舵机控制已经可用。
+After completing the first-login wizard and network setup, find `radxa-zero3` in your router and log in via `ssh duck@IP`. The base image does not include the full robot control environment; network connectivity alone does not mean the web console or servo control is available.
 
-后续安装可参考 Pollen 官方 [install-dev.md](https://github.com/pollen-robotics/microduck/blob/main/docs/robot/install-dev.md)，但**本镜像不能直接照搬 `migrate-network.sh` → 重启的步骤**。当前检查的上游迁移脚本从 netplan 导入无线凭据，不会读取本镜像的 `wpa_supplicant-wlan0.conf`，也不会自动退出独立的 `wpa_supplicant@wlan0` / `25-wlan0.network` 配置。应先保留现有联网方式，待适配凭据导入、旧服务退出和失联恢复后再迁移，避免重启失联。
+For subsequent software installation, see Pollen's [install-dev.md](https://github.com/pollen-robotics/microduck/blob/main/docs/robot/install-dev.md), but **do not blindly follow `migrate-network.sh` -> reboot on this image**. The upstream migration script currently inspected imports wireless credentials from netplan, will not read this image's `wpa_supplicant-wlan0.conf`, and will not automatically stop the standalone `wpa_supplicant@wlan0` / `25-wlan0.network` services. Keep the existing network setup until credential import, old-service teardown, and recovery procedures are adapted, to avoid losing network access on reboot.
 
-安装脚本对 `armbianEnv.txt` 的修改也需核对到实际启动使用的 `extlinux.conf`，不能只依据脚本的检查结果判断硬件已配置完成。
+Any edits the installer makes to `armbianEnv.txt` must also be checked against `/boot/extlinux/extlinux.conf` (which is what actually boots); do not assume hardware configuration is complete based solely on installer output.
 
-## 上机分析脚本
+## Onboard Analysis Scripts
 
-[`onboard-analysis/`](onboard-analysis/)：2026-10-12 夜用来查「模型一接管就猛冲」的脚本，全部只读。包括 50 Hz 录像（开机自启服务）、电压温度记录、IMU 自洽检查、四方向检查、**IMU 零点校准**（站 HOME → 仿真算应有倾斜 → 新安装四元数）、失控转折点、推摇杆迈步统计、IMU 断线分析。
+[`onboard-analysis/`](onboard-analysis/): read-only scripts used on the night of 2026-10-12 to diagnose the "lunges immediately upon policy takeover" issue. Includes 50 Hz recording (auto-start systemd service), voltage/temperature logging, IMU self-consistency check, 4-direction tilt check, **IMU zero-point calibration** (stand HOME -> compute expected tilt in sim -> compute new mount quaternion), failure onset detection, joystick push & stride stats, and IMU disconnect analysis.

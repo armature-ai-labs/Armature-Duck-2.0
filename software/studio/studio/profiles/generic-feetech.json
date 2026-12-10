@@ -1,0 +1,27 @@
+{
+  "id": "generic-feetech",
+  "name": "Generic Feetech Bus Robot",
+  "family": "generic",
+  "bus_protocol": "feetech-scs",
+  "baudrate": 1000000,
+  "preferred_ports": ["/dev/ttyCH343USB*", "/dev/ttyUSB*", "/dev/cu.usbmodem*", "/dev/ttyS2"],
+  "voltage": {
+    "nominal_v": 7.4,
+    "full_v": 8.4,
+    "empty_v": 6.4,
+    "brownout_v": 6.0
+  },
+  "stagger_groups": [],
+  "joints": [],
+  "sensors": {
+    "bus_imu_id": 200,
+    "tof_i2c_addr": null,
+    "camera": false,
+    "microphone": false
+  },
+  "firmware": {
+    "imu_mcu": "STM32G031F8P6",
+    "imu_chip_id": "0x466",
+    "imu_default_version": "0.2"
+  }
+}

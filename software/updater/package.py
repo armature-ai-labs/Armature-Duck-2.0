@@ -30,6 +30,8 @@ def runtime_path(name):
         if allowed and not rel.endswith(('.pyc','.pyo','.key','.pem','.log')): return 'studio/'+rel
     if name.startswith('software/duck-echo/') and len(parts)==3 and parts[-1] in VOICE:
         return 'duck-echo/'+name.rsplit('/',1)[-1]
+    if name == 'tools/radxa_cli.py':
+        return 'tools/radxa_cli.py'
     return None
 
 def unpack_outer(source, destination):

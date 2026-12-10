@@ -64,7 +64,7 @@ class LinuxAlsaTests(unittest.TestCase):
         from test_music_interaction import Decoder, eventually
         class QuestionDecoder(Decoder):
             def AcceptWaveform(self, pcm):
-                self.current = ('partial', '感觉 怎么样', .99)
+                self.current = ('partial', 'how do you feel', .99)
                 return False
         shared = SimpleNamespace(model=SimpleNamespace(vosk_model_find_word=lambda word: 0),
                                  recognizer_type=QuestionDecoder)

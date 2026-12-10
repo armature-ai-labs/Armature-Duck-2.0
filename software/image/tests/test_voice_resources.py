@@ -19,7 +19,7 @@ class VoiceResources(unittest.TestCase):
         self.wheels = self.root / 'wheels'
         self.wheels.mkdir()
         self.model = self.root / 'model.zip'
-        self.model_name = 'vosk-model-small-cn-0.22'
+        self.model_name = 'vosk-model-small-en-us-0.15'
         self.zip(self.model, {self.model_name+'/am/final.mdl': b'fixture-model'})
         self.zip(self.wheels/'vosk-0.3.45-py3-none-manylinux2014_aarch64.whl',
                  {'vosk/__init__.py': b'# model API', 'vosk-0.3.45.dist-info/LICENSE': b'fixture-license'})

@@ -12,12 +12,11 @@ from voice_commands import updates_allowed
 
 LOG = logging.getLogger('duck-echo')
 QUESTION_GRAMMAR = [
-    '感觉 怎么样', '你 感觉 怎么样', '觉得 怎么样', '你 觉得 怎么样',
-    '喜欢 这种 歌 吗', '你 喜欢 这种 歌 吗', '喜欢 这 首 歌 吗',
-    '你 喜欢 这 首 歌 吗', '喜欢 这个 歌 吗', '你 喜欢 这个 歌 吗',
-    '这 首 歌 好听 吗', '好听 吗',
-    '不要 感觉 怎么样', '不 喜欢 这种 歌', '别 问 好听 吗',
-    '他说 感觉 怎么样', '我说 喜欢 这种 歌 吗', '[unk]',
+    'how do you feel', 'how does it feel', 'what do you think',
+    'do you like this song', 'do you like this music', 'do you like the song',
+    'is this song good', 'does this sound good', 'like this song',
+    'do not ask how do you feel', "don't like this song", 'he said do you like this song',
+    '[unk]',
 ]
 
 
@@ -163,7 +162,7 @@ class MusicInteraction:
                 words = result.get('result' if final else 'partial_result', [])
                 confidence = min((word.get('conf', 0) for word in words), default=0)
                 question = is_music_question(text, confidence)
-                normalized = ''.join(text.split()) if question else None
+                normalized = ' '.join(text.lower().split()) if question else None
                 if question and normalized != candidate:
                     candidate, candidate_at = normalized, timestamp
                     context = self._context(timestamp)

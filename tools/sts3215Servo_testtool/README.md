@@ -1,188 +1,187 @@
-# sts3215Servo_testtool — STS3215 舵机 Rust 测试工具
+# sts3215Servo_testtool - Rust Test Tool for STS3215 Servos
 
-用 Rust 通过 USB 转 TTL 转接板控制飞特（FEETECH）STS3215 总线舵机的学习/测试项目。
-协议为自己实现的最小版 STS/SCS 串口协议，代码集中在两个文件：
+A Rust learning and testing utility for controlling FEETECH STS3215 bus servos over a USB-to-TTL adapter.
+Implements a minimal STS/SCS serial protocol from scratch across two source files:
 
-- `src/sts.rs` — 协议库：帧打包/校验、ping、读写寄存器、状态解析（`ServoStatus`）
-- `src/main.rs` — 命令行工具：扫描、读取信息、运动、单个测试、批量测试
+- `src/sts.rs` - Protocol library: packet framing/checksum, ping, register read/write, status decoding (`ServoStatus`)
+- `src/main.rs` - CLI tool: bus scan, status inspection, motion control, single-servo test, batch test
 
-## 硬件接线
+## Hardware Wiring
 
 ```
-USB 转接板(如飞特 URT-1 / Waveshare Bus Servo Adapter) --TTL--> STS3215 舵机
-舵机需要独立供电（7.4V 版本用 7.4V，12V 版本用 12V），不要从 USB 取电！
+USB-to-TTL Adapter (e.g., FEETECH URT-1 / Waveshare Bus Servo Adapter) --TTL--> STS3215 Servo
+Servos require external power (7.4V for the 7.4V version, 12V for the 12V version) -- do NOT power from USB!
 ```
 
-默认串口 `/dev/ttyUSB0`，默认波特率 1,000,000（STS3215 出厂值）。
+Default serial port: `/dev/ttyUSB0`, default baud rate: `1,000,000` (STS3215 factory default).
 
-## 常用命令
+## Common Commands
 
 ```bash
-source ~/.cargo/env          # 首次使用加载 cargo 环境
-cargo build --release        # 编译
-cargo run -- scan                       # 扫描总线上的舵机（带进度条）
-cargo run -- info 1                     # 读 ID=1 舵机的位置/电压/温度/电流/负载
-cargo run -- read 1 42 2                # 读任意寄存器：ID=1 地址42起2字节(十六进制)
-cargo run -- move 1 2048                # ID=1 转到中位 2048
-cargo run -- move 1 3072 --speed 800    # 指定速度转动
-cargo run -- test 1                     # 完整测试 ID=1：位置扫描+电流/负载采样
-cargo run -- test-all                   # 扫描并批量测试所有舵机，输出汇总表
-cargo run -- raw 1                      # 底层诊断：打印原始收发字节
-cargo run -- set-id 1 2                 # 把 ID=1 改成 ID=2（总线上只能接这一个！）
-cargo run -- --port /dev/ttyUSB1 scan   # 指定串口
-cargo run -- --baud 115200 scan         # 指定波特率
+source ~/.cargo/env          # Load cargo environment on first use
+cargo build --release        # Build
+cargo run -- scan                       # Scan bus for servos (with progress bar)
+cargo run -- info 1                     # Read position/voltage/temperature/current/load of ID=1
+cargo run -- read 1 42 2                # Read arbitrary registers: ID=1, 2 bytes from addr 42 (hex)
+cargo run -- move 1 2048                # Move ID=1 to center position 2048
+cargo run -- move 1 3072 --speed 800    # Move at specified speed
+cargo run -- test 1                     # Full test on ID=1: position sweep + current/load sampling
+cargo run -- test-all                   # Scan and batch-test all servos with a summary table
+cargo run -- raw 1                      # Low-level diagnostics: dump raw TX/RX bytes
+cargo run -- set-id 1 2                 # Change ID=1 to ID=2 (ONLY this servo may be connected!)
+cargo run -- --port /dev/ttyUSB1 scan   # Specify serial port
+cargo run -- --baud 115200 scan         # Specify baud rate
 ```
 
-## 命令示例与实际效果
+## Command Examples & Observed Output
 
-以下输出均在 树莓派 5 + 飞特官方转接板(CH340) + STS3215(7.4V 版, ID=1) 上实测。
+All outputs below were measured on Raspberry Pi 5 + official FEETECH adapter (CH340) + STS3215 (7.4V version, ID=1).
 
-### scan —— 扫描总线
+### scan - Scan the Bus
 
 ```bash
 $ cargo run -- scan
-扫描中 [##############################] 254/254  已发现 1 个
-  ID   1  在线  型号=777  电压=7.4V (范围 4.0~8.0V)  温度保护=70°C
-共发现 1 个舵机。
+Scanning [##############################] 254/254  Found 1
+  ID   1  Online  Model=777  Volt=7.4V (range 4.0~8.0V)  TempLimit=70°C
+Found 1 servo(s) total.
 ```
 
-电压超出"范围"时（比如误接 9V），说明触发了过压/欠压报警，舵机 LED 会闪烁。
+If supply voltage exceeds the configured range (e.g., accidentally applying 9V), the over/under-voltage alarm triggers and the servo LED flashes.
 
-### info —— 读取实时状态
+### info - Read Live Status
 
 ```bash
 $ cargo run -- info 1
-舵机 ID 1:
-  位置     : 2049 / 4095   (180.1°)
-  速度     :    0 步/秒
-  负载     :  0.0 %
-  电压     :  7.4 V
-  温度     :   30 °C
-  电流     :    0 mA
-  运动中   : 否
+Servo ID 1:
+  Position : 2049 / 4095   (180.1°)
+  Speed    :    0 steps/s
+  Load     :  0.0 %
+  Voltage  :  7.4 V
+  Temp     :   30 °C
+  Current  :    0 mA
+  Moving   : No
 ```
 
-有报警时会多一行 `⚠ 报警 : 状态码 0x01`（bit0=电压异常）。位置换算：4096 步 = 360°。
+When an alarm is active, an extra line `⚠ Alarm  : status 0x01` is shown (`bit0` = voltage fault). Position conversion: 4096 steps = 360 deg.
 
-### move —— 转到指定位置
+### move - Move to Target Position
 
 ```bash
 $ cargo run -- move 1 2048 --speed 1000
-舵机 1 -> 目标 2048，等待到位...
-到位: 当前位置 2049 (180.1°)
+Servo 1 -> target 2048, waiting for arrival...
+Arrived: current position 2049 (180.1°)
 ```
 
-- `pos`：目标位置 0~4095（2048 是中位）
-- `--speed`：步/秒，越大越快；`--time ms`：期望耗时，0 表示不限
-- 实测定位精度：偏差 ≤1 步（约 0.09°）
+- `pos`: target position 0~4095 (2048 is center)
+- `--speed`: steps/s (higher = faster); `--time ms`: desired duration, 0 = unlimited
+- Measured positioning accuracy: error <= 1 step (~0.09 deg)
 
-### test —— 单个舵机完整测试
+### test - Full Single-Servo Test
 
 ```bash
 $ cargo run -- test 1
-== 测试舵机 ID 1 ==
-  型号=777  电压=7.4V  温度=30°C  位置=2049
-  目标 2048 -> 实际 2049  偏差   1  OK
-  目标 1024 -> 实际 1025  偏差   1  OK
-  目标 3072 -> 实际 3072  偏差   0  OK
-  目标 2048 -> 实际 2049  偏差   1  OK
--- 报告: 舵机 1 --
-  型号=777  电压=7.4V  温度=30°C
-  峰值电流=84mA  峰值负载=38.8%  最大位置偏差=1
-  结果: ✅ PASS
+== Testing Servo ID 1 ==
+  Model=777  Volt=7.4V  Temp=30°C  Pos=2049
+  Target 2048 -> Actual 2049  Err   1  OK
+  Target 1024 -> Actual 1025  Err   1  OK
+  Target 3072 -> Actual 3072  Err   0  OK
+  Target 2048 -> Actual 2049  Err   1  OK
+-- Report: Servo 1 --
+  Model=777  Volt=7.4V  Temp=30°C
+  PeakCurrent=84mA  PeakLoad=38.8%  MaxPosErr=1
+  Result: PASS
 ```
 
-### test-all —— 批量测试（多舵机）
+### test-all - Batch Test (Multiple Servos)
 
-接多个舵机时的效果示意（每个舵机先各自输出一份完整报告，最后汇总）：
+Sample output with multiple servos connected (each servo prints its own full report first, followed by a summary):
 
 ```bash
 $ cargo run -- test-all
-扫描中 [##############################] 254/254  已发现 2 个
-发现 2 个舵机: [1, 2]
-... (每个舵机各输出一份 test 报告) ...
-==== 批量测试汇总 ====
-ID   型号     电压V    温度°C  峰值电流mA   峰值负载%    位置偏差   结果
-1    777      7.4      30      84          38.8        1        PASS
-2    777      7.4      29      79          35.2        1        PASS
+Scanning [##############################] 254/254  Found 2
+Found 2 servo(s): [1, 2]
+... (individual test report for each servo) ...
+==== Batch Test Summary ====
+ID   Model    Volt(V)  Temp(C) PeakCurr(mA) PeakLoad(%) PosErr  Result
+1    777      7.4      30      84           38.8        1       PASS
+2    777      7.4      29      79           35.2        1       PASS
 ```
 
-> 注：上面 ID=2 一行为示意数据，实测时以你的舵机实际读数为准。
+> Note: The ID=2 row above is illustrative; actual values depend on your servos.
 
-### read —— 读任意寄存器（学习内存表用）
+### read - Read Arbitrary Registers (Explore Memory Map)
 
 ```bash
 $ cargo run -- read 1 14 2
-舵机 1 地址 14 起的 2 字节: 50 28      # 电压上限 0x50=80→8.0V，下限 0x28=40→4.0V
+Servo 1 addr 14 (2 bytes): 50 28      # Max voltage 0x50=80->8.0V, min voltage 0x28=40->4.0V
 $ cargo run -- read 1 3 2
-舵机 1 地址 3 起的 2 字节: 09 03       # 型号 = 0x0309 = 777 (小端序)
+Servo 1 addr 3 (2 bytes): 09 03       # Model = 0x0309 = 777 (little-endian)
 ```
 
-### raw —— 底层诊断（排查通讯问题）
+### raw - Low-Level Diagnostics (Debug Communication)
 
 ```bash
 $ cargo run -- raw 1
 PING:
-  发送: FF FF 01 02 01 FB
-  收到: FF FF 01 02 01 FB               # 正常应答(error=01 表示有电压报警)
-READ 状态区(地址56,15字节):
-  发送: FF FF 01 04 02 38 0F B1
-  收到: FF FF 01 11 01 EB 0F 00 00 ...  # 15 字节状态原始数据
+  TX: FF FF 01 02 01 FB
+  RX: FF FF 01 02 01 FB               # Valid reply (error=01 indicates voltage alarm)
+READ status block (addr 56, 15 bytes):
+  TX: FF FF 01 04 02 38 0F B1
+  RX: FF FF 01 11 01 EB 0F 00 00 ...  # 15 bytes of raw status data
 ```
 
-"收到"为空 = 舵机没应答（查供电/接线/波特率）；与发送完全相同且无第二个包 = 转接板回显。
+Empty `RX` = servo did not reply (check power/wiring/baud rate); identical to `TX` with no second packet = adapter loopback echo.
 
-### set-id —— 修改舵机 ID
+### set-id - Change Servo ID
 
 ```bash
-$ cargo run -- set-id 1 2    # ⚠ 总线上只能接这一个舵机
-ID 1 在线，准备修改为 2 ...
-✅ 修改成功：ID 1 -> 2（断电重启后依然有效）
+$ cargo run -- set-id 1 2    # ⚠ Only this servo may be on the bus
+ID 1 online, changing ID to 2 ...
+ID changed: 1 -> 2 (persists across power cycles)
 ```
 
-## 多舵机：先改 ID 再上总线
+## Multi-Servo Setup: Assign Unique IDs Before Connecting Together
 
-新舵机出厂 ID 都是 1，多个同 ID 舵机接在同一总线上会**同时应答、互相冲突**
-（扫描可能只显示 1 个，或一个都扫不到）。正确做法：
+New servos ship with factory ID=1. Connecting multiple servos with the same ID on one bus causes **simultaneous replies and bus collisions** (scanning may find only 1 or none at all). Correct procedure:
 
-1. 总线上**只接一个**舵机
-2. `cargo run -- set-id 1 2` 改成新 ID（EEPROM 操作：自动解锁→写入→锁定，断电不丢）
-3. 断电，接上下一个，重复改为 3、4、...
-4. 全部接好后 `cargo run -- scan` 应该能看到所有舵机，ID 各不相同
+1. Connect **only one** servo to the bus
+2. Run `cargo run -- set-id 1 2` to assign a new ID (EEPROM write: unlock -> write -> lock, persists across power loss)
+3. Power off, connect the next servo, and repeat for IDs 3, 4, ...
+4. Once all are connected, `cargo run -- scan` should list every servo with its distinct ID
 
-> ⚠ 注意：`set-id` 执行时如果总线上有多个同 ID 舵机，它们会被**一起**改成同一个新 ID。
+> ⚠ Warning: If multiple servos share the old ID when running `set-id`, **all** of them will be changed to the new ID simultaneously.
 
-## 实测记录
+## Bench Notes
 
-- 出厂默认：ID=1，波特率 1M，型号读数 777
-- 供电务必匹配版本：7.4V 版(C001)电压上限约 8.0V，接 9V 会触发**过压报警**（LED 闪烁、状态码 0x01）；12V 版(C018)则用 12V
-- 位置精度实测：目标/实际偏差仅 1 步（约 0.09°）
+- Factory defaults: ID=1, 1M baud, model number 777
+- Match supply voltage to variant: 7.4V version (C001) has ~8.0V upper limit, and 9V triggers **over-voltage alarm** (blinking LED, status `0x01`); use 12V for the 12V version (C018)
+- Measured positioning accuracy: target/actual error of just 1 step (~0.09 deg)
 
-## 测试内容（test / test-all）
+## What `test` / `test-all` Checks
 
-1. ping 应答 + 读取型号
-2. 基线读数：电压、温度、位置
-3. 位置扫描：中位 2048 → 1024 → 3072 → 2048，运动中每 20ms 采样一次
-4. 统计峰值电流(mA)、峰值负载(%)、最大位置偏差
-5. 判定 PASS/FAIL（电压异常、报警位、偏差超限、温升过大都会标出）
+1. Ping response + model number read
+2. Baseline readings: voltage, temperature, position
+3. Position sweep: center 2048 -> 1024 -> 3072 -> 2048, polling every 20 ms while moving
+4. Peak current (mA), peak load (%), and max position error
+5. PASS/FAIL evaluation (flags voltage anomalies, alarm bits, excessive position error, or excessive temperature rise)
 
-## 自己写测试脚本
+## Writing Custom Test Scripts
 
-在 `main.rs` 里照着 `test_one()` 写即可，核心 API：
+Follow `test_one()` in `main.rs`; core API:
 
 ```rust
 let mut bus = StsBus::open("/dev/ttyUSB0", 1_000_000)?;
-bus.ping(1)?;                      // 是否在线
-bus.move_to(1, 2048, 1000, 0)?;    // 转动：id, 位置, 速度, 时间
-let s = bus.read_status(1)?;       // 一次读回全部状态
+bus.ping(1)?;                      // Check if online
+bus.move_to(1, 2048, 1000, 0)?;    // Move: id, position, speed, time
+let s = bus.read_status(1)?;       // Read full status in one transaction
 println!("{}V {}mA {}°C", s.voltage, s.current_ma, s.temperature);
-bus.set_torque(1, false)?;         // 释放力矩（可手掰）
+bus.set_torque(1, false)?;         // Disable torque (free to move by hand)
 ```
 
-寄存器地址见 `sts.rs` 里的 `reg` 模块，完整定义查飞特《STS3215 串口协议手册》。
+Register addresses are defined in the `reg` module in `sts.rs`; see the FEETECH *STS3215 Serial Protocol Manual* for full details.
 
-## 常见问题
+## Troubleshooting
 
-- **权限拒绝**：`sudo usermod -aG dialout $USER` 后重新登录
-- **扫描不到舵机**：检查供电（舵机灯是否亮）、波特率（`--baud 115200` 试试）、TX/RX 是否接反
-- **校验和错误**：总线上有干扰或线太长，缩短线缆、检查接地
+- **Permission denied**: Run `sudo usermod -aG dialout $USER` and log out/in again
+- **No servos found**: Check power supply (servo LED lit?), baud rate (try `--baud 115200`), and TX/RX wiring
+- **Checksum errors**: Bus noise or overly long cables; shorten wiring and check ground connections

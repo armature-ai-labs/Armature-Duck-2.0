@@ -15,7 +15,7 @@ import threading
 import time
 
 ASR_DEPS = '/opt/microduck/resources/asr-deps'
-MODEL_DIR = '/opt/microduck/resources/models/vosk-model-small-cn-0.22'
+MODEL_DIR = '/opt/microduck/resources/models/vosk-model-small-en-us-0.15'
 ECHO_DIR = '/opt/microduck/software/current/duck-echo'   # duck-echo sits alongside Studio; reuse its grammar
 MEDIA_UPSTREAM = 'ws://127.0.0.1:8443'
 SAMPLE_RATE = 16000
@@ -26,19 +26,14 @@ TARGET_PEAK = 20000     # Normalization target peak
 MAX_GAIN = 8.0
 CHUNK = 8000            # 0.25s per chunk
 
-# On-device Vosk grammar entries (kept as Unicode escapes for source-level CJK gate compatibility).
+# English Vosk grammar entries matching duck-echo commands.
 MOBILE_COMMANDS = [
-    '\u70b9\u5934', '\u6447\u5934', '\u6b6a\u5934', '\u504f\u5934',
-    '\u524d\u6eda\u7ffb', '\u7ffb\u8ddf\u5934', '\u7ffb\u8eab',
-    '\u4f4e\u5934\u6361\u4e1c\u897f', '\u4f4e\u5934', '\u6361\u4e1c\u897f',
-    '\u53eb\u4e00\u58f0', '\u53eb\u4e00\u4e0b', '\u53eb\u4e24\u58f0',
-    '\u6253\u62db\u547c', '\u4f60\u597d', '\u5f20\u5634', '\u5f00\u53e3',
-    '\u7ad9\u8d77\u6765', '\u7ad9\u8d77', '\u8d77\u7acb', '\u8d77\u6765', '\u8d77\u8eab',
-    '\u5750\u4e0b', '\u5750\u4e00\u5750', '\u505c\u4e0b', '\u7ad9\u4f4f',
-    '\u8d70\u4e00\u5c0f\u6b65', '\u8d70\u4e00\u6b65', '\u8d70\u4e24\u6b65',
-    '\u8fc8\u4e00\u6b65', '\u8d70\u4e00\u4e0b', '\u524d\u8fdb', '\u5f80\u524d', '\u5f00\u6b65',
+    'nod', 'shake head', 'tilt head', 'front flip', 'roll over', 'bow',
+    'pick up', 'bark', 'quack', 'say hello', 'hello', 'open mouth',
+    'stand up', 'stand', 'sit down', 'sit', 'lie down', 'sleep',
+    'stop', 'halt', 'walk', 'walk forward', 'step forward', 'move forward',
 ]
-MOBILE_PREFIXES = ('', '\u9e2d\u9e2d', '\u9e2d\u5b50', '\u8bf7', '\u4e0d\u8981', '\u522b')
+MOBILE_PREFIXES = ('', 'duck', 'ducky', 'hey duck', 'please', 'do not', "don't")
 
 _model = None
 _error = None

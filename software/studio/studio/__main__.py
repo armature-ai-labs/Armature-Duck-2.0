@@ -45,6 +45,10 @@ def parse(argv=None):
     ap.add_argument("--camera-signaling-port", type=camera_port, default=8443, help="Local mediad video signaling port (default 8443)")
     ap.add_argument("--bench", action="store_true",
                     help="Bench mode: tune servos via USB-TTL adapter without robotd; skips robotd and opens browser to Servo page")
+    ap.add_argument("--flasher", action="store_true",
+                    help="Host Flasher mode: format/flash microSD images, inject dynamic SSH/Wi-Fi provisioning, and inspect cards (#/flash)")
+    ap.add_argument("--no-open", action="store_true",
+                    help="Do not automatically open a browser window in --bench or --flasher mode")
     ap.add_argument("--state-dir", default=None, help="Directory for passwords and sessions (default ./state)")
     ap.add_argument("--log-dir", default=None, help="Log directory (default ./logs)")
     ap.add_argument("--web-dir", default=str(ROOT / "web"))
@@ -67,12 +71,15 @@ def parse(argv=None):
 def main(argv=None):
     a = parse(argv)
     # Resolve defaults upfront so Robotd and selfcheck can use them.
+    no_robot = bool(a.bench or a.flasher)
     if a.listen is None:
-        a.listen = "127.0.0.1:18080" if a.bench else "0.0.0.0:8000"
+        a.listen = "127.0.0.1:18090" if a.flasher else ("127.0.0.1:18080" if a.bench else "0.0.0.0:8000")
     if a.robotd is None:
-        a.robotd = "none" if a.bench else "unix:/run/robotd.sock"
+        a.robotd = "none" if no_robot else "unix:/run/robotd.sock"
     if a.configd is None:
-        a.configd = "none" if a.bench else "unix:/run/configd.sock"
+        a.configd = "none" if no_robot else "unix:/run/configd.sock"
+    if a.flasher and not a.dev_autologin:
+        a.dev_autologin = True
     state_dir = a.state_dir or default_state_dir()
     log_dir = a.log_dir or str(ROOT / "logs")
 
@@ -122,7 +129,7 @@ def main(argv=None):
     # Local CA certificate generated on first boot goes here; used automatically if --tls-* is omitted.
     tls_dir = "/etc/microduck/tls"
     auto_cert, auto_key = os.path.join(tls_dir, "duck.crt"), os.path.join(tls_dir, "duck.key")
-    if (not a.bench and not a.tls_cert and not a.tls_key
+    if (not no_robot and not a.tls_cert and not a.tls_key
             and ROOT == Path("/opt/microduck/software/current/studio").resolve()
             and os.path.isfile("/usr/local/sbin/microduck-helper")):
         import subprocess
@@ -188,7 +195,7 @@ def main(argv=None):
     # Overview tuning & settings models (read-only on bench mode where robotd is not connected)
     tune = None
     models = None
-    if not a.bench:
+    if not no_robot:
         from .tune import Tune
         if a.dev_duck_root and not a.robotd.startswith("tcp:"):
             raise SystemExit("--dev-duck-root can only be used on desktop with fake robotd (--robotd tcp:...)")
@@ -199,11 +206,16 @@ def main(argv=None):
     sensors = Sensors(log=log, root=a.dev_duck_root or "/", tof_addr=a.tof,
                       camera_signaling_port=a.camera_signaling_port, camera_addr=a.camera_socket)
     from .sensors_auto import SensorAuto
-    # Auto-enable camera and ToF on boot when detected; disabled in bench mode
-    sensor_auto = None if a.bench else SensorAuto(log, state_dir, root=a.dev_duck_root or "/")
+    # Auto-enable camera and ToF on boot when detected; disabled in bench and flasher modes
+    sensor_auto = None if no_robot else SensorAuto(log, state_dir, root=a.dev_duck_root or "/")
+    flasher = None
+    if a.flasher:
+        from .flasher import HostFlasher
+        flasher = HostFlasher(enabled=True, workspace_dirs=[ROOT.parent.parent, ROOT.parent.parent.parent])
     app = build_app(auth=auth, robotd=rd, log=log, web_dir=a.web_dir, duck=duck, names=names, state_dir=state_dir,
                     dev_autologin=a.dev_autologin, servo=servo, imu=imu, pad=pad, onboard=onboard, battery=battery,
-                    tune=tune, net=net, commit=commit, models=models, sensors=sensors, sensor_auto=sensor_auto, ca_cert=ca_cert)
+                    tune=tune, net=net, commit=commit, models=models, sensors=sensors, sensor_auto=sensor_auto,
+                    ca_cert=ca_cert, flasher=flasher)
     any_host = host in ("0.0.0.0", "")
     log.info(f"Web URL: {scheme}://{'<duck-ip>' if any_host else host}:{port}/", cat="System", dedup=False)
     if tls:
@@ -212,12 +224,20 @@ def main(argv=None):
     elif not a.tls_cert:
         log.info("No HTTPS certificate: running HTTP only (mobile mic disabled; enable with: sudo /usr/local/sbin/microduck-helper phone-tls)",
                  cat="System", dedup=False)
-    if a.bench:
+    if a.flasher:
+        import threading
+        import webbrowser
+        url = f"{scheme}://{host or '127.0.0.1'}:{port}/#/flash"
+        log.info(f"Host Flasher mode: opening {url}", cat="System", dedup=False)
+        if not a.no_open:
+            threading.Timer(1.2, webbrowser.open, args=(url,)).start()
+    elif a.bench:
         import threading
         import webbrowser
         url = f"{scheme}://{host or '127.0.0.1'}:{port}/#/servos"
         log.info(f"Bench mode: not connecting to robotd; opening {url} — select a serial port on the Servo page", cat="System", dedup=False)
-        threading.Timer(1.5, webbrowser.open, args=(url,)).start()
+        if not a.no_open:
+            threading.Timer(1.5, webbrowser.open, args=(url,)).start()
     from .ws_protocol import MusicWebSocketProtocol
     serve = dict(host=host or "0.0.0.0", port=int(port), ws=MusicWebSocketProtocol, http="h11", lifespan="on",
                  log_level="warning", server_header=False, proxy_headers=False, access_log=False)

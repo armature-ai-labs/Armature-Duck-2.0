@@ -457,7 +457,7 @@ def main(argv=None):
     parser.add_argument('--voice-mode', choices=['off', 'shadow', 'actions'], default='off')
     parser.add_argument('--reply-mode', choices=['duck', 'echo'], default='duck',
                         help='daemon ordinary speech: native duck interaction or explicit PCM replay')
-    parser.add_argument('--voice-model', default='/opt/duck-echo/models/vosk-model-small-cn-0.22')
+    parser.add_argument('--voice-model', default='/opt/duck-echo/models/vosk-model-small-en-us-0.15')
     parser.add_argument('--speech-deps', default='/opt/duck-echo/asr-deps')
     parser.add_argument('--control-socket', default='/run/duck-echo/control.sock')
     args = parser.parse_args(argv)
@@ -480,7 +480,7 @@ def main(argv=None):
         from continuous_audio import ContinuousAudio
         audio = ContinuousAudio(audio)
     if args.action == 'daemon' and (args.voice_mode != 'off' or toggle_daemon or args.reply_mode == 'duck'):
-        from speech_control import MandarinRecognizer, VoiceControl
+        from speech_control import EnglishRecognizer, VoiceControl
         from voice_commands import PostureCommands, RobotClient
         robot = RobotClient()
         sound_lengths = native_sound_durations()
@@ -491,7 +491,7 @@ def main(argv=None):
             cue = lambda accepted: audio.command_cue(
                 raw_cue, accepted, duration=sound_lengths['chirp' if accepted else 'inquire']+.1)
         audio.voice = VoiceControl(
-            lambda: MandarinRecognizer(args.voice_model, args.speech_deps),
+            lambda: EnglishRecognizer(args.voice_model, args.speech_deps),
             PostureCommands(robot), audio.play if args.reply_mode == 'echo' else lambda pcm: None,
             execute_commands=args.voice_mode == 'actions', cue=cue,
             recognize_speech=args.voice_mode != 'off')

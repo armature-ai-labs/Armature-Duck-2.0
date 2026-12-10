@@ -5,7 +5,7 @@ import speech_control as speech
 
 
 class FakeRecognizer:
-    def __init__(self, text='坐下', confidence=1.0, entered=None, release=None):
+    def __init__(self, text='sit', confidence=1.0, entered=None, release=None):
         self.text, self.confidence = text, confidence
         self.entered, self.release = entered, release
 
@@ -54,8 +54,7 @@ class SpeechTests(unittest.TestCase):
         self.assertEqual(self.echoed, [])
 
     def test_merged_utterance_runs_every_command_in_order(self):
-        # 端点检测把连说的几句并成一段时的实际形态（2026-11-01 上机实录）
-        control = self.make(FakeRecognizer('鸭 鸭 点头 鸭 鸭 摇头 鸭 鸭 歪头', 0.80))
+        control = self.make(FakeRecognizer('duck duck nod duck duck shake duck duck tilt', 0.80))
         control.submit(b'pcm')
         self.assertTrue(control.idle.wait(1))
         self.assertEqual(self.executor.commands, ['nod', 'shake', 'tilt'])
@@ -70,21 +69,19 @@ class SpeechTests(unittest.TestCase):
 
         self.echoed = []
         self.executor = Refusing()
-        control = speech.VoiceControl(lambda: FakeRecognizer('鸭 鸭 点头 鸭 鸭 摇头', 0.9),
+        control = speech.VoiceControl(lambda: FakeRecognizer('duck duck nod duck duck shake', 0.9),
                                       self.executor, self.echoed.append)
         self.addCleanup(control.close)
         self.assertTrue(control.ready.wait(1))
         control.submit(b'pcm')
         self.assertTrue(control.idle.wait(1))
-        # 第一条做不成，后面的就不做了——省得在半截状态下继续动作
         self.assertEqual(self.executor.commands, ['nod', 'shake'])
         view = control.last_view()
         self.assertFalse(view['accepted'])
-        # 失败原因要带给手机页 / 桌面（robotd 的公开理由，不含识别原话）
         self.assertEqual(view['reason'], 'robot is sitting; stand up first')
 
     def test_explicit_stop_takes_priority_over_other_commands_in_a_merged_utterance(self):
-        control = self.make(FakeRecognizer('走一步 鸭鸭 停下 鸭鸭 点头', 0.9))
+        control = self.make(FakeRecognizer('walk duck duck stop duck duck nod', 0.9))
         control.submit(b'pcm')
         self.assertTrue(control.idle.wait(1))
         self.assertEqual(self.executor.commands, ['stop'])
@@ -106,7 +103,7 @@ class SpeechTests(unittest.TestCase):
         self.assertEqual(self.echoed, [b'pcm'])
 
     def test_ordinary_low_confidence_and_negative_speech_keep_echo(self):
-        for text, score in [('你好', 1), ('坐下', .4), ('不要坐下', 1), ('复读坐下', 1)]:
+        for text, score in [('hello there', 1), ('sit', .4), ("don't sit", 1), ('repeat sit', 1)]:
             control = self.make(FakeRecognizer(text, score))
             control.submit(b'pcm')
             self.assertTrue(control.idle.wait(1))

@@ -1,8 +1,13 @@
 #!/usr/bin/python3
-"""Microduck 第一次开机初始化：起名、热点配置、识别躯干 IMU。
+"""Microduck / Armature first-boot initialization:
+- ARMATURE partition provisioning (SSH keys, password auth, Wi-Fi profile, optional hostname/hotspot)
+- Deterministic hostname derivation (duck-XXXX)
+- Hotspot connection creation (Microduck-XXXX)
+- Local CA + TLS server certificate generation
+- Trunk IMU I2C detection and TOML registration
 
-设计成可以在临时目录里测试：所有绝对路径都相对于 root（默认 /），
-外部命令和 I2C 探测都可以注入。
+Designed for offline/temp-root unit testing: all paths are resolved relative to `root`
+(default /), and external command runners / fake I2C buses can be injected.
 """
 import argparse
 import ctypes
@@ -21,7 +26,7 @@ from pathlib import Path
 
 try:
     import tomllib
-except ImportError:  # pragma: no cover - 镜像里是 Python 3.13
+except ImportError:  # pragma: no cover - image ships Python 3.13
     tomllib = None  # type: ignore[assignment]
 
 DEFAULT_ROOT = os.environ.get("MICRODUCK_ROOT", "/")
@@ -30,6 +35,14 @@ IS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
 TRUNK_HEADER_RE = re.compile(
     r"^\s*\[\s*(?:\"trunk_imu\"|'trunk_imu'|trunk_imu)\s*\]\s*(?:#.*)?$")
 ANY_HEADER_RE = re.compile(r"^\s*\[\[?.*\]\]?\s*(?:#.*)?$")
+HOSTNAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+SSH_KEY_PREFIXES = (
+    "ssh-ed25519 ",
+    "ssh-rsa ",
+    "ecdsa-sha2-",
+    "sk-ssh-ed25519@",
+    "sk-ecdsa-sha2-",
+)
 
 
 @dataclass
@@ -49,13 +62,13 @@ def _default_run(args, timeout=10):
     except subprocess.TimeoutExpired as exc:
         out = exc.stdout if isinstance(exc.stdout, str) else ""
         err = exc.stderr if isinstance(exc.stderr, str) else ""
-        return Result(124, out, err + "\n超时")
+        return Result(124, out, err + "\ntimeout")
     except OSError as exc:
         return Result(126, "", str(exc))
 
 
 def clean_serial(raw):
-    """去掉 NUL 和空白；不是可打印 ASCII 就返回 None。"""
+    """Strip NUL bytes and whitespace; return None if empty or non-printable ASCII."""
     if raw is None:
         return None
     value = raw.replace(b"\x00", b"").strip()
@@ -67,11 +80,11 @@ def clean_serial(raw):
 
 
 def hostname_from_seed(seed):
-    """官方 configd identity 的算法：sha256 前 2 字节的十六进制。"""
+    """Official configd identity algorithm: duck- + first 2 bytes of SHA-256 hex."""
     return "duck-" + hashlib.sha256(seed).digest()[:2].hex()
 
 
-# 兼容一个更直白的名字，测试和外部脚本都能用。
+# Clear alias used by tests and external helpers.
 duck_name = hostname_from_seed
 
 
@@ -117,7 +130,7 @@ class _I2CRdWr(ctypes.Structure):
 
 
 class _I2CDev:
-    """i2c-dev 节点：打开后 flock，和 robotd 的读法一样。"""
+    """Open an i2c-dev node with non-blocking flock matching robotd behavior."""
 
     def __init__(self, path):
         import fcntl
@@ -152,7 +165,7 @@ class _I2CDev:
 
 
 class _FakeDev:
-    """测试用：同样的 select/register/read4，应答来自 JSON。"""
+    """Test double implementing select/register/read4 from JSON fixtures."""
 
     def __init__(self, path, spec, counts):
         self.path = path
@@ -225,7 +238,7 @@ def _errno_name(exc):
 
 
 def _lock_holder(path, fake_spec=None):
-    """持有节点 flock 的进程（comm, pid）；不知道就返回 (None, None)。"""
+    """Return (comm, pid) holding flock on device node, or (None, None)."""
     if fake_spec is not None:
         bus = fake_spec.get(path) or {}
         return (bus.get("held") or {}).get("by"), None
@@ -254,17 +267,17 @@ def _bno_header(data):
 def _show(seen):
     kind, value, why = seen
     if kind == "absent":
-        return "没有应答（%s）" % why
+        return "no response (%s)" % why
     if kind == "error":
-        return "出错（%s）" % why
+        return "error (%s)" % why
     if isinstance(value, bytes):
         length, channel, _ = _bno_header(value)
-        return "头 %s（长度 %d，通道 %d）" % (value.hex(" "), length, channel)
+        return "header %s (len %d, ch %d)" % (value.hex(" "), length, channel)
     return "%#04x" % value
 
 
 def _look(dev, addr, reg):
-    """读两遍，间隔 20 ms -> (state, value, text)。"""
+    """Read twice, 20 ms apart -> (state, value, text)."""
     seen = []
     for attempt in range(2):
         if attempt:
@@ -273,8 +286,8 @@ def _look(dev, addr, reg):
             dev.select(addr)
         except OSError as exc:
             if exc.errno == errno.EBUSY:
-                return "busy", None, "EBUSY：内核驱动占着这个地址，没有读"
-            return "error", None, "I2C_SLAVE 出错（%s）" % _errno_name(exc)
+                return "busy", None, "EBUSY: claimed by kernel driver; skipped read"
+            return "error", None, "I2C_SLAVE error (%s)" % _errno_name(exc)
         try:
             seen.append(("value", dev.register(addr, reg) if reg is not None
                          else dev.read4(addr), ""))
@@ -291,6 +304,11 @@ def _look(dev, addr, reg):
     return seen[0][0], seen[0][1], text
 
 
+def _safe_nm_id(ssid):
+    clean = re.sub(r"[^A-Za-z0-9._-]+", "-", str(ssid or "").strip()).strip("-")
+    return ("Armature-WiFi-" + (clean[:32] or "net"))
+
+
 class Firstboot:
     def __init__(self, root=DEFAULT_ROOT, *, run_cmd=None, fake_bus=None,
                  now=None, log_stream=None, random_bytes=None):
@@ -301,9 +319,13 @@ class Firstboot:
         self.out = log_stream if log_stream is not None else sys.stdout
         self.random_bytes = random_bytes or secrets.token_bytes
         self.hostname = None
+        self.provisioned_hostname = None
+        self.provision_hotspot_ssid = None
+        self.provision_hotspot_psk = None
+        self.provision_summary = {}
         self._log_warned = False
 
-    # ---- 路径与日志 ----
+    # ---- Paths & Logging ----
 
     def path(self, absolute):
         absolute = str(absolute)
@@ -322,7 +344,7 @@ class Firstboot:
         except OSError as exc:
             if not self._log_warned:
                 self._log_warned = True
-                print("警告：写 firstboot 日志失败：%s" % exc, file=sys.stderr, flush=True)
+                print("Warning: failed to write firstboot log: %s" % exc, file=sys.stderr, flush=True)
 
     def _call(self, args, timeout=10):
         runner = self.run_cmd or _default_run
@@ -332,10 +354,270 @@ class Firstboot:
             return runner(args)
 
     def _run_allowed(self):
-        # 在临时 root 里不能真的改本机主机名 / 加载模块；注入了 runner 就是测试。
+        # Never mutate host hostname/mounts in temp roots unless a runner was injected for tests.
         return self.root == Path("/") or self.run_cmd is not None
 
-    # ---- 起名 ----
+    # ---- ARMATURE Provisioning Partition ----
+
+    def _find_armature_device(self):
+        by_label = self.path("/dev/disk/by-label/ARMATURE")
+        if by_label.exists() or by_label.is_symlink():
+            return str(by_label)
+        if not self._run_allowed():
+            return None
+        for cmd in (["blkid", "-L", "ARMATURE"], ["findfs", "LABEL=ARMATURE"]):
+            res = self._call(cmd, timeout=5)
+            dev = (res.stdout or "").strip().splitlines()
+            if res.returncode == 0 and dev and dev[0].strip():
+                return dev[0].strip()
+        return None
+
+    def _with_armature_dir(self, callback):
+        """Locate ARMATURE config dir (mounting LABEL=ARMATURE on real Linux if needed)."""
+        for static_dir in (self.path("/ARMATURE"), self.path("/mnt/armature"), self.path("/boot")):
+            for fname in ("armature-provision.json", "armature.json"):
+                if (static_dir / fname).is_file():
+                    return callback(static_dir, True)
+
+        mnt = self.path("/run/microduck/armature-mnt")
+        for fname in ("armature-provision.json", "armature.json"):
+            if (mnt / fname).is_file():
+                return callback(mnt, True)
+
+        dev = self._find_armature_device()
+        if not dev or not self._run_allowed():
+            return callback(None, False)
+
+        mnt.mkdir(parents=True, exist_ok=True)
+        mounted = False
+        writable = False
+        try:
+            res = self._call(["mount", "-t", "vfat", "-o", "rw,utf8,umask=0007", dev, str(mnt)], timeout=10)
+            if res.returncode == 0:
+                mounted = True
+                writable = True
+            else:
+                res_ro = self._call(["mount", "-t", "vfat", "-o", "ro", dev, str(mnt)], timeout=10)
+                if res_ro.returncode == 0:
+                    mounted = True
+                else:
+                    self.log("Warning: found ARMATURE device %s but failed to mount: %s" %
+                             (dev, (res.stderr or res_ro.stderr or res.stdout).strip()))
+                    return callback(None, False)
+            return callback(mnt, writable)
+        finally:
+            if mounted:
+                self._call(["umount", str(mnt)], timeout=10)
+
+    def _apply_ssh_config(self, ssh_cfg):
+        password_auth = True
+        if "password_auth" in ssh_cfg:
+            password_auth = bool(ssh_cfg["password_auth"])
+        keys_raw = ssh_cfg.get("authorized_keys") or []
+        if isinstance(keys_raw, str):
+            keys_raw = keys_raw.splitlines()
+        valid_keys = []
+        for item in keys_raw:
+            line = str(item or "").strip()
+            if line and line.startswith(SSH_KEY_PREFIXES):
+                if line not in valid_keys:
+                    valid_keys.append(line)
+
+        if valid_keys:
+            ssh_dir = self.path("/home/radxa/.ssh")
+            ssh_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                os.chmod(ssh_dir, 0o700)
+            except OSError:
+                pass
+            auth_file = ssh_dir / "authorized_keys"
+            existing = []
+            if auth_file.is_file():
+                try:
+                    existing = [l.strip() for l in auth_file.read_text(encoding="utf-8").splitlines() if l.strip()]
+                except OSError:
+                    existing = []
+            merged = list(existing)
+            for k in valid_keys:
+                if k not in merged:
+                    merged.append(k)
+            _atomic_write(auth_file, ("\n".join(merged) + "\n").encode("utf-8"), 0o600)
+            if IS_ROOT and hasattr(os, "chown"):
+                try:
+                    import pwd
+                    entry = pwd.getpwnam("radxa")
+                    os.chown(ssh_dir, entry.pw_uid, entry.pw_gid)
+                    os.chown(auth_file, entry.pw_uid, entry.pw_gid)
+                except (ImportError, KeyError, OSError):
+                    pass
+            self.log("Provisioned %d SSH authorized_key(s) for radxa" % len(valid_keys))
+
+        val = "yes" if password_auth else "no"
+        sshd_conf = self.path("/etc/ssh/sshd_config.d/10-microduck.conf")
+        content = (
+            "# Configured by Armature firstboot provisioning\n"
+            "PasswordAuthentication %s\n"
+            "PermitRootLogin no\n"
+            "KbdInteractiveAuthentication %s\n"
+        ) % (val, val)
+        _atomic_write(sshd_conf, content.encode("utf-8"), 0o644)
+        self.log("SSH PasswordAuthentication set to %s (PermitRootLogin no)" % val)
+        return {"authorized_keys_count": len(valid_keys), "password_auth": password_auth}
+
+    def _apply_wifi_config(self, wifi_cfg):
+        ssid = str(wifi_cfg.get("ssid") or "").strip()
+        if not ssid:
+            return None
+        psk = str(wifi_cfg.get("psk") or "")
+        band = str(wifi_cfg.get("band") or "").strip().lower()
+        hidden = bool(wifi_cfg.get("hidden", False))
+        conn_id = _safe_nm_id(ssid)
+        conn_uuid = str(uuid.uuid5(uuid.NAMESPACE_DNS, "armature-wifi:" + ssid))
+        lines = [
+            "[connection]",
+            "id=%s" % conn_id,
+            "uuid=%s" % conn_uuid,
+            "type=wifi",
+            "interface-name=wlan0",
+            "autoconnect=true",
+            "autoconnect-priority=100",
+            "autoconnect-retries=-1",
+            "[wifi]",
+            "mode=infrastructure",
+            "ssid=%s" % ssid,
+        ]
+        if band in ("a", "bg"):
+            lines.append("band=%s" % band)
+        if hidden:
+            lines.append("hidden=true")
+        if psk and psk != "***APPLIED***":
+            lines.extend([
+                "[wifi-security]",
+                "key-mgmt=wpa-psk",
+                "psk=%s" % psk,
+            ])
+        lines.extend([
+            "[ipv4]",
+            "method=auto",
+            "[ipv6]",
+            "method=auto",
+        ])
+        target = self.path("/etc/NetworkManager/system-connections/%s.nmconnection" % conn_id)
+        _atomic_write(target, ("\n".join(lines) + "\n").encode("utf-8"), 0o600)
+        if IS_ROOT and hasattr(os, "chown"):
+            try:
+                os.chown(target, 0, 0)
+            except OSError:
+                pass
+        self.log("Provisioned Wi-Fi profile for SSID %r (%s)" % (ssid, target.name))
+        return {"ssid": ssid, "file": target.name, "secured": bool(psk and psk != "***APPLIED***")}
+
+    def _apply_studio_config(self, studio_cfg):
+        open_lan = studio_cfg.get("open_lan", True)
+        dropin = self.path("/etc/systemd/system/microduck-studio.service.d/20-armature-bind.conf")
+        if open_lan is False:
+            _atomic_write(
+                dropin,
+                b"# Restricted to localhost by ARMATURE provisioning\n[Service]\nExecStart=\nExecStart=/usr/bin/python3 -I run.py --listen 127.0.0.1:8000\n",
+                0o644,
+            )
+            self.log("Studio bind restricted to 127.0.0.1:8000")
+        elif dropin.exists():
+            try:
+                dropin.unlink()
+            except OSError:
+                pass
+        return {"open_lan": bool(open_lan)}
+
+    def apply_armature_provision(self):
+        """Read armature-provision.json from ARMATURE FAT32 / /boot if present."""
+        def _apply(cfg_dir, writable):
+            if cfg_dir is None:
+                return {"found": False}
+            cfg_path = None
+            for fname in ("armature-provision.json", "armature.json"):
+                cand = cfg_dir / fname
+                if cand.is_file():
+                    cfg_path = cand
+                    break
+            if cfg_path is None:
+                return {"found": False}
+            try:
+                cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                self.log("Warning: failed to parse %s: %s" % (cfg_path, exc))
+                return {"found": True, "error": str(exc)}
+            if not isinstance(cfg, dict):
+                return {"found": True, "error": "root JSON value must be an object"}
+
+            summary = {"found": True, "source": str(cfg_path)}
+            custom_host = str(cfg.get("hostname") or "").strip().lower()
+            if custom_host:
+                if HOSTNAME_RE.match(custom_host):
+                    self.provisioned_hostname = custom_host
+                    summary["hostname"] = custom_host
+                else:
+                    self.log("Warning: ignoring invalid provisioned hostname %r" % custom_host)
+
+            hotspot_cfg = cfg.get("hotspot")
+            if isinstance(hotspot_cfg, dict):
+                if str(hotspot_cfg.get("ssid") or "").strip():
+                    self.provision_hotspot_ssid = str(hotspot_cfg["ssid"]).strip()
+                if str(hotspot_cfg.get("psk") or "").strip():
+                    self.provision_hotspot_psk = str(hotspot_cfg["psk"]).strip()
+
+            ssh_cfg = cfg.get("ssh")
+            if isinstance(ssh_cfg, dict):
+                summary["ssh"] = self._apply_ssh_config(ssh_cfg)
+
+            wifi_cfg = cfg.get("wifi")
+            wifi_applied = None
+            if isinstance(wifi_cfg, dict):
+                wifi_applied = self._apply_wifi_config(wifi_cfg)
+                if wifi_applied:
+                    summary["wifi"] = wifi_applied
+
+            studio_cfg = cfg.get("studio")
+            if isinstance(studio_cfg, dict):
+                summary["studio"] = self._apply_studio_config(studio_cfg)
+
+            # Scrub plaintext Wi-Fi PSK from removable config after applying it.
+            if writable and isinstance(wifi_cfg, dict) and wifi_cfg.get("psk") and wifi_cfg.get("psk") != "***APPLIED***":
+                try:
+                    scrubbed = json.loads(json.dumps(cfg))
+                    scrubbed["wifi"]["psk"] = "***APPLIED***"
+                    scrubbed["provisioned_at"] = float(self.now())
+                    _atomic_write(cfg_path, (json.dumps(scrubbed, indent=2) + "\n").encode("utf-8"), 0o644)
+                    self.log("Scrubbed Wi-Fi PSK from %s" % cfg_path)
+                except OSError as exc:
+                    self.log("Warning: could not scrub Wi-Fi PSK on %s: %s" % (cfg_path, exc))
+            return summary
+
+        self.provision_summary = self._with_armature_dir(_apply)
+        return self.provision_summary
+
+    def _export_armature_status(self, status_data):
+        status_bytes = (json.dumps(status_data, indent=2) + "\n").encode("utf-8")
+        target = self.path("/var/lib/microduck/armature-status.json")
+        _atomic_write(target, status_bytes, 0o644)
+
+        def _sync(cfg_dir, writable):
+            if cfg_dir is None or not writable:
+                return
+            # Avoid cluttering /boot unless ARMATURE files are already staged there.
+            if cfg_dir == self.path("/boot") and not (cfg_dir / "armature-provision.json").exists():
+                return
+            try:
+                _atomic_write(cfg_dir / "armature-status.json", status_bytes, 0o644)
+                log_src = self.path("/var/log/microduck-firstboot.log")
+                if log_src.is_file():
+                    _atomic_write(cfg_dir / "armature-firstboot.log", log_src.read_bytes(), 0o644)
+            except OSError:
+                pass
+
+        self._with_armature_dir(_sync)
+
+    # ---- Hostname ----
 
     def read_serial(self):
         try:
@@ -344,19 +626,24 @@ class Firstboot:
             return None
 
     def read_wlan_mac(self):
+        addr_path = self.path("/sys/class/net/wlan0/address")
+        if not addr_path.exists() and self._run_allowed():
+            self._call(["udevadm", "settle", "--timeout=5"], timeout=6)
         try:
-            return clean_serial(self.path("/sys/class/net/wlan0/address").read_bytes())
+            return clean_serial(addr_path.read_bytes())
         except OSError:
             return None
 
     def pick_name(self):
+        if self.provisioned_hostname:
+            return self.provisioned_hostname, "ARMATURE provision"
         serial = self.read_serial()
         if serial:
-            return hostname_from_seed(serial), "序列号 %s" % serial.decode("ascii")
+            return hostname_from_seed(serial), "serial %s" % serial.decode("ascii")
         mac = self.read_wlan_mac()
         if mac:
             return hostname_from_seed(mac), "wlan0 MAC %s" % mac.decode("ascii")
-        return "duck-" + self.random_bytes(2).hex(), "随机 2 字节"
+        return "duck-" + self.random_bytes(2).hex(), "random 2 bytes"
 
     def _read_hostname(self):
         try:
@@ -429,21 +716,23 @@ class Firstboot:
                       _mode_of(stat_info, 0o644), stat_info)
         self.rewrite_hosts(old, name)
         self.hostname = name
-        self.log("起名：%s -> %s" % (source, name))
-        self.log("已写 /etc/hostname：%s" % name)
+        self.log("Hostname derived from %s -> %s" % (source, name))
+        self.log("Updated /etc/hostname: %s" % name)
         if self._run_allowed():
             result = self._call(["hostname", name], timeout=5)
             if result.returncode == 0:
-                self.log("hostname %s 已生效" % name)
+                self.log("Applied runtime hostname %s" % name)
             else:
-                self.log("提示：hostname %s 失败（退出 %s）：%s" %
+                self.log("Warning: hostname %s failed (exit %s): %s" %
                          (name, result.returncode, (result.stderr or result.stdout).strip()))
         return name
 
-    # ---- 热点配置 ----
+    # ---- Hotspot Configuration ----
 
     @staticmethod
-    def _hotspot_text(suffix):
+    def _hotspot_text(suffix, *, ssid=None, psk=None):
+        final_ssid = ssid or ("Microduck-%s" % suffix)
+        final_psk = psk or "microduck"
         return (
             "[connection]\n"
             "id=Microduck-Hotspot\n"
@@ -453,7 +742,7 @@ class Firstboot:
             "autoconnect=false\n"
             "[wifi]\n"
             "mode=ap\n"
-            "ssid=Microduck-%s\n"
+            "ssid=%s\n"
             "band=bg\n"
             "channel=6\n"
             "[wifi-security]\n"
@@ -462,48 +751,50 @@ class Firstboot:
             "pairwise=ccmp\n"
             "group=ccmp\n"
             "pmf=1\n"
-            "psk=microduck\n"
+            "psk=%s\n"
             "[ipv4]\n"
             "method=shared\n"
             "address1=10.42.0.1/24\n"
             "[ipv6]\n"
             "method=disabled\n"
-        ) % (uuid.uuid4(), suffix)
+        ) % (uuid.uuid4(), final_ssid, final_psk)
 
     def setup_hotspot(self, name, force=False):
         suffix = name.split("-", 1)[1] if "-" in name else name
+        ssid = self.provision_hotspot_ssid or ("Microduck-%s" % suffix)
+        psk = self.provision_hotspot_psk or "microduck"
         target = self.path("/etc/NetworkManager/system-connections/Microduck-Hotspot.nmconnection")
         if (target.exists() or target.is_symlink()) and not force:
-            self.log("热点配置已存在，不覆盖：%s" % target)
+            self.log("Hotspot keyfile already exists, keeping: %s" % target)
             return target
         if target.exists() or target.is_symlink():
-            self.log("重新写热点配置：%s" % target)
+            self.log("Rebuilding hotspot keyfile: %s" % target)
         target.parent.mkdir(parents=True, exist_ok=True)
         try:
             os.chmod(target.parent, 0o755)
         except OSError:
             pass
-        _atomic_write(target, self._hotspot_text(suffix).encode("utf-8"), 0o600)
+        _atomic_write(target, self._hotspot_text(suffix, ssid=ssid, psk=psk).encode("utf-8"), 0o600)
         if IS_ROOT and hasattr(os, "chown"):
             try:
                 os.chown(target, 0, 0)
             except OSError:
                 pass
-        self.log("已写热点配置：Microduck-Hotspot（SSID Microduck-%s，地址 10.42.0.1/24）" % suffix)
+        self.log("Wrote hotspot keyfile: Microduck-Hotspot (SSID %s, IP 10.42.0.1/24)" % ssid)
         return target
 
-    # ---- HTTPS 证书（局部 CA） ----
+    # ---- HTTPS Certificates (Local CA) ----
 
     TLS_DIR = "/etc/microduck/tls"
     TLS_SUBJECT = "/CN=Microduck-Local-CA"
-    TLS_SERVER_DAYS = "820"  # Leave margin below Apple's 825-day server certificate limit.
+    TLS_SERVER_DAYS = "820"  # Keep safely under Apple's 825-day leaf cert cap.
 
     def _openssl(self, args, what):
         result = self._call(["openssl"] + args, timeout=60)
         if result.returncode != 0:
             lines = (result.stderr or result.stdout or "").strip().splitlines()
             detail = lines[-1] if lines else ""
-            raise RuntimeError("openssl %s 失败（退出 %s）：%s" % (what, result.returncode, detail))
+            raise RuntimeError("openssl %s failed (exit %s): %s" % (what, result.returncode, detail))
         return result
 
     def _backup_tls(self, directory):
@@ -515,9 +806,9 @@ class Firstboot:
             dst = directory / ("%s.bak-%s" % (name, stamp))
             try:
                 os.replace(src, dst)
-                self.log("备份旧证书：%s -> %s" % (src.name, dst.name))
+                self.log("Backed up existing certificate: %s -> %s" % (src.name, dst.name))
             except OSError as exc:
-                self.log("备份旧证书失败：%s：%s" % (src, exc))
+                self.log("Failed to back up certificate %s: %s" % (src, exc))
 
     def _chmod_tls(self, directory):
         for name, mode in (("ca.key", 0o600), ("duck.key", 0o600),
@@ -533,15 +824,15 @@ class Firstboot:
             entry = pwd.getpwnam("radxa")
         except (ImportError, KeyError):
             return
-        # leaf 私钥要能被 Studio（radxa）读；CA 私钥保持 root。
+        # Studio runs as radxa and must read duck.key; ca.key remains root-only.
         try:
             os.chown(directory / "duck.key", entry.pw_uid, entry.pw_gid)
         except OSError as exc:
-            self.log("提示：duck.key 属主没改成 radxa：%s" % exc)
+            self.log("Notice: failed to chown duck.key to radxa: %s" % exc)
 
     def setup_tls(self, name=None, force=False):
-        """生成局部 CA + 服务器证书（SAN 含 hotspot 地址、主机名和 .local）。
-        幂等：ca.crt / duck.crt / duck.key 都在就跳过；旧的自签 leaf 没有 ca.crt 时先备份再重生成。"""
+        """Generate local CA + server TLS certificate (SAN: hotspot IP, hostname, .local).
+        Idempotent when ca.crt/duck.crt/duck.key already exist; backs up legacy self-signed certs."""
         name = name or self.hostname or self._read_hostname()
         if not name:
             name, _ = self.pick_name()
@@ -549,7 +840,7 @@ class Firstboot:
         ca_key, ca_crt = directory / "ca.key", directory / "ca.crt"
         key, crt = directory / "duck.key", directory / "duck.crt"
         if crt.exists() and key.exists() and ca_crt.exists() and not force:
-            self.log("HTTPS 证书已存在，不覆盖：%s" % directory)
+            self.log("HTTPS certificate already exists, skipping: %s" % directory)
             return crt
         directory.mkdir(parents=True, exist_ok=True)
         try:
@@ -558,14 +849,14 @@ class Firstboot:
             pass
         if force or ((crt.exists() or key.exists()) and not ca_crt.exists()):
             self._backup_tls(directory)
-        self._openssl(["genrsa", "-out", str(ca_key), "2048"], "生成 CA 私钥")
+        self._openssl(["genrsa", "-out", str(ca_key), "2048"], "CA private key generation")
         self._openssl(["req", "-x509", "-new", "-nodes", "-key", str(ca_key),
                        "-days", "3650", "-sha256", "-subj", self.TLS_SUBJECT,
-                       "-out", str(ca_crt)], "生成 CA 证书")
-        self._openssl(["genrsa", "-out", str(key), "2048"], "生成服务器私钥")
+                       "-out", str(ca_crt)], "CA certificate generation")
+        self._openssl(["genrsa", "-out", str(key), "2048"], "server private key generation")
         csr, ext = directory / "duck.csr", directory / "duck.ext"
         self._openssl(["req", "-new", "-key", str(key), "-subj", "/CN=%s" % name,
-                       "-out", str(csr)], "生成服务器请求")
+                       "-out", str(csr)], "server CSR generation")
         _atomic_write(ext, (
             "basicConstraints=CA:FALSE\n"
             "keyUsage=critical,digitalSignature,keyEncipherment\n"
@@ -574,17 +865,17 @@ class Firstboot:
             % (name, name)).encode("utf-8"), 0o600)
         self._openssl(["x509", "-req", "-in", str(csr), "-CA", str(ca_crt), "-CAkey", str(ca_key),
                        "-CAcreateserial", "-days", self.TLS_SERVER_DAYS, "-sha256", "-extfile", str(ext),
-                       "-out", str(crt)], "签发服务器证书")
+                       "-out", str(crt)], "server certificate signing")
         for leftover in (csr, ext, directory / "ca.srl"):
             try:
                 leftover.unlink()
             except OSError:
                 pass
         self._chmod_tls(directory)
-        self.log("已生成 HTTPS 证书：%s（SAN %s、%s.local、10.42.0.1）" % (crt, name, name))
+        self.log("Generated HTTPS certificate: %s (SAN %s, %s.local, 10.42.0.1)" % (crt, name, name))
         return crt
 
-    # ---- IMU ----
+    # ---- Trunk IMU Detection ----
 
     I2C_BUSES = ("/dev/i2c-3", "/dev/i2c-4")
     I2C_SLAVE, I2C_RDWR, I2C_M_RD = 0x0703, 0x0707, 0x0001
@@ -601,7 +892,7 @@ class Firstboot:
         return spec
 
     def _detect_i2c(self):
-        """与 imu-module-install.sh 的 probe_i2c 相同的识别规则。"""
+        """Matches the probe_i2c decision rules from imu-module-install."""
         events = []
 
         def emit(kind, text):
@@ -611,25 +902,25 @@ class Firstboot:
         fake_counts = {}
         cands, unsure, hints, buses, held = [], [], [], 0, 0
         for path in self.I2C_BUSES:
-            wire = "J5（i2c3-pihat）" if path.endswith("3") else "40 针 27/28 脚（i2c4-m0）"
+            wire = "J5 (i2c3-pihat)" if path.endswith("3") else "40-pin header 27/28 (i2c4-m0)"
             try:
                 dev = _FakeDev(path, fake_spec, fake_counts) if fake_spec is not None \
                     else _I2CDev(str(self.path(path)))
             except FileNotFoundError:
-                emit("WARN", "%s 不存在：%s 的 overlay 没开，这条线不探" % (path, wire))
+                emit("WARN", "%s missing: %s overlay not enabled; skipping bus" % (path, wire))
                 continue
             except BlockingIOError:
                 comm, pid = _lock_holder(path if fake_spec is not None
                                          else str(self.path(path)), fake_spec)
-                who = "%s，pid %s" % (comm, pid) if comm and pid else comm or "另一个进程"
-                emit("WARN", "%s 被 %s 占用（同一把 flock），这条线没探" % (path, who))
+                who = "%s (pid %s)" % (comm, pid) if comm and pid else comm or "another process"
+                emit("WARN", "%s held by %s (flock); skipping bus" % (path, who))
                 emit("HELD", "%s %s" % (path, comm or "?"))
-                unsure.append("%s 被 %s 占用，没探" % (path, who))
+                unsure.append("%s held by %s; skipped" % (path, who))
                 held += 1
                 continue
             except OSError as exc:
-                emit("WARN", "%s 打不开（%s）" % (path, _errno_name(exc)))
-                unsure.append("%s 打不开（%s）" % (path, _errno_name(exc)))
+                emit("WARN", "Failed to open %s (%s)" % (path, _errno_name(exc)))
+                unsure.append("Failed to open %s (%s)" % (path, _errno_name(exc)))
                 continue
             buses += 1
             try:
@@ -641,9 +932,9 @@ class Firstboot:
             finally:
                 dev.close()
             for addr, (state, value, text) in found.items():
-                what = "BNO08x 头" if addr in self.BNO_ADDRS else \
+                what = "BNO08x header" if addr in self.BNO_ADDRS else \
                     "WHO_AM_I" if addr in self.LSM_ADDRS else "chip ID"
-                emit("LOG", "%s %#04x %s：%s" % (path, addr, what, text))
+                emit("LOG", "%s %#04x %s: %s" % (path, addr, what, text))
             for addr in self.BNO_ADDRS:
                 state, value, text = found[addr]
                 if state == "absent":
@@ -652,12 +943,12 @@ class Firstboot:
                     cands.append(("bno08x", path, addr))
                     continue
                 unsure.append("%s %#04x " % (path, addr) + {
-                    "busy": "被内核驱动占着",
-                    "error": "读出错：%s" % text,
-                    "unstable": "两次读得不一样：%s" % text,
-                }.get(state, "有应答，但不像 BNO08x：%s" % text))
+                    "busy": "held by kernel driver",
+                    "error": "read error: %s" % text,
+                    "unstable": "inconsistent consecutive reads: %s" % text,
+                }.get(state, "responded, not matching BNO08x: %s" % text))
                 if state == "value" and value == b"\xff\xff\xff\xff":
-                    hints.append("%s %#04x 读到 ff ff ff ff：BNO08x 可能正在复位，过几秒再试"
+                    hints.append("%s %#04x returned ff ff ff ff: BNO08x may still be resetting; retry shortly"
                                  % (path, addr))
             lsm = []
             for addr in self.LSM_ADDRS:
@@ -668,17 +959,17 @@ class Firstboot:
                     lsm.append(addr)
                     continue
                 unsure.append("%s %#04x " % (path, addr) + {
-                    "busy": "被内核驱动占着",
-                    "error": "读出错：%s" % text,
-                    "unstable": "两次读得不一样：%s" % text,
-                }.get(state, "有应答，但 WHO_AM_I 不是 0x70：%s" % text))
+                    "busy": "held by kernel driver",
+                    "error": "read error: %s" % text,
+                    "unstable": "inconsistent consecutive reads: %s" % text,
+                }.get(state, "responded, WHO_AM_I != 0x70: %s" % text))
                 if state == "value":
-                    hints.append("%s %#04x 的 WHO_AM_I 不是 0x70：LSM6DSV16X 可能停在"
-                                 "嵌入功能的寄存器页，断电重上再试" % (path, addr))
+                    hints.append("%s %#04x WHO_AM_I is not 0x70: LSM6DSV16X may be stuck on an embedded "
+                                 "register bank; power-cycle and retry" % (path, addr))
                 if state == "busy" and path == "/dev/i2c-3" and addr == 0x6A:
-                    hints.append("J5 的 0x6a 被内核驱动占着：D1 版 HAT 上可能是给板载 IMU 绑的驱动。"
-                                 "确认躯干模块是 0x6B 后，用显式命令：install <文件目录> "
-                                 "lsm6dsv16x /dev/i2c-3 0x6B")
+                    hints.append("J5 0x6a is claimed by a kernel driver (likely onboard D1 HAT IMU). "
+                                 "If your trunk module is at 0x6B, configure manually: "
+                                 "install <dir> lsm6dsv16x /dev/i2c-3 0x6B")
             if path == "/dev/i2c-4":
                 cands += [("lsm6dsv16x", path, addr) for addr in lsm]
                 continue
@@ -687,34 +978,30 @@ class Firstboot:
             for addr in (self.ACC_ADDR, self.GYRO_ADDR):
                 state, value, text = found[addr]
                 if state in ("error", "unstable"):
-                    unsure.append("%s %#04x（BMI088 的地址）" % (path, addr)
-                                  + ("读出错" if state == "error" else "两次读得不一样")
-                                  + "：%s；这条线本身可能有问题，别的地址的「没应答」也不可信" % text)
-            emit("LOG", "%s：%s" % (
+                    unsure.append("%s %#04x (BMI088) " % (path, addr)
+                                  + ("read error" if state == "error" else "inconsistent reads")
+                                  + ": %s; bus errors may make absent addresses unreliable" % text)
+            emit("LOG", "%s: %s" % (
                 path,
-                "认出 C1 版 HAT（BMI088 0x19 = 0x1e，0x68 = 0x0f）" if c1 else
-                "没认出 C1 版 HAT（BMI088 的 0x19 = 0x1e、0x68 = 0x0f 没有同时对上）"))
+                "detected C1 HAT (BMI088 0x19=0x1e, 0x68=0x0f)" if c1 else
+                "did not detect C1 HAT (BMI088 0x19=0x1e / 0x68=0x0f absent)"))
             if c1:
                 cands += [("lsm6dsv16x", path, addr) for addr in lsm]
             elif lsm == [0x6A, 0x6B]:
-                emit("LOG", "%s 0x6a 当作 D1 版 HAT 板载的头部 IMU 跳过，0x6b 当作躯干模块" % path)
+                emit("LOG", "%s 0x6a treated as D1 HAT onboard head IMU (skipped); selecting 0x6b as trunk module" % path)
                 cands.append(("lsm6dsv16x", path, 0x6B))
             elif lsm == [0x6A]:
-                emit("LOG", "%s 0x6a 当作 D1 版 HAT 板载的头部 IMU，不是躯干模块；"
-                            "这条线上没有躯干模块" % path)
-                hints.append("D1 版 HAT：J5 上的躯干模块必须设成 0x6B（模块 SA0 接 3.3 V），"
-                             "D1 上 0x6A 是板载的头部 IMU。只有确认 HAT 是 C1（有 BMI088）、"
-                             "只是 BMI088 读不出来时，才可以用显式命令装 0x6A")
+                emit("LOG", "%s 0x6a treated as D1 HAT onboard head IMU; no trunk IMU detected on this bus" % path)
+                hints.append("D1 HAT: trunk module on J5 must be jumpered to 0x6B (SA0=3.3V); 0x6A is reserved "
+                             "for the onboard IMU. Only use explicit 0x6A install on a verified C1 HAT.")
             elif lsm == [0x6B]:
-                unsure.append("%s 0x6b 有一颗 LSM6DSV16X，但这条线上既没认出 C1 版 HAT，"
-                              "也没有 D1 板载的 0x6a：分不清它是躯干模块还是头部 IMU" % path)
-                hints.append("J5 上只有 0x6B：可能是 R30 没焊好的 D1 版 HAT（板载的头部 IMU "
-                             "落到了 0x6B），也可能是 BMI088 读不出的 C1，或者没插 HAT。"
-                             "先查 HAT；确认 0x6B 就是你接在躯干上的模块，再用显式命令："
-                             "install <文件目录> lsm6dsv16x /dev/i2c-3 0x6B")
+                unsure.append("%s 0x6b hosts an LSM6DSV16X without C1 BMI088 or D1 0x6a: "
+                              "cannot distinguish trunk IMU from head IMU" % path)
+                hints.append("Only 0x6B found on J5: may be D1 HAT onboard IMU with unpopulated R30, "
+                             "or C1 with unresponsive BMI088. Inspect hardware; if 0x6B is the trunk IMU, run "
+                             "explicit install for lsm6dsv16x /dev/i2c-3 0x6B")
         if not buses and not unsure:
-            hints.append("/dev/i2c-3 和 /dev/i2c-4 都不存在：J5 要 i2c3-pihat overlay，"
-                         "27/28 脚要 i2c4-m0 overlay（见 IMU-MODULE.md）")
+            hints.append("Neither /dev/i2c-3 nor /dev/i2c-4 exists: J5 needs i2c3-pihat overlay and pins 27/28 need i2c4-m0 (see IMU-MODULE.md)")
         for source, path, addr in cands:
             emit("CAND", "%s %s %s" % (source, path, addr))
         for why in unsure:
@@ -820,7 +1107,7 @@ class Firstboot:
         text = original.decode("utf-8") if original_exists else ""
         if self._has_trunk_imu(path):
             if not force:
-                self.log("已有 trunk_imu 段，不动：%s" % path)
+                self.log("Existing trunk_imu section found, keeping: %s" % path)
                 section = self._section_text(text)
                 if section:
                     self.log(section)
@@ -831,7 +1118,7 @@ class Firstboot:
         new_text = (base + "\n\n" if base else "") + block
         _atomic_write(path, new_text.encode("utf-8"), _mode_of(stat_info, 0o644), stat_info)
         if tomllib is None:  # pragma: no cover
-            raise RuntimeError("没有 tomllib，无法校验 TOML")
+            raise RuntimeError("tomllib unavailable; cannot validate TOML")
         try:
             tomllib.loads(new_text)
         except Exception as exc:
@@ -842,8 +1129,8 @@ class Firstboot:
                     path.unlink()
                 except OSError:
                     pass
-            raise RuntimeError("TOML 校验失败，已恢复原文件：%s：%s" % (path, exc))
-        self.log("已写 %s：%s %s 0x%02x" %
+            raise RuntimeError("TOML validation failed, restored original %s: %s" % (path, exc))
+        self.log("Updated %s: %s %s 0x%02x" %
                  (path, chosen["driver"], chosen["bus"], chosen["address"]))
         return True
 
@@ -855,11 +1142,11 @@ class Firstboot:
         if self._run_allowed():
             result = self._call(["modprobe", "i2c-dev"], timeout=10)
             if result.returncode != 0:
-                self.log("提示：modprobe i2c-dev 失败（忽略）：%s" %
+                self.log("Notice: modprobe i2c-dev failed (ignored): %s" %
                          (result.stderr or result.stdout).strip())
         verdict, candidates, unsure, hints, log = self._detect_i2c()
         for line in log:
-            self.log("IMU 探测：%s" % line)
+            self.log("IMU probe: %s" % line)
         chosen = None
         if verdict == "one":
             chosen = dict(candidates[0], driver=candidates[0]["source"],
@@ -867,7 +1154,7 @@ class Firstboot:
         written = False
         errors = []
         if chosen is not None:
-            self.log("IMU 识别结论：one；选中 %s %s 0x%02x" %
+            self.log("IMU verdict: one; selected %s %s 0x%02x" %
                      (chosen["source"], chosen["device"], chosen["address"]))
             for target in self._imu_targets():
                 try:
@@ -875,24 +1162,24 @@ class Firstboot:
                         written = True
                 except Exception as exc:
                     errors.append("%s: %s" % (target, exc))
-                    self.log("错误：写 %s 失败：%s" % (target, exc))
+                    self.log("Error: failed writing %s: %s" % (target, exc))
         else:
-            self.log("IMU 识别结论：%s，不写 trunk_imu" % verdict)
+            self.log("IMU verdict: %s; not modifying trunk_imu" % verdict)
             for candidate in candidates:
-                self.log("候选：%s %s 0x%02x" % (candidate["source"], candidate["device"],
-                                                candidate["address"]))
+                self.log("Candidate: %s %s 0x%02x" % (candidate["source"], candidate["device"],
+                                                       candidate["address"]))
             for why in unsure:
-                self.log("认不准：%s" % why)
+                self.log("Ambiguous: %s" % why)
             for hint in hints:
-                self.log("提示：%s" % hint)
+                self.log("Hint: %s" % hint)
             if verdict == "none":
-                self.log("没找到 I²C IMU，主程序会去舵机总线上找 IMU 小板")
+                self.log("No I2C IMU found; robotd will fall back to servo-bus IMU discovery")
         self._write_imu_json(verdict, candidates, unsure, hints, log, written)
         if errors:
-            raise RuntimeError("；".join(errors))
+            raise RuntimeError("; ".join(errors))
         return chosen
 
-    # ---- 完成标记与总流程 ----
+    # ---- Completion Marker & Orchestration ----
 
     def _write_marker(self):
         target = self.path("/var/lib/microduck/firstboot.done")
@@ -903,11 +1190,11 @@ class Firstboot:
             pass
         text = "%.6f %s\n" % (float(self.now()), self.hostname or "")
         _atomic_write(target, text.encode("utf-8"), 0o644)
-        self.log("已写完成标记：%s" % target)
+        self.log("Wrote completion marker: %s" % target)
 
     def run(self, detect_only=False, force=False, hotspot_only=False, tls_only=False):
         if tls_only:
-            self.log("==> 只生成 HTTPS 证书")
+            self.log("==> Regenerating HTTPS certificates only")
             name = self._read_hostname()
             if not name:
                 name, _ = self.pick_name()
@@ -915,14 +1202,14 @@ class Firstboot:
             try:
                 self.setup_tls(name, force=force)
             except Exception as exc:
-                self.log("错误：生成 HTTPS 证书失败：%s" % exc)
-                self.log("汇总：HTTPS 证书没有生成")
+                self.log("Error: HTTPS certificate generation failed: %s" % exc)
+                self.log("Summary: HTTPS certificates were not generated")
                 return 1
-            self.log("汇总：HTTPS 证书已生成（手机连热点后打开 https）")
+            self.log("Summary: HTTPS certificates generated")
             return 0
 
         if hotspot_only:
-            self.log("==> 只重建热点连接")
+            self.log("==> Rebuilding hotspot connection only")
             name = self._read_hostname()
             if not name:
                 name, _ = self.pick_name()
@@ -930,21 +1217,21 @@ class Firstboot:
             try:
                 self.setup_hotspot(name, force=True)
             except Exception as exc:
-                self.log("错误：重建热点配置失败：%s" % exc)
-                self.log("汇总：热点连接没有重建成功")
+                self.log("Error: hotspot keyfile rebuild failed: %s" % exc)
+                self.log("Summary: hotspot connection not rebuilt")
                 return 1
-            self.log("汇总：热点连接已重建（SSID Microduck-%s）" %
+            self.log("Summary: hotspot connection rebuilt (SSID Microduck-%s)" %
                      (name.split("-", 1)[1] if "-" in name else name))
             return 0
 
         if detect_only:
-            self.log("==> 只重新识别躯干 IMU")
+            self.log("==> Detecting trunk IMU only")
             try:
                 self.detect_imu(force=force)
             except Exception as exc:
-                self.log("汇总：IMU 识别失败：%s" % exc)
+                self.log("Summary: IMU detection failed: %s" % exc)
                 return 1
-            self.log("汇总：IMU 识别完成")
+            self.log("Summary: IMU detection complete")
             return 0
 
         failures = []
@@ -952,15 +1239,22 @@ class Firstboot:
         hotspot_ok = False
         tls_ok = False
 
-        self.log("==> 1/4 起名")
+        self.log("==> 0/4 Checking ARMATURE provisioning")
+        try:
+            self.apply_armature_provision()
+        except Exception as exc:
+            failures.append("ARMATURE provisioning")
+            self.log("Error: ARMATURE provisioning failed: %s" % exc)
+
+        self.log("==> 1/4 Setting hostname")
         try:
             self.setup_hostname()
             name_ok = True
         except Exception as exc:
-            failures.append("起名")
-            self.log("错误：起名失败：%s" % exc)
+            failures.append("hostname")
+            self.log("Error: hostname setup failed: %s" % exc)
 
-        self.log("==> 2/4 配置热点")
+        self.log("==> 2/4 Configuring hotspot")
         try:
             name = self.hostname
             if not name:
@@ -969,52 +1263,65 @@ class Firstboot:
             self.setup_hotspot(name)
             hotspot_ok = True
         except Exception as exc:
-            failures.append("热点配置")
-            self.log("错误：热点配置失败：%s" % exc)
-            self.log("热点配置没有成功，本次不写完成标记；下次开机会再试。")
+            failures.append("hotspot")
+            self.log("Error: hotspot setup failed: %s" % exc)
+            self.log("Hotspot configuration failed; skipping completion marker so next boot retries.")
 
-        self.log("==> 3/4 生成 HTTPS 证书")
+        self.log("==> 3/4 Generating HTTPS certificates")
         try:
             self.setup_tls(self.hostname)
             tls_ok = True
         except Exception as exc:
-            failures.append("HTTPS 证书")
-            self.log("错误：生成 HTTPS 证书失败：%s" % exc)
-            self.log("证书没有生成，本次不写完成标记；下次开机会再试。")
+            failures.append("TLS")
+            self.log("Error: HTTPS certificate generation failed: %s" % exc)
+            self.log("TLS generation failed; skipping completion marker so next boot retries.")
 
-        self.log("==> 4/4 识别躯干 IMU")
+        self.log("==> 4/4 Detecting trunk IMU")
         try:
             self.detect_imu()
         except Exception as exc:
-            failures.append("IMU 识别")
-            self.log("错误：IMU 识别失败：%s" % exc)
+            failures.append("IMU detection")
+            self.log("Error: IMU detection failed: %s" % exc)
 
         if name_ok and hotspot_ok and tls_ok:
             try:
                 self._write_marker()
             except Exception as exc:
-                failures.append("完成标记")
-                self.log("错误：写完成标记失败：%s" % exc)
+                failures.append("completion marker")
+                self.log("Error: failed writing completion marker: %s" % exc)
         else:
-            missing = [label for ok, label in ((name_ok, "起名"), (hotspot_ok, "热点配置"),
-                                               (tls_ok, "HTTPS 证书")) if not ok]
-            self.log("%s没成功，不写完成标记" % "、".join(missing))
+            missing = [label for ok, label in ((name_ok, "hostname"), (hotspot_ok, "hotspot"),
+                                               (tls_ok, "TLS")) if not ok]
+            self.log("Skipping completion marker because steps failed: %s" % ", ".join(missing))
 
         if failures:
-            self.log("汇总：%d 步失败：%s" % (len(failures), "、".join(failures)))
+            self.log("Summary: %d step(s) failed: %s" % (len(failures), ", ".join(failures)))
         else:
-            self.log("汇总：全部完成")
+            self.log("Summary: all steps complete")
+
+        try:
+            self._export_armature_status({
+                "at": float(self.now()),
+                "hostname": self.hostname,
+                "name_ok": name_ok,
+                "hotspot_ok": hotspot_ok,
+                "tls_ok": tls_ok,
+                "failures": failures,
+                "provision": self.provision_summary,
+            })
+        except Exception:
+            pass
         return 0 if name_ok else 1
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Microduck 第一次开机初始化")
-    parser.add_argument("--detect-imu-only", action="store_true", help="只识别躯干 IMU")
-    parser.add_argument("--hotspot-only", action="store_true", help="只重建热点连接，不起名、不识别 IMU")
-    parser.add_argument("--tls-only", action="store_true", help="只生成 / 迁移 HTTPS 局部 CA 证书")
-    parser.add_argument("--force", action="store_true", help="替换已有的 trunk_imu 段；配 --tls-only 时重建已有证书")
+    parser = argparse.ArgumentParser(description="Microduck / Armature first-boot initialization")
+    parser.add_argument("--detect-imu-only", action="store_true", help="Detect trunk IMU only")
+    parser.add_argument("--hotspot-only", action="store_true", help="Rebuild hotspot keyfile only")
+    parser.add_argument("--tls-only", action="store_true", help="Generate/migrate local CA HTTPS certs only")
+    parser.add_argument("--force", action="store_true", help="Replace existing trunk_imu or certs (with --tls-only)")
     parser.add_argument("--root", default=DEFAULT_ROOT,
-                        help="测试用根目录（默认 /，也可用 MICRODUCK_ROOT）")
+                        help="Target root directory for testing (default /, or MICRODUCK_ROOT)")
     args = parser.parse_args(argv)
     firstboot = Firstboot(root=args.root)
     return firstboot.run(detect_only=args.detect_imu_only, force=args.force,

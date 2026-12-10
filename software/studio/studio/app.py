@@ -99,8 +99,11 @@ class HostGuard:
         await self.app(scope, receive, send)
 
 
+_ETAG_CACHE: dict[str, tuple[int, int, str]] = {}
+
+
 class WebFileResponse(FileResponse):
-    """Normalize mtimes in release builds; verify pages/models by served content."""
+    """Normalize mtimes in release builds; verify pages/models by served content with (mtime_ns, size) ETag cache."""
 
     def set_stat_headers(self, stat_result):
         self.headers.setdefault("content-length", str(stat_result.st_size))
@@ -109,11 +112,22 @@ class WebFileResponse(FileResponse):
         return http_if_range == self.headers["etag"]
 
     def content_etag(self):
+        try:
+            st = os.stat(self.path)
+            key = str(self.path)
+            cached = _ETAG_CACHE.get(key)
+            if cached and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+                return cached[2]
+        except OSError:
+            st = None
         digest = hashlib.sha256()
         with open(self.path, "rb") as source:
             for block in iter(lambda: source.read(64 * 1024), b""):
                 digest.update(block)
-        return f'"{digest.hexdigest()}"'
+        etag = f'"{digest.hexdigest()}"'
+        if st is not None:
+            _ETAG_CACHE[str(self.path)] = (st.st_mtime_ns, st.st_size, etag)
+        return etag
 
     async def __call__(self, scope, receive, send):
         etag = await asyncio.to_thread(self.content_etag)
@@ -170,7 +184,7 @@ def _bus_give_back(by, servo=None):
 
 def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev_autologin=False, servo=None, imu=None, pad=None,
               onboard=None, battery=None, tune=None, net=None, commit=None, ssh_home=None, models=None, sensors=None, updates=None,
-              sensor_auto=None, ca_cert=None):
+              sensor_auto=None, ca_cert=None, flasher=None):
     guard = OriginGuard(names=names)
     ai = AiService(state_dir)
     microphone_settings = MicrophoneSettings(state_dir or getattr(auth, 'dir', None))
@@ -290,6 +304,17 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
                 data = await read_microphone({'method': 'status'})
             return JSONResponse({'ok': True, 'data': data})
         except (RuntimeError, ValueError, OSError) as exc:
+            if not write:
+                return JSONResponse({
+                    'ok': True,
+                    'data': {
+                        'available': False,
+                        'listening': False,
+                        'microphone_source': None,
+                        'microphone_level_dbfs': None,
+                        'reason': str(exc),
+                    },
+                })
             return error(str(exc), 503)
 
     async def api_updates(request):
@@ -343,7 +368,13 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         token, sess = session_of(request)
         if not sess:
             return JSONResponse({"ok": False, "has_password": auth.has_password()}, status_code=401)
-        return JSONResponse({"ok": True, "csrf": sess["csrf"], "duck": duck, "version": VERSION})
+        return JSONResponse({
+            "ok": True,
+            "csrf": sess["csrf"],
+            "duck": duck,
+            "version": VERSION,
+            "flasher_enabled": bool(flasher is not None and flasher.is_host_allowed()),
+        })
 
     async def api_login(request):
         if not origin_ok(request):
@@ -580,6 +611,38 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
     async def api_tof(request):
         return await sensor_read(request, "tof")
 
+    async def api_hat_preflight(request):
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers={"Cache-Control": "no-store"})
+        from .servo_ops import pihat_preflight
+        tof_st = None
+        if sensors is not None:
+            try:
+                tof_st = await asyncio.wait_for(sensors.tof(), timeout=0.6)
+            except Exception:
+                tof_st = None
+        sv_snap = servo.snapshot() if servo is not None and servo.state == "open" else None
+        if sv_snap is not None:
+            servos = [r["id"] for r in (sv_snap.get("rows") or []) if r.get("fresh")]
+            active_port = sv_snap.get("port")
+            avg_volts = sv_snap.get("avg_volts")
+        else:
+            bus_val = getattr(getattr(robotd, "bus", None), "value", None) or {}
+            servos = [int(k) for k, v in (bus_val.get("servos") or {}).items() if isinstance(v, dict) and v.get("online")]
+            active_port = None
+            avg_volts = None
+        imu_present = bool((getattr(getattr(robotd, "hello", None), "value", None) or {}).get("imu_chip") == "bus")
+        data = await asyncio.to_thread(
+            pihat_preflight,
+            tof_state=tof_st,
+            imu_bus_present=imu_present,
+            bus_servos=servos,
+            active_port=active_port,
+            avg_volts=avg_volts,
+        )
+        return JSONResponse({"ok": True, "data": data}, headers={"Cache-Control": "no-store"})
+
     def model_response(payload, status=200):
         return JSONResponse(payload, status_code=status, headers={"Cache-Control": "no-store"})
 
@@ -765,6 +828,15 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
             async with send_lock:
                 await ws.send_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
         loop = asyncio.get_running_loop()
+
+        async def dispatch_dom(payload):
+            try:
+                await send(payload)
+                return True
+            except Exception:
+                return False
+
+        dom_bridge.attach_ws_dispatcher(loop, dispatch_dom)
 
         async def sender():
             await send({"t": "hello", "version": VERSION, "duck": duck})
@@ -1237,6 +1309,10 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
                     if vis != me["visible"]:
                         me["visible"] = vis
                     update_viewers()
+                elif t == "dom.snapshot":
+                    dom_bridge.update_snapshot(msg.get("dom"))
+                elif t == "agent.dom.result" and msg.get("req_id"):
+                    dom_bridge.resolve_exec(str(msg.get("req_id")), msg)
                 elif t == "cmd":
                     name, cid = msg.get("name"), msg.get("id")
                     args = msg.get('args') or {}
@@ -1373,8 +1449,8 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         """Atomically write servo-session.json on bus open (in worker thread)."""
         if marker is None:
             return True
-        data = {"v": 1, "port": servo.port, "sim": bool(servo.sim), "at": time.time(), "by": by,
-                "boot_id": boot_id()}
+        data = {"v": 1, "port": servo.port, "sim": bool(servo.sim), "latched": bool(servo.latched),
+                "at": time.time(), "by": by, "boot_id": boot_id()}
         try:
             marker.parent.mkdir(parents=True, exist_ok=True)
             tmp = marker.with_name(marker.name + ".tmp")
@@ -1537,7 +1613,10 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
                 robotd.set_paused(False)
                 asyncio.create_task(asyncio.to_thread(_bus_give_back, "Studio startup resume", servo))
             else:
-                ok, why = await asyncio.to_thread(servo.open, "Studio startup resume", port, True)
+                ok, why = await asyncio.to_thread(
+                    servo.open, "Studio startup resume", port, True,
+                    data.get("latched") if isinstance(data, dict) else None,
+                )
                 if ok:
                     servo.orphan = None
                     servo.handed_back_at = None
@@ -1557,7 +1636,7 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
     async def servo_watch():
         """1 Hz servo session watchdog: auto-handback when idle & unlatched, probe robotd conflicts, clear handback banner."""
         since = None
-        last_probe = last_try = 0.0
+        last_probe = last_try = last_recover = 0.0
         while True:
             await asyncio.sleep(1.0)
             if servo is None:
@@ -1570,6 +1649,14 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
                     servo.handed_back_at = None
                     servo.handback_note = None
                     servo.giveback_error = servo.giveback_hint = None
+                elif (servo.handed_back_at is not None and not servo.sim and not robotd.paused
+                      and now - servo.handed_back_at > 15.0 and now - last_recover > 45.0
+                      and helper.available()):
+                    last_recover = now
+                    log.warn("robotd still waiting >15s after handback — running passwordless robotd-restart", cat="Bus")
+                    ok, msg, _ = await asyncio.to_thread(helper.robotd_restart, "Studio Auto-Recovery")
+                    if not ok:
+                        log.warn("Auto robotd-restart did not finish cleanly", cat="Bus", raw=msg)
                 if servo.orphan and fresh and robotd.bus.at > servo.orphan["at"] and not robotd.paused:
                     servo.orphan = None
                     await asyncio.to_thread(marker_drop)
@@ -1756,9 +1843,603 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
             return "IMU calibration in progress; finish or cancel first"
         return None
 
+    async def api_flash_info(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        info = await asyncio.to_thread(flasher.system_info)
+        disks = await asyncio.to_thread(flasher.list_disks)
+        return JSONResponse({"ok": True, "data": {**info, **disks}}, headers=no_store)
+
+    async def api_flash_inspect(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 8192))
+            data = await asyncio.to_thread(
+                flasher.inspect_card,
+                str(body.get("disk_id") or ""),
+                elevate=bool(body.get("elevate", True)),
+            )
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        except (ValueError, KeyError, RuntimeError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_flash_ssh_keygen(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 4096) or "{}")
+            data = await asyncio.to_thread(flasher.generate_ssh_key, str(body.get("comment") or ""))
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        except (ValueError, RuntimeError, OSError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_flash_start(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 32768))
+            job = await asyncio.to_thread(
+                flasher.start_flash,
+                disk_id=str(body.get("disk_id") or ""),
+                image_path=str(body.get("image_path") or ""),
+                provision=body.get("provision") or {},
+                verify_sha256=bool(body.get("verify_sha256", True)),
+            )
+            return JSONResponse({"ok": True, "data": job}, headers=no_store)
+        except PermissionError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 403, headers=no_store)
+        except (ValueError, RuntimeError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_flash_status(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        job_id = str(request.query_params.get("job_id") or "")
+        job = flasher.job_status(job_id)
+        if job is None:
+            return JSONResponse({"ok": False, "error": "Flash job not found"}, 404, headers=no_store)
+        return JSONResponse({"ok": True, "data": job}, headers=no_store)
+
+    async def api_flash_terminal_handoff(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 32768) or "{}")
+            data = await asyncio.to_thread(
+                flasher.launch_terminal_handoff,
+                job_id=body.get("job_id"),
+                disk_id=str(body.get("disk_id") or ""),
+                image_path=str(body.get("image_path") or ""),
+                provision=body.get("provision"),
+            )
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        except PermissionError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 403, headers=no_store)
+        except (ValueError, RuntimeError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_flash_remote(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        data = await asyncio.to_thread(flasher.discover_remote_releases)
+        return JSONResponse({"ok": True, "data": data}, headers=no_store)
+
+    async def api_flash_fetch(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 8192) or "{}")
+            data = await asyncio.to_thread(
+                flasher.start_fetch_image,
+                url=str(body.get("url") or ""),
+                name=str(body.get("name") or ""),
+                expected_sha256=str(body.get("expected_sha256") or ""),
+            )
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        except (ValueError, RuntimeError, PermissionError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_flash_fetch_status(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        fid = str(request.query_params.get("fetch_id") or "")
+        st = flasher.fetch_status(fid)
+        if st is None:
+            return JSONResponse({"ok": False, "error": "Fetch job not found"}, 404, headers=no_store)
+        return JSONResponse({"ok": True, "data": st}, headers=no_store)
+
+    async def api_flash_rebuild(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 4096) or "{}")
+            data = await asyncio.to_thread(
+                flasher.start_rebuild_image,
+                refresh_ota=bool(body.get("refresh_ota", True)),
+            )
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        except (ValueError, RuntimeError, PermissionError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_flash_rebuild_status(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        rid = str(request.query_params.get("rebuild_id") or "")
+        st = flasher.rebuild_status(rid) if rid else flasher.latest_rebuild()
+        if st is None:
+            return JSONResponse({"ok": False, "error": "Rebuild job not found"}, 404, headers=no_store)
+        return JSONResponse({"ok": True, "data": st}, headers=no_store)
+
+    async def api_flash_robot_tweak(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 8192) or "{}")
+            data = await asyncio.to_thread(
+                flasher.launch_robot_tweak_handoff,
+                target=str(body.get("target") or "radxa@duck-c4ef.local"),
+                sync_studio=bool(body.get("sync_studio", True)),
+                fix_tls=bool(body.get("fix_tls", True)),
+                restart_studio=bool(body.get("restart_studio", True)),
+            )
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        except (ValueError, RuntimeError, PermissionError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_flash_trust_ca(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 4096) or "{}")
+            data = await asyncio.to_thread(
+                flasher.launch_trust_ca_handoff,
+                host=str(body.get("host") or "duck-c4ef.local"),
+            )
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        except (ValueError, RuntimeError, PermissionError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_robotd_restart(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        if not helper.available():
+            return JSONResponse({"ok": False, "error": "microduck-helper is only available on robot hardware"}, 503, headers=no_store)
+        ok, msg, detail = await asyncio.to_thread(helper.robotd_restart, "Studio UI")
+        status = 200 if ok else 500
+        return JSONResponse({"ok": bool(ok), "message": msg, "detail": detail}, status, headers=no_store)
+
+    async def api_flash_tweak_status(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        tid = str(request.query_params.get("tweak_id") or "")
+        st = flasher.tweak_status(tid) if tid else flasher.latest_tweak()
+        if st is None:
+            return JSONResponse({"ok": False, "error": "Tweak job not found"}, 404, headers=no_store)
+        return JSONResponse({"ok": True, "data": st}, headers=no_store)
+
+    async def api_robot_phone_tls(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        if flasher is None:
+            return JSONResponse({"ok": False, "error": "Flasher helper unavailable"}, 503, headers=no_store)
+        try:
+            data = await asyncio.to_thread(flasher.run_local_phone_tls)
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        except (ValueError, RuntimeError, OSError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    from .agent import AgentRuntime, DecisionLedger, list_skills
+    from .agent.browser_skill import BrowserDomBridge
+    from .agent.tools import AgentToolchain
+    from .profiles import active_profile, list_profiles, profile_summary, set_active_profile
+    from .version_manifest import collect_manifest
+
+    agent_state_dir = str(marker.parent if marker is not None else Path.home() / ".microduck-studio")
+    agent_ledger = DecisionLedger(agent_state_dir)
+    dom_bridge = BrowserDomBridge()
+    agent_toolchain = AgentToolchain(
+        state_dir=agent_state_dir,
+        ledger=agent_ledger,
+        dom_bridge=dom_bridge,
+        log=log,
+        robotd=robotd,
+        servo=servo,
+        flasher=flasher,
+        updates=updates,
+        sensors=sensors,
+        summarize_fn=lambda: summarize(robotd, duck, servo, ob=onboard, bat=battery, net=net, commit=commit, auth=auth),
+    )
+    agent_runtime = AgentRuntime(ai_service=ai, toolchain=agent_toolchain, ledger=agent_ledger)
+
+    async def api_system_profile(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if request.method == "POST":
+            if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+                return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+            body = json.loads(await limited_body(request, 4096) or "{}")
+            try:
+                prof = await asyncio.to_thread(set_active_profile, str(body.get("profile_id") or ""), agent_state_dir)
+                return JSONResponse({"ok": True, "data": {"active": profile_summary(prof), "profiles": list_profiles()}}, headers=no_store)
+            except ValueError as exc:
+                return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+        prof = active_profile(agent_state_dir)
+        return JSONResponse({"ok": True, "data": {"active": profile_summary(prof), "profiles": list_profiles()}}, headers=no_store)
+
+    async def api_system_version(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        inc_hashes = request.query_params.get("hashes") in ("1", "true")
+        data = await asyncio.to_thread(collect_manifest, state_dir=agent_state_dir, robotd=robotd, servo=servo, include_hashes=inc_hashes)
+        return JSONResponse({"ok": True, "data": data}, headers=no_store)
+
+    async def api_well_known_dom(request):
+        prof = active_profile(agent_state_dir)
+        return JSONResponse({
+            "schema": "armature-dom/1",
+            "profile": profile_summary(prof),
+            "routes": ["/", "/servos", "/imu", "/eval", "/flash", "/settings", "/agent"],
+            "endpoints": {
+                "skill": "/api/agent/skill",
+                "dom": "/api/agent/dom",
+                "run": "/api/agent/run",
+                "confirm": "/api/agent/confirm",
+                "ledger": "/api/agent/ledger",
+                "version": "/api/system/version",
+                "profile": "/api/system/profile",
+            },
+            "browser_api": "window.__ARMATURE_DOM__.describe({ compact: true }) / .act(id, value)",
+        }, headers={"Cache-Control": "no-store"})
+
+    async def api_agent_skill(request):
+        skill_file = Path(__file__).resolve().parents[3] / ".agent" / "skills" / "armature-studio-browser" / "SKILL.md"
+        if skill_file.is_file():
+            return Response(skill_file.read_text(encoding="utf-8"), media_type="text/markdown; charset=utf-8")
+        return Response("# Armature Studio Semantic Browser Skill\nUse window.__ARMATURE_DOM__.describe() and .act(id, value).\n", media_type="text/markdown; charset=utf-8")
+
+    def _agent_authorized(request):
+        local_dev = dev_autologin and request.client and request.client.host == "127.0.0.1"
+        if not auth.has_password() and not local_dev:
+            return False, "Set a web password in Settings before running the Studio Operator Agent", 403
+        _, sess = session_of(request)
+        if not sess:
+            return False, "Please log in first", 401
+        if request.method == "POST" and (not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]):
+            return False, "Request verification failed", 403
+        return True, "", 200
+
+    async def api_agent_dom(request):
+        no_store = {"Cache-Control": "no-store"}
+        ok, msg, code = _agent_authorized(request)
+        if not ok:
+            return JSONResponse({"ok": False, "error": msg}, code, headers=no_store)
+        if request.method == "POST":
+            body = json.loads(await limited_body(request, 8192) or "{}")
+            op_name = str(body.get("op") or "act")
+            if op_name == "navigate":
+                res = await agent_toolchain.call("dom-http", "dom_navigate", {"route": body.get("route") or "/"})
+            elif op_name == "describe":
+                res = await agent_toolchain.call("dom-http", "dom_describe", {"route": body.get("route") or "/"})
+            else:
+                res = await agent_toolchain.call("dom-http", "dom_act", {"id": body.get("id"), "value": body.get("value")})
+            return JSONResponse({"ok": bool(res.get("ok")), "data": res}, status_code=200 if res.get("ok") else 400, headers=no_store)
+        res = await agent_toolchain.call("dom-http", "dom_describe", {"route": str(request.query_params.get("route") or "/")})
+        return JSONResponse({"ok": True, "data": res}, headers=no_store)
+
+    async def api_agent_skills(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        return JSONResponse({"ok": True, "data": {"skills": list_skills()}}, headers=no_store)
+
+    async def api_agent_ledger(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        run_id = request.query_params.get("run_id")
+        return JSONResponse({"ok": True, "data": {"rows": agent_ledger.read(run_id=run_id, limit=100), "audit": agent_ledger.audit(run_id=run_id)}}, headers=no_store)
+
+    async def api_agent_run(request):
+        no_store = {"Cache-Control": "no-store"}
+        ok, msg, code = _agent_authorized(request)
+        if not ok:
+            return JSONResponse({"ok": False, "error": msg}, code, headers=no_store)
+        body = json.loads(await limited_body(request, 16384) or "{}")
+        goal = str(body.get("goal") or "").strip()
+        if not goal:
+            return JSONResponse({"ok": False, "error": "Missing goal"}, 400, headers=no_store)
+        res = await agent_runtime.run(
+            goal=goal,
+            playbook=body.get("playbook"),
+            harness=str(body.get("harness") or "studio"),
+            use_browser=bool(body.get("use_browser", True)),
+        )
+        return JSONResponse({"ok": True, "data": res}, headers=no_store)
+
+    async def api_agent_confirm(request):
+        no_store = {"Cache-Control": "no-store"}
+        ok, msg, code = _agent_authorized(request)
+        if not ok:
+            return JSONResponse({"ok": False, "error": msg}, code, headers=no_store)
+        body = json.loads(await limited_body(request, 4096) or "{}")
+        res = await agent_toolchain.confirm(str(body.get("nonce") or ""), bool(body.get("approve")))
+        return JSONResponse({"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}, status_code=200 if res.get("ok") else 400, headers=no_store)
+
+    async def api_flash_imu_status(request):
+        no_store = {"Cache-Control": "no-store"}
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        data = await asyncio.to_thread(flasher.probe_imu_stlink)
+        return JSONResponse({"ok": True, "data": data}, headers=no_store)
+
+    async def api_flash_imu_flash(request):
+        no_store = {"Cache-Control": "no-store"}
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        body = json.loads(await limited_body(request, 4096) or "{}")
+        data = await asyncio.to_thread(flasher.flash_imu_stlink, version=str(body.get("version") or "0.2"))
+        return JSONResponse({"ok": bool(data.get("ok")), "data": data, "error": data.get("error")}, status_code=200 if data.get("ok") else 400, headers=no_store)
+
+    async def api_flash_sync_robot(request):
+        no_store = {"Cache-Control": "no-store"}
+        if flasher is None or not flasher.is_host_allowed():
+            return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        body = json.loads(await limited_body(request, 4096) or "{}")
+        try:
+            data = await asyncio.to_thread(flasher.sync_robot_delta, target=str(body.get("target") or "radxa@duck-c4ef.local"))
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        except (ValueError, RuntimeError, PermissionError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_eval_map(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        from .eval_map import build_eval_map
+        route = str(request.query_params.get("route") or "/")
+        data = await asyncio.to_thread(
+            build_eval_map,
+            log=log,
+            flasher=flasher,
+            robotd=robotd,
+            duck=duck,
+            net=net,
+            updates=updates,
+            servo=servo,
+            active_route=route,
+        )
+        return JSONResponse({"ok": True, "data": data}, headers=no_store)
+
+    async def api_agent_report(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        from .eval_map import build_agent_report, build_eval_map
+        fmt = str(request.query_params.get("format") or "json").lower()
+        route = str(request.query_params.get("route") or "/")
+        emap = await asyncio.to_thread(
+            build_eval_map,
+            log=log,
+            flasher=flasher,
+            robotd=robotd,
+            duck=duck,
+            net=net,
+            updates=updates,
+            servo=servo,
+            active_route=route,
+        )
+        report = build_agent_report(emap, recent_logs=log.recent(limit=40), fmt="markdown" if fmt == "markdown" else "json")
+        if fmt == "markdown":
+            return Response(report, media_type="text/markdown; charset=utf-8", headers=no_store)
+        return JSONResponse({"ok": True, "data": report}, headers=no_store)
+
+    async def api_agent_act(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 32768) or "{}")
+        except (ValueError, OverflowError):
+            return JSONResponse({"ok": False, "error": "Invalid JSON body"}, 400, headers=no_store)
+        action = str(body.get("action") or "").strip()
+        params = body.get("params") or {}
+        if action in ("eval.rescan", "flash.refresh"):
+            if flasher is not None and flasher.is_host_allowed():
+                info = await asyncio.to_thread(flasher.system_info)
+                disks = await asyncio.to_thread(flasher.list_disks)
+                return JSONResponse({"ok": True, "data": {**info, **disks}}, headers=no_store)
+            return JSONResponse({"ok": True, "data": {"status": "ok"}}, headers=no_store)
+        if action == "flash.terminal_handoff":
+            if flasher is None or not flasher.is_host_allowed():
+                return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+            try:
+                data = await asyncio.to_thread(
+                    flasher.launch_terminal_handoff,
+                    job_id=params.get("job_id"),
+                    disk_id=str(params.get("disk_id") or ""),
+                    image_path=str(params.get("image_path") or ""),
+                    provision=params.get("provision"),
+                )
+                return JSONResponse({"ok": True, "data": data}, headers=no_store)
+            except (ValueError, RuntimeError, PermissionError) as exc:
+                return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+        if action == "flash.rebuild":
+            if flasher is None or not flasher.is_host_allowed():
+                return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+            try:
+                data = await asyncio.to_thread(
+                    flasher.start_rebuild_image,
+                    refresh_ota=bool(params.get("refresh_ota", True)),
+                )
+                return JSONResponse({"ok": True, "data": data}, headers=no_store)
+            except (ValueError, RuntimeError, PermissionError) as exc:
+                return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+        if action == "robot.tweak_handoff":
+            if flasher is None or not flasher.is_host_allowed():
+                return JSONResponse({"ok": False, "error": "Host Flasher mode is disabled"}, 503, headers=no_store)
+            try:
+                data = await asyncio.to_thread(
+                    flasher.launch_robot_tweak_handoff,
+                    target=str(params.get("target") or "radxa@duck-c4ef.local"),
+                    sync_studio=bool(params.get("sync_studio", True)),
+                    fix_tls=bool(params.get("fix_tls", True)),
+                    restart_studio=bool(params.get("restart_studio", True)),
+                )
+                return JSONResponse({"ok": True, "data": data}, headers=no_store)
+            except (ValueError, RuntimeError, PermissionError) as exc:
+                return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+        if action == "robot.fix_tls":
+            if flasher is None:
+                return JSONResponse({"ok": False, "error": "Flasher helper unavailable"}, 503, headers=no_store)
+            try:
+                data = await asyncio.to_thread(flasher.run_local_phone_tls)
+                return JSONResponse({"ok": True, "data": data}, headers=no_store)
+            except (ValueError, RuntimeError, OSError) as exc:
+                return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+        if action == "robot.ping":
+            ok_hello = bool(getattr(getattr(robotd, "hello", None), "value", None))
+            return JSONResponse({"ok": True, "data": {"robotd_connected": ok_hello}}, headers=no_store)
+        return JSONResponse({"ok": False, "error": f"Unsupported agent action: {action!r}"}, 400, headers=no_store)
+
     maintenance_handler = make_handler(auth, session_of, origin_ok, maintenance_blocker)
     routes = [
         Route("/api/maintenance", maintenance_handler, methods=["GET", "POST"]),
+        Route("/api/flash/info", api_flash_info),
+        Route("/api/flash/inspect", api_flash_inspect, methods=["POST"]),
+        Route("/api/flash/ssh-keygen", api_flash_ssh_keygen, methods=["POST"]),
+        Route("/api/flash/start", api_flash_start, methods=["POST"]),
+        Route("/api/flash/status", api_flash_status),
+        Route("/api/flash/terminal-handoff", api_flash_terminal_handoff, methods=["POST"]),
+        Route("/api/flash/remote", api_flash_remote),
+        Route("/api/flash/fetch", api_flash_fetch, methods=["POST"]),
+        Route("/api/flash/fetch-status", api_flash_fetch_status),
+        Route("/api/flash/rebuild", api_flash_rebuild, methods=["POST"]),
+        Route("/api/flash/rebuild-status", api_flash_rebuild_status),
+        Route("/api/flash/robot-tweak", api_flash_robot_tweak, methods=["POST"]),
+        Route("/api/flash/trust-ca", api_flash_trust_ca, methods=["POST"]),
+        Route("/api/flash/tweak-status", api_flash_tweak_status),
+        Route("/api/robot/phone-tls", api_robot_phone_tls, methods=["POST"]),
+        Route("/.well-known/armature-dom.json", api_well_known_dom),
+        Route("/api/system/profile", api_system_profile, methods=["GET", "POST"]),
+        Route("/api/system/version", api_system_version),
+        Route("/api/agent/skill", api_agent_skill),
+        Route("/api/agent/dom", api_agent_dom, methods=["GET", "POST"]),
+        Route("/api/agent/skills", api_agent_skills),
+        Route("/api/agent/ledger", api_agent_ledger),
+        Route("/api/agent/run", api_agent_run, methods=["POST"]),
+        Route("/api/agent/confirm", api_agent_confirm, methods=["POST"]),
+        Route("/api/flash/imu/status", api_flash_imu_status),
+        Route("/api/flash/imu/flash", api_flash_imu_flash, methods=["POST"]),
+        Route("/api/flash/sync-robot", api_flash_sync_robot, methods=["POST"]),
+        Route("/api/eval-map", api_eval_map),
+        Route("/api/agent/report", api_agent_report),
+        Route("/api/agent/act", api_agent_act, methods=["POST"]),
+        Route("/api/robotd/restart", api_robotd_restart, methods=["POST"]),
         Route("/healthz", healthz),
         Route("/api/session", api_session),
         Route("/api/ai", api_ai, methods=["GET", "POST"]),
@@ -1774,6 +2455,7 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         Route("/api/profile", api_profile),
         Route("/api/camera", api_camera),
         Route("/api/tof", api_tof),
+        Route("/api/hat/preflight", api_hat_preflight),
         Route("/api/models", api_models),
         Route("/api/models/op", api_model_op, methods=["POST"]),
         Route("/api/models/import", api_model_import, methods=["POST"]),

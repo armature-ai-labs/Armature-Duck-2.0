@@ -1,24 +1,24 @@
-# 步态分析脚本（电脑上跑）
+# Gait Analysis Scripts (Run on Host PC)
 
-2026-10-13 夜～10-14 凌晨用来分析「走路发颤」和「蹭地」的脚本。全部**只读**：只读录像文件，不连鸭子。
-怎么用它们一步步得出结论，见 [2026-10-13 夜上机记录](../../docs/HD1910-20261013-夜-掉电-舵机D与蹭地.md)。
+Read-only analysis scripts created overnight 2026-10-13 to 10-14 to diagnose "walking jitter" and "foot scuffing". All scripts are **read-only**: they only read log files and never connect to the robot.
+For the step-by-step investigation and conclusions, see [2026-10-13 Night On-Robot Log](../../docs/HD1910-20261013-%E5%A4%9C-%E6%8E%89%E7%94%B5-%E8%88%B5%E6%9C%BAD%E4%B8%8E%E8%B9%AD%E5%9C%B0.md).
 
-**输入**：主板上 [`duck_rec.py`](../radxa/onboard-analysis/duck_rec.py) 录的 50 Hz JSONL（关节角、目标、IMU 重力和陀螺、摇杆指令、策略状态）。拷到电脑上再跑。
-**环境**：Python 3.10+，`numpy`、`scipy`；带 `MJCF` 参数的脚本还要 `mujoco` 和官方 `microduck_rl` 仓库里的 `src/mjlab_microduck/robot/microduck/scene_backlash.xml`（正运动学用）。
-`foot_clear.py`、`toe_decomp.py`、`stance_*.py`、`roll_pitch_coupling.py` **只统计「模型接管且推着摇杆」的帧**（`policy=walk` 且指令速度 > 0.02 m/s），站 HOME 的帧用来自检；`gait_quality.py` 自己分「站 HOME / 原地 / 在走」三段；`walk_transfer.py` 用所有 ≥3 秒的连续 `policy=walk` 段。录像里 robotd 重启过时，这几个脚本都会在那里断段。`home_roll.py` 用「保持 HOME」（`policy=held`、没卸力）的连续段，每段取最后 150 帧。
+**Input**: 50 Hz JSONL logs recorded on the SBC by [`duck_rec.py`](../radxa/onboard-analysis/duck_rec.py) (joint angles, targets, IMU gravity and gyro, joystick commands, policy state). Copy to a PC before running.
+**Environment**: Python 3.10+, `numpy`, `scipy`; scripts taking an `MJCF` argument also require `mujoco` and `src/mjlab_microduck/robot/microduck/scene_backlash.xml` from the official `microduck_rl` repository (for forward kinematics).
+`foot_clear.py`, `toe_decomp.py`, `stance_*.py`, and `roll_pitch_coupling.py` **only analyze frames where the policy is active and the stick is pushed** (`policy=walk` and commanded speed > 0.02 m/s), using HOME-held frames for self-checks; `gait_quality.py` splits recordings into three regimes ("HOME held / in-place / walking"); `walk_transfer.py` uses all continuous `policy=walk` segments >= 3 s. If `robotd` restarted during a recording, these scripts split segments at the restart boundary. `home_roll.py` uses continuous "hold HOME" (`policy=held`, not limp) segments and takes the last 150 frames of each segment.
 
-| 脚本 | 回答什么问题 | 用法 |
+| Script | Question Answered | Usage |
 |---|---|---|
-| `gait_quality.py` | 走得颤不颤、晃不晃：目标抖动和 >4 Hz 占比、跟踪误差和滞后、机身陀螺 RMS 和主频、步频 | `python gait_quality.py 录像.jsonl` |
-| `walk_transfer.py` | 舵机跟不跟得上：各关节「目标 → 实际」的幅值比、滞后、相干（Welch 互谱），可以跟仿真录像并排比 | `python walk_transfer.py 名称=录像.jsonl ...` |
-| `foot_clear.py` | 迈步脚离地多高：IMU 转正后，迈步脚最低点减撑地脚最低点；最高点时脚上最低的是脚尖还是脚跟；拆出「模型本意 / 迈步腿跟上 / 撑地腿不塌」 | `python foot_clear.py MJCF 名称=录像.jsonl[@起始wall[@结束wall]] ...` |
-| `toe_decomp.py` | 迈步最高点脚尖朝下还是朝上，按关节和机身俯仰拆开 | `python toe_decomp.py MJCF 名称=录像.jsonl ...` |
-| `stance_pitch.py` | 撑地时机身前倾多少，撑地腿的髋、膝、踝各自实际在哪、模型要它在哪 | 同上 |
-| `stance_height.py` | 撑地腿把机身撑多高，比模型要的塌了多少 | 同上 |
-| `home_roll.py` | 站 HOME 时两只脚掌左右方向差多少、是哪个关节造成的、躯干摆正时哪条边低（相对仿真 HOME；读数和目标同一个零点，零位偏差看不出来） | `python home_roll.py MJCF 名称=录像.jsonl ...` |
-| `roll_pitch_coupling.py` | 横滚和俯仰是不是绑在一起：各频段都绑 = IMU 绕竖直轴装偏；只在步频附近绑 = 机身真的在点头 | `python roll_pitch_coupling.py 名称=录像.jsonl ...` |
+| `gait_quality.py` | Is the walk jittery or swaying? Target jitter & >4 Hz energy share, tracking error & lag, body gyro RMS & dominant frequency, step frequency | `python gait_quality.py recording.jsonl` |
+| `walk_transfer.py` | Can the servos keep up? Per-joint "target -> actual" gain, lag, and coherence (Welch cross-spectrum), comparable side-by-side with simulation logs | `python walk_transfer.py label=recording.jsonl ...` |
+| `foot_clear.py` | How high does the swing foot clear the ground? After IMU leveling, swing-foot lowest point minus stance-foot lowest point; whether toe or heel is lowest at peak; breakdown into "policy intent / swing tracking / stance stiffness" | `python foot_clear.py MJCF label=recording.jsonl[@start_wall[@end_wall]] ...` |
+| `toe_decomp.py` | At peak swing clearance, is the toe pitched down or up? Decomposed by joint and body pitch | `python toe_decomp.py MJCF label=recording.jsonl ...` |
+| `stance_pitch.py` | How much does the body pitch forward during stance, and where are the stance hip, knee, and ankle vs. policy targets? | Same as above |
+| `stance_height.py` | How high does the stance leg support the torso, and how much does it sag compared to target? | Same as above |
+| `home_roll.py` | In HOME stance, how much do the two soles differ in roll, which joint causes it, and which edge is lower when the torso is leveled (relative to sim HOME; readings and targets share the same zero, so zero-offset errors do not show up here) | `python home_roll.py MJCF label=recording.jsonl ...` |
+| `roll_pitch_coupling.py` | Are roll and pitch coupled? Coupled across all bands = IMU yaw misalignment; coupled only near step frequency = genuine torso pitching | `python roll_pitch_coupling.py label=recording.jsonl ...` |
 
-**注意**：
-- 带 `@` 的写法按录像里的 `wall`（Unix 时间）截取一段，一份录像里换过参数时用；
-- `foot_clear.py` 等用 IMU 的重力方向把机身转正。IMU 零点偏 1°，两只脚在计算里就会差约 2 mm（脚间距约 98 mm）。先按 [IMU 校准](../radxa/onboard-analysis/README.md#imu-校准今晚手动做的流程) 把零点校好，再比较左右；站 HOME 那行「自检」应在 ±1 mm 以内；
-- 仿真录像也能直接喂进来（字段一样），用来做对照。
+**Notes**:
+- The `@` syntax slices a time window using `wall` (Unix timestamp) in the recording, useful when parameters changed mid-recording.
+- `foot_clear.py` and related scripts level the torso using the IMU gravity vector. A 1 deg IMU zero offset introduces ~2 mm of height difference between the two feet (foot spacing ~98 mm). Calibrate the IMU zero first following [IMU calibration](../radxa/onboard-analysis/README.md#imu-%E6%A0%A1%E5%87%86%E4%BB%8A%E6%99%9A%E6%89%8B%E5%8A%A8%E5%81%9A%E7%9A%84%E6%B5%81%E7%A8%8B) before comparing left vs. right; the HOME self-check line should be within +/-1 mm.
+- Simulation logs can also be fed directly (identical schema) as a baseline reference.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare isolated local Mandarin ASR, then select echo/shadow/action mode."""
+"""Prepare isolated local English ASR, then select echo/shadow/action mode."""
 import argparse
 import hashlib
 import json
@@ -15,14 +15,14 @@ import zipfile
 
 from install import DEFAULTS, DESTINATION, STATE, InstallationRollback, run
 
-MODEL_NAME = 'vosk-model-small-cn-0.22'
+MODEL_NAME = 'vosk-model-small-en-us-0.15'
 MODEL_URL = 'https://alphacephei.com/vosk/models/' + MODEL_NAME + '.zip'
-MODEL_SHA256 = '3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba'
+MODEL_MD5 = '09ab50ccd62b674cbaa231b825f9c1cb'
 
 
 def extract_model(archive, destination):
-    if hashlib.sha256(archive.read_bytes()).hexdigest() != MODEL_SHA256:
-        raise RuntimeError('Chinese model archive checksum mismatch')
+    if hashlib.md5(archive.read_bytes()).hexdigest() != MODEL_MD5:
+        raise RuntimeError('English model archive checksum mismatch')
     with zipfile.ZipFile(archive) as source:
         for name in source.namelist():
             if not (destination / name).resolve().is_relative_to(destination.resolve()):
@@ -98,14 +98,14 @@ def main(argv=None):
                 archive = args.archive
                 if archive is None:
                     archive = temporary / (MODEL_NAME + '.zip')
-                    print('Downloading official local Chinese model', flush=True)
-                    with urllib.request.urlopen(MODEL_URL, timeout=30) as source, archive.open('wb') as output:
+                    print('Downloading official local English model', flush=True)
+                    with urllib.request.urlopen(MODEL_URL, timeout=60) as source, archive.open('wb') as output:
                         shutil.copyfileobj(source, output)
                 extract_model(archive, temporary)
                 (temporary / MODEL_NAME).rename(model)
         # Model loading is verified in a separate process before changing service mode.
-        check = ('from speech_control import MandarinRecognizer;import sys;'
-                 'r=MandarinRecognizer(sys.argv[1],sys.argv[2]);'
+        check = ('from speech_control import EnglishRecognizer;import sys;'
+                 'r=EnglishRecognizer(sys.argv[1],sys.argv[2]);'
                  'print(r.recognize(bytes(48000*4)))')
         subprocess.run([sys.executable, '-c', check, str(model), str(dependencies)],
                        cwd=DESTINATION, check=True, timeout=30)

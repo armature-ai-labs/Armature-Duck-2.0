@@ -11,9 +11,9 @@ import unicodedata
 RATE = 48000
 FRAME_SECONDS = .02
 QUESTIONS = frozenset((
-    '感觉怎么样', '你感觉怎么样', '觉得怎么样', '你觉得怎么样',
-    '喜欢这种歌吗', '你喜欢这种歌吗', '喜欢这首歌吗', '你喜欢这首歌吗',
-    '喜欢这个歌吗', '你喜欢这个歌吗', '这首歌好听吗', '好听吗',
+    'how do you feel', 'how does it feel', 'what do you think',
+    'do you like this song', 'do you like this music', 'do you like the song',
+    'is this song good', 'does this sound good', 'like this song',
 ))
 
 
@@ -22,12 +22,13 @@ def is_music_question(text, confidence):
         return False
     if not isinstance(confidence, (int, float)) or not math.isfinite(confidence) or confidence < .8:
         return False
-    text = ''.join(c for c in text if not c.isspace() and not unicodedata.category(c).startswith('P'))
-    for address in ('小鸭子', '鸭子'):
-        if text.startswith(address):
-            text = text[len(address):]
+    cleaned = ''.join(' ' if unicodedata.category(c).startswith('P') else c for c in text.lower())
+    cleaned = ' '.join(cleaned.split())
+    for address in ('little duck', 'hey duck', 'duck duck', 'duck'):
+        if cleaned.startswith(address + ' '):
+            cleaned = cleaned[len(address) + 1:].strip()
             break
-    return text in QUESTIONS
+    return cleaned in QUESTIONS
 
 
 def reaction_tag(state):

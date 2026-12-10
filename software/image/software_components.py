@@ -59,7 +59,7 @@ def validate_resources(resources):
         if path.is_file() and path != manifest_file and path.relative_to(resources).as_posix() not in declared:
             raise ValueError('unlisted resource file')
     if ('asr-deps/vosk/__init__.py' not in declared
-            or 'models/vosk-model-small-cn-0.22/am/final.mdl' not in declared):
+            or 'models/vosk-model-small-en-us-0.15/am/final.mdl' not in declared):
         raise ValueError('voice resource essentials missing')
     return manifest
 

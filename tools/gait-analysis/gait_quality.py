@@ -1,13 +1,13 @@
-"""走路质量分析（只读）：从 duck_rec 的 50 Hz 录像里找出「颤、晃」来自哪里。
-用法：python gait_quality.py run-xxx.jsonl [报告.txt]
-分段：policy=walk 且指令速度 hypot(vx, vy)>0.02 记为「走」，policy=walk 且指令为 0 记为「原地」。
-录像里 robotd 重启过（t 回退或有 rec_error 行）时在那里切段，不跨段。
-指标：
-  1. 目标抖动：关节目标逐拍变化量（deg/拍）的 RMS，和 >4 Hz 高频能量占比 —— 模型输出本身抖不抖
-  2. 跟踪：目标 − 实际 的 RMS，和互相关估计的滞后（ms）—— 舵机跟不跟得上
-  3. 躯干：陀螺仪 RMS、主频；重力方向前后/左右摆幅 —— 机身晃不晃、晃多快
-  4. 步频：左右膝差的主频
-  5. 时序：相邻帧间隔的抖动、丢拍
+"""Walk quality analysis (read-only): diagnose sources of jitter and sway from 50 Hz duck_rec logs.
+Usage: python gait_quality.py run-xxx.jsonl [report.txt]
+Segmentation: policy=walk and hypot(vx, vy)>0.02 -> "walking"; policy=walk and cmd==0 -> "in-place".
+Splits segments whenever robotd restarts (t goes backward or rec_error line appears) without spanning across restarts.
+Metrics:
+  1. Target jitter: RMS step-to-step target delta (deg/tick) and >4 Hz energy share - whether policy output itself jitters
+  2. Tracking: RMS of (target - actual) and cross-correlation lag estimate (ms) - whether servos keep up
+  3. Trunk: gyro RMS and dominant frequency; gravity fore/aft and lateral sway amplitude - how much and how fast body sways
+  4. Step frequency: dominant frequency of left-right knee difference
+  5. Timing: frame interval jitter and dropped ticks
 """
 import json, math, sys
 import numpy as np
@@ -21,7 +21,7 @@ def p(*a):
     if out: out.write(s + '\n')
 
 R = []
-BREAK = {'_break': True}            # robotd 重启：t 回退或录像里记了 rec_error，段在这里断开
+BREAK = {'_break': True}            # robotd restart: t moved backward or rec_error recorded; split segment here
 for l in open(sys.argv[1], encoding='utf-8', errors='replace'):
     try: d = json.loads(l)
     except ValueError: continue
@@ -29,7 +29,7 @@ for l in open(sys.argv[1], encoding='utf-8', errors='replace'):
         if R and R[-1] is not BREAK: R.append(BREAK)
         if 'rec_error' in d: continue
     if 't' in d and d.get('joints') and d.get('targets'): R.append(d)
-p(f'文件 {sys.argv[1]}：{sum(r is not BREAK for r in R)} 帧，robotd 重启 {sum(r is BREAK for r in R)} 次')
+p(f'File {sys.argv[1]}: {sum(r is not BREAK for r in R)} frames, {sum(r is BREAK for r in R)} robotd restarts')
 
 def segments(pred, min_len=50):
     segs, cur = [], []
@@ -53,7 +53,7 @@ def spectrum(x, fs=50.0):
 
 def analyse(name, segs):
     if not segs:
-        p(f'\n## {name}：没有这种片段'); return
+        p(f'\n## {name}: no segments found'); return
     T = np.concatenate([np.array([r['targets'] for r in s]) for s in segs])
     J = np.concatenate([np.array([r['joints'] for r in s]) for s in segs])
     G = np.concatenate([np.array([r['imu']['gyro'] for r in s]) for s in segs])
@@ -61,12 +61,12 @@ def analyse(name, segs):
     t = np.concatenate([np.array([r['t'] for r in s]) for s in segs])
     dur = sum(s[-1]['t'] - s[0]['t'] for s in segs)
     cmd = np.concatenate([np.array([vx(r) for r in s]) for s in segs])
-    p(f'\n## {name}：{len(segs)} 段，共 {dur:.1f} s，指令 vx 平均 {cmd[:, 0].mean():.2f} m/s，vy {cmd[:, 1].mean():.2f}，yaw {cmd[:, 2].mean():.2f}')
+    p(f'\n## {name}: {len(segs)} segs, total {dur:.1f} s, mean cmd vx {cmd[:, 0].mean():.2f} m/s, vy {cmd[:, 1].mean():.2f}, yaw {cmd[:, 2].mean():.2f}')
     # 5. timing
     dts = np.concatenate([np.diff([r['t'] for r in s]) for s in segs]) * 1000
-    p(f'  时序：帧间隔 {dts.mean():.1f} ms，标准差 {dts.std():.2f} ms，最大 {dts.max():.1f} ms，>30 ms 的 {int((dts > 30).sum())} 次')
+    p(f'  Timing: dt mean {dts.mean():.1f} ms, std {dts.std():.2f} ms, max {dts.max():.1f} ms, >30 ms count {int((dts > 30).sum())}')
     # 1. target jitter
-    p('  关节          目标逐拍变化RMS  目标>4Hz能量%  跟踪误差RMS  滞后ms  实际>4Hz能量%')
+    p('  Joint         Target_dRMS  Target>4Hz%  TrackErrRMS  Lag_ms  Actual>4Hz%')
     for j in LEGS:
         dT = np.concatenate([np.diff(np.array([r['targets'][j] for r in s])) for s in segs])
         rms_step = math.degrees(np.sqrt(np.mean(dT ** 2)))
@@ -82,11 +82,11 @@ def analyse(name, segs):
                 cc = [np.dot(xc[:len(xc) - k], yc[k:]) for k in range(0, 15)]
                 lags.append(int(np.argmax(cc)) * 20)
         err = math.degrees(np.sqrt(np.mean((T[:, j] - J[:, j]) ** 2)))
-        p(f'  {NAMES[j]:<13} {rms_step:8.2f}°        {100*np.mean(hf) if hf else float("nan"):6.1f}        {err:6.2f}°     {np.median(lags) if lags else float("nan"):5.0f}    {100*np.mean(hfj) if hfj else float("nan"):6.1f}')
+        p(f'  {NAMES[j]:<13} {rms_step:8.2f} deg   {100*np.mean(hf) if hf else float("nan"):6.1f}       {err:6.2f} deg   {np.median(lags) if lags else float("nan"):5.0f}    {100*np.mean(hfj) if hfj else float("nan"):6.1f}')
     # 3. trunk
     pitch = np.degrees(np.arcsin(np.clip(g[:, 0] / np.linalg.norm(g, axis=1), -1, 1)))
     roll = np.degrees(np.arcsin(np.clip(-g[:, 1] / np.linalg.norm(g, axis=1), -1, 1)))
-    p(f'  躯干：前后倾 均值 {pitch.mean():+.1f}° 摆幅(5–95%) {np.percentile(pitch,95)-np.percentile(pitch,5):.1f}°；左右倾 均值 {roll.mean():+.1f}° 摆幅 {np.percentile(roll,95)-np.percentile(roll,5):.1f}°')
+    p(f'  Trunk: pitch mean {pitch.mean():+.1f} deg span(5-95%) {np.percentile(pitch,95)-np.percentile(pitch,5):.1f} deg; roll mean {roll.mean():+.1f} deg span {np.percentile(roll,95)-np.percentile(roll,5):.1f} deg')
     for k, ax in enumerate('xyz'):
         peaks = []
         for s in segs:
@@ -94,7 +94,7 @@ def analyse(name, segs):
             if f is not None:
                 m = f > 0.3; peaks.append((f[m][np.argmax(F[m])], F[m & (f > 4)].sum() / F[m].sum()))
         if peaks:
-            p(f'  陀螺 {ax}：RMS {np.degrees(np.sqrt(np.mean(G[:, k] ** 2))):6.1f}°/s，主频 {np.median([a for a, _ in peaks]):.2f} Hz，>4Hz 能量 {100*np.mean([b for _, b in peaks]):.0f}%')
+            p(f'  Gyro {ax}: RMS {np.degrees(np.sqrt(np.mean(G[:, k] ** 2))):6.1f} deg/s, peak {np.median([a for a, _ in peaks]):.2f} Hz, >4Hz energy {100*np.mean([b for _, b in peaks]):.0f}%')
     # 4. step frequency from knee difference
     fr = []
     for s in segs:
@@ -102,8 +102,8 @@ def analyse(name, segs):
         f, F = spectrum(d)
         if f is not None:
             m = (f > 0.5) & (f < 5); fr.append(f[m][np.argmax(F[m])])
-    if fr: p(f'  步频（左右膝差主频）：{np.median(fr):.2f} Hz；膝差摆幅 {math.degrees(np.ptp(np.concatenate([[r["joints"][3]-r["joints"][13] for r in s] for s in segs]))):.0f}°')
+    if fr: p(f'  Step freq (L-R knee diff peak): {np.median(fr):.2f} Hz; knee diff ptp {math.degrees(np.ptp(np.concatenate([[r["joints"][3]-r["joints"][13] for r in s] for s in segs]))):.0f} deg')
 
-analyse('站 HOME（held）', held)
-analyse('模型接管、原地（指令 0）', standing)
-analyse('模型接管、在走（指令 > 0）', walking)
+analyse('HOME (held)', held)
+analyse('Policy active, in-place (cmd 0)', standing)
+analyse('Policy active, walking (cmd > 0)', walking)

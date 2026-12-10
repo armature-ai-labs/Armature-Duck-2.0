@@ -292,13 +292,15 @@ function Toolbar({ open, op, link, motion, setMotion, idle, setIdle, follow, set
     else setHint(`No "${label}" pose saved yet — save one under More`);
   };
   return html`<div class="sv-toolbar">
-    <button class="btn-ok" disabled=${!open} onClick=${() => op({ op: 'torque', on: 1 })} title="Match current positions and enable torque on all servos">Torque All On</button>
-    <button class="btn-danger" disabled=${!open} onClick=${(e) => { e.currentTarget.blur(); link.cmd('relax', {}, 7000); }}
+    <button class="btn-ok" data-armature-id="servos.action.torque_all_on" disabled=${!open} onClick=${() => op({ op: 'torque', on: 1 })} title="Match current positions and enable torque on all servos">Torque All On</button>
+    <button class="btn-danger" data-armature-id="servos.action.torque_all_off" disabled=${!open} onClick=${(e) => { e.currentTarget.blur(); link.cmd('relax', {}, 7000); }}
       title="Relax all 15 servos and verify readback">Torque All Off</button>
-    <button class="btn-light" onClick=${syncSliders}>Sync Sliders</button>
-    <button class="btn-light" disabled=${!open} onClick=${() => op({ op: 'official', key: 'zero', ...ms })}
+    <button class="btn-light" data-armature-id="servos.action.sync_sliders" onClick=${syncSliders}>Sync Sliders</button>
+    <button class="btn-light" data-armature-id="servos.action.zero_pose" disabled=${!open} onClick=${() => op({ op: 'official', key: 'zero', ...ms })}
       title="Move all servos to 2048 (official zero pose)">Zero Pose (2048)</button>
-    <button class="btn-light" disabled=${!open} onClick=${() => goNamed(['stand'], 'Stand', 'stand')}
+    <button class="btn-dark" data-armature-id="servos.action.soft_stand" disabled=${!open} onClick=${() => op({ op: 'soft_stand', seconds: Math.max(2, motion.seconds || 2), mode: motion.mode, acc: Math.min(15, motion.acc || 15) })}
+      title="Brownout-safe Soft Stand (staggered torque-on + gentle ramp)">Soft Stand</button>
+    <button class="btn-light" data-armature-id="servos.action.stand" disabled=${!open} onClick=${() => goNamed(['stand'], 'Stand', 'stand')}
       title="Saved Stand pose or official Stand keyframe">Stand</button>
     <button class="btn-light" disabled=${!open} onClick=${() => goNamed(['tuck', 'fold'], 'Tuck', null)} title="Saved Tuck pose">Tuck</button>
     <button class="btn-light" disabled=${!open} onClick=${async () => { const r = await op({ op: 'idle', on: !idle }); if (r.ok) setIdle(!idle); }}
@@ -327,7 +329,7 @@ function CalibCard({ open, op, selected, onSelect, rows }) {
       <span class="sv-label">Batch Zero</span>
       <div class="sv-ctrl">
         <input type="text" value=${ids} onInput=${(e) => setIds(e.target.value)} title="Servo IDs to calibrate" class="sv-ids" />
-        <button class="btn-dark" disabled=${!open} onClick=${() => calibHandler && calibHandler(ids)}>Calibrate All</button>
+        <button class="btn-dark" data-armature-id="servos.calib.all" disabled=${!open} onClick=${() => calibHandler && calibHandler(ids)}>Calibrate All</button>
         <button class="btn-light" disabled=${!open} onClick=${() => { if (window.confirm('Undo last calibration and restore backed-up offsets?')) op({ op: 'undo' }, 30000); }}>Undo Last</button>
       </div>
       <span></span><p class="sv-small">Position the robot in the official Zero Pose (legs straight, head level, beak closed), then calibrate to write 2048. A preview appears before writing.</p>
@@ -390,28 +392,36 @@ function Numbering({ open, op, rows, found, setFound, missing, setMissing }) {
   };
   const write = async () => {
     const a = +from, b = +to;
-    if (!window.confirm(`Reassign ID ${a} → ${b} (${cn[b] || 'custom'})? Ensure only one servo with ID ${a} is on the bus.`)) return;
-    const r = await op({ op: 'set_id', old: a, new: b }, 10000);
+    if (!window.confirm(`Assign servo #${a} → #${b} (${cn[b] || 'custom'})? If #${b} is occupied, Studio will swap it to a safe temporary ID first.`)) return;
+    const r = await op({ op: 'assign_joint', old: a, new: b }, 15000);
     if (!r.ok) return;
     const ok = r.data?.ok;
+    const swapped = r.data?.swapped_occupant_to;
     const after = await find(true);
     const left = after ? after.missing : [];
-    setNote(ok ? `Assigned ID ${b}${cn[b] ? ` · ${cn[b]}` : ''}. ${left.length ? `Remaining (${left.length}): ${left.join(', ')}. Swap next servo and click Find Servos.` : 'All 15 servo IDs present.'}`
+    setNote(ok ? `Assigned ID ${b}${cn[b] ? ` · ${cn[b]}` : ''}${swapped != null ? ` (moved previous #${b} → #${swapped})` : ''}. ${left.length ? `Remaining (${left.length}): ${left.join(', ')}.` : 'All 15 servo IDs present!'}`
       : `Written, but ID ${b} did not respond to ping. Click Find Servos to verify.`);
+  };
+  const pulse = async (id) => {
+    const r = await op({ op: 'pulse', id }, 5000);
+    if (r.ok) setNote(`Pulsed servo #${id} — select its physical joint below and click Write ID.`);
   };
   return html`<section class="sv-form sv-numbering">
     <span class="sv-label">Assign IDs</span>
     <div class="sv-ctrl">
-      <button class="btn-dark sv-find" disabled=${!open} onClick=${() => find(false)}>Find Servos</button>
-      <span class="sv-small">Factory servos default to ID 1. Connect one new servo at a time to assign its target ID.</span>
+      <button class="btn-dark sv-find" disabled=${!open} onClick=${() => find(false)}>Find Servos (0–253)</button>
+      <span class="sv-small">Connect one factory servo (ID 1) at a time, OR flash 15 unique random IDs first, daisychain all 15, then Pulse & Assign each joint.</span>
     </div>
     ${found ? html`<span class="sv-label">Detected</span>
     <div class="sv-ctrl sv-chips sv-found">
-      ${found.length ? found.map((f) => html`<span class=${'sv-chip' + (f.kind === 'servo' && !f.known ? ' new' : '')} data-id=${f.id}>
-        ${f.id} · ${f.kind === 'imu' ? 'IMU Board' : f.known ? (cn[f.id] || f.joint) : 'Unassigned'}</span>`)
+      ${found.length ? found.map((f) => html`<span class=${'sv-chip' + (f.kind === 'servo' && !f.known ? ' new' : '')} data-id=${f.id} style="display:inline-flex;align-items:center;gap:6px">
+        ${f.id} · ${f.kind === 'imu' ? 'IMU Board' : f.known ? (cn[f.id] || f.joint) : 'Unassigned'}
+        ${f.kind === 'servo' ? html`<button type="button" class="btn-light" style="height:22px;padding:0 6px;font-size:11px" disabled=${!open}
+          onClick=${() => { setFrom(String(f.id)); pulse(f.id); }}>Pulse</button>` : null}
+      </span>`)
         : html`<span class="sv-small">No servos detected — check bus cable and battery.</span>`}
     </div>
-    ${fresh.length > 1 ? html`<span></span><p class="sv-warn">${fresh.length} unassigned servos detected. Ensure no duplicate IDs are connected simultaneously.</p>` : null}
+    ${fresh.length > 1 ? html`<span></span><p class="sv-warn">${fresh.length} non-canonical IDs detected. Click Pulse on any chip to see which joint moves, then assign it below.</p>` : null}
     <span class="sv-label">Assign To</span>
     <div class="sv-ctrl">
       <select class="sv-from" value=${from} onChange=${(e) => setFrom(e.target.value)}>
@@ -422,7 +432,7 @@ function Numbering({ open, op, rows, found, setFound, missing, setMissing }) {
       <select class="sv-to" value=${to} onChange=${(e) => setTo(e.target.value)}>
         <option value="">Target joint</option>
         ${GROUPS.map(([g, label]) => html`<optgroup label=${label}>${(rows || []).filter((r) => r.group === g).map((r) =>
-          html`<option value=${r.id} disabled=${!missing.includes(r.id)}>${r.id} · ${r.en || r.cn}${missing.includes(r.id) ? '' : ' (present)'}</option>`)}</optgroup>`)}
+          html`<option value=${r.id}>${r.id} · ${r.en || r.cn}${missing.includes(r.id) ? '' : ' (occupied — will swap)'}</option>`)}</optgroup>`)}
       </select>
       <button class="btn-danger sv-write-id" disabled=${!open || from === '' || to === '' || from === to} onClick=${write}>Write ID</button>
     </div>` : null}
@@ -565,6 +575,26 @@ export function ServoPage({ sv, link }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [hint, setHint] = useState(null);
+  const [hat, setHat] = useState(null);
+  const [hatBusy, setHatBusy] = useState(false);
+
+  const [autoComm, setAutoComm] = useState(false);
+  const [autoCommNote, setAutoCommNote] = useState('');
+
+  const loadHat = useCallback(async () => {
+    setHatBusy(true);
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 3000);
+    try {
+      const r = await fetch('/api/hat/preflight', { credentials: 'same-origin', signal: ctl.signal });
+      const j = await r.json();
+      if (j.ok && j.data) setHat(j.data);
+    } catch { /* ignore */ } finally {
+      clearTimeout(t);
+      setHatBusy(false);
+    }
+  }, []);
+  useEffect(() => { loadHat(); }, [loadHat]);
   const [motion, setMotion] = useState({ seconds: 2, mode: 'profile', acc: 30, nudge: 1 });
   const [follow, setFollow] = useState(true);
   const [poses, setPoses] = useState([]);
@@ -582,6 +612,28 @@ export function ServoPage({ sv, link }) {
     else if (!quiet) setMsg(null);
     return r;
   }, []);
+  useEffect(() => {
+    if (!autoComm || !open) return undefined;
+    let cancelled = false;
+    const tick = async () => {
+      if (cancelled) return;
+      const r = await op({ op: 'auto_commission_step' }, 5000, true);
+      if (cancelled) return;
+      if (r.ok && r.data) {
+        if (r.data.done) {
+          setAutoComm(false);
+          setAutoCommNote('All canonical servos detected & assigned!');
+        } else if (r.data.assigned != null) {
+          setAutoCommNote(`Assigned ID #${r.data.assigned}. Next target: #${r.data.next_target} (${(r.data.missing || []).length} remaining)`);
+        } else {
+          setAutoCommNote(`Waiting for factory #1 servo -> will assign #${r.data.next_target} (${(r.data.missing || []).length} remaining)`);
+        }
+      }
+    };
+    tick();
+    const id = setInterval(tick, 1200);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [autoComm, open, op]);
   const run = async (name, args = {}) => {
     setBusy(true); setMsg(null);
     const r = await link.cmd(name, args, 15000);
@@ -629,15 +681,15 @@ export function ServoPage({ sv, link }) {
           : busy ? 'Taking over servo bus…'
             : html`Read-only${sv?.diagnostic ? ' · Startup diagnostics · Raw feedback' : ''}`}
         <span class="sv-port">Port
-          <select value=${pick} onFocus=${loadPorts} onChange=${(e) => setPick(e.target.value)} disabled=${open}
-            title=${open ? 'Hand back to robotd before changing serial port' : ''}>
+          <select value=${pick} data-armature-id="servos.port.select" onFocus=${loadPorts} onChange=${(e) => setPick(e.target.value)} disabled=${busy || (open && (sv?.holding || 0) > 0)}
+            title=${open && (sv?.holding || 0) > 0 ? 'Release torque before switching serial port' : 'Select serial port'}>
             <option value="">Select port…</option>
             ${(ports?.ports || []).map((p) => html`<option value=${p.device}>${p.device}${p.desc ? ` · ${p.desc}` : ''}</option>`)}
             ${ports?.port && !(ports.ports || []).some((p) => p.device === ports.port) ? html`<option value=${ports.port}>${ports.port}</option>` : null}
             <option value="sim">Simulator (no hardware)</option>
           </select>
-          <button class="btn-light" disabled=${open || busy || !pick} onClick=${() => run('servo.open', { port: pick })}
-            title=${open ? 'Hand back to robotd before changing port' : ''}>${open ? 'Switch' : 'Connect'}</button>
+          <button class="btn-light" data-armature-id="servos.port.switch" disabled=${busy || !pick || (open && (sv?.holding || 0) > 0)} onClick=${() => run('servo.open', { port: pick })}
+            title=${open && (sv?.holding || 0) > 0 ? 'Release torque before switching serial port' : ''}>${open ? 'Switch' : 'Connect'}</button>
         </span></div>
         ${open && sv.gains ? html`<${GainsLine} g=${sv.gains} />` : null}
       </div>
@@ -647,11 +699,36 @@ export function ServoPage({ sv, link }) {
           main=${null} />
       </div>
     </header>
+    ${open && typeof sv?.avg_volts === 'number' && sv.avg_volts < 6.5 ? html`<div class="banner bad" role="alert" data-armature-id="servos.alert.brownout">
+      <b>Bus Voltage Sag (${sv.avg_volts.toFixed(1)} V &lt; 6.5 V)</b>
+      <span class="more">Servos may reset or trip alarms — recharge 2S LiPo & use Soft Stand.</span>
+    </div>` : null}
     ${msg || sv?.error ? html`<div class="banner bad" role="alert"><b>${msg || 'Cannot open servo bus'}</b><span class="more">${msg ? '' : sv?.error || ''}</span>
       <a href="#" onClick=${(e) => { e.preventDefault(); setMsg(null); }}>Dismiss</a></div>` : null}
     ${sv?.marker_error ? html`<div class="banner warn" role="status"><b>Session marker write failed</b>
       <span class="more">${sv.marker_error}</span></div>` : null}
     ${hint ? html`<div class="banner warn" role="status"><span>${hint}</span></div>` : null}
+    <div class="board" style="padding:12px 16px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <strong style="font-size:13px">Bus & Pi HAT Pre-Flight ${hat ? (hat.usb_active ? '· USB Active' : hat.hat_ready ? '· HAT Ready' : '· Check Bus') : ''}</strong>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class=${autoComm ? 'btn-dark' : 'btn-light'} data-armature-id="servos.auto_commission.toggle"
+            style="height:28px;padding:0 10px;font-size:12px" disabled=${!open} onClick=${() => setAutoComm((v) => !v)}>
+            ${autoComm ? '⏹ Stop 1-by-1 Auto-Assign' : '⚡ Auto-Commission 1-by-1'}
+          </button>
+          <button type="button" class="btn-light" style="height:28px;padding:0 10px;font-size:12px" onClick=${loadHat} disabled=${hatBusy}>
+            ${hatBusy ? 'Scanning…' : 'Refresh Pre-Flight'}
+          </button>
+        </div>
+      </div>
+      ${autoCommNote ? html`<div style="font-size:12px;color:var(--accent)" data-armature-id="servos.auto_commission.status" data-armature-role="telemetry">${autoCommNote}</div>` : null}
+      ${hat?.checks ? html`<div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${hat.checks.map((c) => html`<span class="sv-chip" title=${c.detail}
+          style="background:var(--bg);border-color:${c.ok ? '#43b581' : 'var(--accent)'};color:${c.ok ? '#43b581' : 'var(--text-2)'}">
+          ${c.ok ? '✓' : '○'} ${c.label}: ${c.detail}
+        </span>`)}
+      </div>` : null}
+    </div>
     <div class="sv-main">
       <div class="sv-left">
         <${ServoStage} sv=${sv} pose=${pose} setPose=${setPose} selected=${selected} onSelect=${onSelect} />

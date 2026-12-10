@@ -20,14 +20,14 @@ class SoftwareComponents(unittest.TestCase):
         (self.root/'etc').mkdir(parents=True)
         self.resources = self.base/'resources'
         (self.resources/'asr-deps/vosk').mkdir(parents=True)
-        (self.resources/'models/vosk-model-small-cn-0.22/am').mkdir(parents=True)
+        (self.resources/'models/vosk-model-small-en-us-0.15/am').mkdir(parents=True)
         (self.resources/'asr-deps/vosk/__init__.py').write_bytes(b'# vosk')
-        (self.resources/'models/vosk-model-small-cn-0.22/am/final.mdl').write_bytes(b'model')
+        (self.resources/'models/vosk-model-small-en-us-0.15/am/final.mdl').write_bytes(b'model')
         files = [{'path':p.relative_to(self.resources).as_posix(),'size':p.stat().st_size,
                   'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
                  for p in sorted(self.resources.rglob('*')) if p.is_file()]
         (self.resources/'resources-manifest.json').write_text(json.dumps(
-            {'schema':1,'target':'linux-aarch64-cp313','model':{'name':'vosk-model-small-cn-0.22'},'files':files}))
+            {'schema':1,'target':'linux-aarch64-cp313','model':{'name':'vosk-model-small-en-us-0.15'},'files':files}))
         self.package,self.key,self.engine,self.bootstrap = [self.base/p for p in ('update.tar','release.pub','updaterd','bootstrap.py')]
         for path in (self.package,self.key,self.engine,self.bootstrap):
             path.write_text(path.name)
@@ -59,19 +59,19 @@ class SoftwareComponents(unittest.TestCase):
         result = self.install()
         self.assertEqual(len(self.calls),1)
         command = self.calls[0]
-        for option,value in (('--root',str(self.root)),('--package',str(self.package)),
+        for option,value in (('--root',str(self.root.resolve())),('--package',str(self.package)),
                              ('--public-key',str(self.key)),('--engine',str(self.engine))):
             self.assertEqual(command[command.index(option)+1],value)
         self.assertIn('--offline',command)
         self.assertEqual(json.loads(command[command.index('--engine-command-json')+1]),['qemu-aarch64','-L','/test-libs'])
         copied = self.root/'opt/microduck/resources'
-        self.assertEqual((copied/'models/vosk-model-small-cn-0.22/am/final.mdl').read_bytes(),b'model')
+        self.assertEqual((copied/'models/vosk-model-small-en-us-0.15/am/final.mdl').read_bytes(),b'model')
         provenance = json.loads((self.root/'usr/share/doc/microduck/software-components.json').read_text())
         self.assertEqual(provenance['package_sha256'],hashlib.sha256(self.package.read_bytes()).hexdigest())
         self.assertEqual(result,provenance)
 
     def test_corrupt_resources_rejected_before_installer_or_target_write(self):
-        (self.resources/'models/vosk-model-small-cn-0.22/am/final.mdl').write_text('corrupted')
+        (self.resources/'models/vosk-model-small-en-us-0.15/am/final.mdl').write_text('corrupted')
         with self.assertRaisesRegex(ValueError,'hash'):
             self.install()
         self.assertEqual(self.calls,[])

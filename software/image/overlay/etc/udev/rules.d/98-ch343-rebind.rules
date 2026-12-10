@@ -1,0 +1,1 @@
+ACTION=="add", SUBSYSTEM=="usb", DRIVER=="cdc_acm", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", RUN+="/bin/sh -c '/sbin/modprobe ch343 2>/dev/null || true; echo -n $kernel > /sys/bus/usb/drivers/cdc_acm/unbind 2>/dev/null || true; echo -n $kernel > /sys/bus/usb/drivers/usb_ch343/bind 2>/dev/null || true'"

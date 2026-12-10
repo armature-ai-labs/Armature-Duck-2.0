@@ -1,1 +1,1 @@
-# sudoers.d 里的文件必须由 root 拥有，权限为 0440。
+# Files in sudoers.d must be owned by root with mode 0440.

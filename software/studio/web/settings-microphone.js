@@ -30,7 +30,8 @@ export function MicrophoneSettings({ api }) {
         if (!result.ok || !result.data) throw Error(result.error || 'Failed to read microphone settings.');
         setData(result.data);
         setReadError('');
-        delay = result.data.listening ? 750 : 2000;
+        if (result.data.available === false) delay = 8000;
+        else delay = result.data.listening ? 750 : 2000;
       } catch (error) {
         if (ctl.signal.aborted) return;
         setData(null);
@@ -70,12 +71,14 @@ export function MicrophoneSettings({ api }) {
     <h2 id="microphone-title">Microphone Input</h2>
     <div class="microphone-sources" role="group" aria-label="Select microphone source">
       ${Object.entries(SOURCES).map(([source, label]) => html`<button type="button" key=${source}
-        aria-pressed=${data?.microphone_source === source ? 'true' : 'false'} disabled=${saving || !data}
+        aria-pressed=${data?.microphone_source === source ? 'true' : 'false'} disabled=${saving || !data || data.available === false}
         onClick=${() => select.current?.(source)}>${label}</button>`)}
     </div>
-    <p role="status">${saving ? 'Switching source...' : data?.microphone_source
-      ? 'Active · ' + SOURCES[data.microphone_source] : data || readError || writeError ? 'Source unconfirmed' : 'Reading source...'}</p>
-    ${data ? html`<p class="num">${!data.listening ? 'Listening disabled' : Number.isFinite(level)
+    <p role="status">${saving ? 'Switching source...' : data?.available === false
+      ? 'Voice service inactive (enable in Overview -> Voice & Music)'
+      : data?.microphone_source ? 'Active · ' + SOURCES[data.microphone_source]
+      : data || readError || writeError ? 'Source unconfirmed' : 'Reading source...'}</p>
+    ${data && data.available !== false ? html`<p class="num">${!data.listening ? 'Listening disabled' : Number.isFinite(level)
       ? `Input level ${level.toFixed(1)} dBFS` : 'Listening; waiting for level...'}</p>` : null}
     ${(writeError || readError || data?.error) && html`<p role="alert">${[...new Set([writeError, readError, data?.error].filter(Boolean))].join(' ')}</p>`}
     <details><summary>Range comparison tips</summary>

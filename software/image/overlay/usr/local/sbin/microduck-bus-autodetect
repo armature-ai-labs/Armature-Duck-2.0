@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Boot-time serial bus auto-detector: prefer /dev/ttyCH343USB0 when attached, else /dev/ttyS2."""
+
+from __future__ import annotations
+
+import os
+import re
+import time
+from pathlib import Path
+
+TOMLS = (
+    Path("/etc/robot/feetech-ft5/robotd.toml"),
+    Path("/etc/robot/robotd.toml"),
+)
+DROPIN = Path("/etc/systemd/system/robotd.service.d/95-armature-bus.conf")
+
+
+def detect_port(wait_s: float = 2.0) -> str:
+    deadline = time.monotonic() + max(0.0, wait_s)
+    while True:
+        if os.path.isdir("/dev"):
+            for name in sorted(os.listdir("/dev")):
+                if name.startswith("ttyCH343USB"):
+                    return f"/dev/{name}"
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(0.2)
+    return "/dev/ttyS2"
+
+
+def update_toml_port(path: Path, port: str) -> bool:
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8")
+    pattern = re.compile(
+        r'(\[\s*["\']?bus["\']?\s*\][^\[]*?["\']?port["\']?\s*=\s*["\'])([^"\']+)(["\'])',
+        re.S,
+    )
+    m = pattern.search(text)
+    if not m or m.group(2) == port:
+        return False
+    updated = text[: m.start(2)] + port + text[m.end(2) :]
+    tmp = path.with_suffix(".toml.tmp")
+    tmp.write_text(updated, encoding="utf-8")
+    os.replace(tmp, path)
+    return True
+
+
+def main() -> int:
+    port = detect_port(wait_s=2.0)
+    for p in TOMLS:
+        update_toml_port(p, port)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

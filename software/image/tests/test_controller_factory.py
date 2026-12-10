@@ -106,7 +106,7 @@ class ControllerFactory(unittest.TestCase):
         from software_components import install
         resources = self.base/'resources'
         members = {'asr-deps/vosk/__init__.py':b'# vosk',
-                   'models/vosk-model-small-cn-0.22/am/final.mdl':b'model'}
+                   'models/vosk-model-small-en-us-0.15/am/final.mdl':b'model'}
         for name,data in members.items():
             path = resources/name
             path.parent.mkdir(parents=True,exist_ok=True)
@@ -186,6 +186,7 @@ class ControllerFactory(unittest.TestCase):
         self.assertEqual(self.install(),result)
 
     def test_actual_image_pair_must_match_verified_payload_before_writes(self):
+        self.require_root()
         c = self.pair()
         for name,original in ((c.ROBOTD,ROBOT),(c.PADD,PAD)):
             with self.subTest(path=name):
@@ -198,6 +199,7 @@ class ControllerFactory(unittest.TestCase):
                 target.write_bytes(original)
 
     def test_missing_image_binary_rejects_before_support_writes(self):
+        self.require_root()
         c = self.pair()
         for name,original in ((c.ROBOTD,ROBOT),(c.PADD,PAD)):
             with self.subTest(path=name):
@@ -222,6 +224,7 @@ class ControllerFactory(unittest.TestCase):
                 path.write_bytes(data)
 
     def test_signed_manifest_and_frozen_validator_reject_wrong_pair_bytes(self):
+        self.require_root()
         self.pair()
         for name in ('studio/deploy/native/robotd','studio/deploy/native/padd'):
             with self.subTest(path=name):
@@ -234,6 +237,7 @@ class ControllerFactory(unittest.TestCase):
                 self.write(name,original)
 
     def test_pair_and_legacy_manifests_both_validate_before_writes(self):
+        self.require_root()
         self.pair()
         for name in ('studio/deploy/native/controller-manifest.json','studio/deploy/native/manifest.json'):
             with self.subTest(path=name):
@@ -246,6 +250,7 @@ class ControllerFactory(unittest.TestCase):
                 self.write(name,original)
 
     def test_all_dependency_hashes_are_checked_before_compiling_frozen_code(self):
+        self.require_root()
         self.pair()
         marker = self.base/'unverified-code-ran'
         self.write('studio/deploy/controller_bundle.py',self.files['studio/deploy/controller_bundle.py']+
@@ -276,6 +281,7 @@ class ControllerFactory(unittest.TestCase):
         self.assertEqual(self.snapshot(),before)
 
     def test_missing_voice_mapping_contract_rejects_before_writes(self):
+        self.require_root()
         self.pair()
         for contract in (None,True,2):
             with self.subTest(contract=contract):
@@ -287,6 +293,7 @@ class ControllerFactory(unittest.TestCase):
                 self.assertEqual(self.snapshot(),before)
 
     def test_malformed_voice_contract_object_rejects_before_writes(self):
+        self.require_root()
         self.pair()
         self.suite['contracts'] = ['padd_mapping']
         self.metadata()

@@ -126,22 +126,34 @@ Armature-Duck-2.0/
 ├── README.md                                     # English repository overview
 ├── README.zh-CN.md                               # Alternate Chinese translation
 ├── BOM.md                                        # English Bill of Materials
+├── run_cjk_check.py                              # Repo-wide CJK check (studio/image/updater/duck-echo/tools)
 ├── BOM/
 │   └── Microduck_Replica_Electronics_BOM.xlsx    # Full 4-sheet Excel engineering BOM
 ├── docs/
 │   ├── HARDWARE_WIRING_GUIDE.md                  # Complete 17-cable wiring matrix & pinouts
+│   ├── HARDWARE_BENCH_BRINGUP_AND_LA_GUIDE.md    # Bench bring-up & 24MHz 8CH Logic Analyzer guide
 │   └── SYSTEM_ARCHITECTURE.md                    # Deep hardware & software technical spec
 ├── tools/
 │   ├── deploy_to_duck.py                         # Cross-platform Python sync tool (Win/Mac/Linux)
-│   └── deploy_to_duck.sh                         # Bash sync tool for Unix
+│   ├── deploy_to_duck.sh                         # Bash sync tool for Unix
+│   ├── flash_armature.py                         # CLI SD card flasher + ARMATURE provisioning
+│   ├── radxa_cli.py                              # Radxa Zero 3W CLI helper
+│   ├── studio_mcp.py                             # MCP server bridge for Armature Studio
+│   └── imu200/bench_la.py                        # sigrok-cli 24MHz Logic Analyzer capture/decode
 └── software/
-    └── studio/                                   # Microduck Studio web console & backend
-        ├── run.py                                # Studio entrypoint (python3 -I run.py)
+    ├── duck-echo/                                # Local voice/audio service (English-cleaned)
+    ├── image/                                    # SD card image builder, CH343 payload & bus autodetect
+    │   ├── FLASHING_AND_FIRST_BOOT.md            # English flashing & first-boot guide
+    │   ├── patch-armature-image.py               # Image patcher for Armature v2.x releases
+    │   └── payload/ch343.ko                      # USB-TTL CH343 kernel module payload
+    ├── updater/                                  # Signed OTA updater (English-cleaned)
+    └── studio/                                   # Armature Studio v2.1.0-armature (100% CJK-free)
+        ├── run.py                                # Studio entrypoint (--selfcheck, --flasher, :8000)
         ├── run_tests.py                          # Test suite runner
-        ├── studio/                               # Python backend (FastAPI/Starlette/Uvicorn)
-        ├── web/                                  # Preact + HTM vanilla JS frontend
+        ├── studio/                               # Python backend (Starlette/Uvicorn, flasher, eval_map, agent, profiles, version_manifest)
+        ├── web/                                  # Preact + HTM frontend (flash.js, eval-map.js, agent-drawer.js, semantic-dom.js)
         ├── deploy/                               # Deployment configs, systemd units, helpers
-        └── tests/                                # Test suites (including test_no_cjk.py)
+        └── tests/                                # Test suites (test_no_cjk.py, test_armature_v21.py, etc.)
 ```
 
 ---
@@ -193,9 +205,15 @@ When continuing work on this repository, focus on these physical and software ac
 1. **Commit Attribution**: Always ensure commits use:
    - `Author: Ronie Joseph <roniejosephv@gmail.com>`
    - `Committer: Ronie Joseph <roniejosephv@gmail.com>`
-2. **Language Invariant**: Do NOT introduce Chinese characters into `software/studio/`. Always run `python3 software/studio/tests/test_no_cjk.py` before committing.
-3. **Deployment Workflow**:
+2. **Language Invariant**: Do NOT introduce Chinese characters into `software/studio/`, `software/image/`, `software/updater/`, `software/duck-echo/`, or `tools/`. Always run `python3 software/studio/tests/test_no_cjk.py && python3 run_cjk_check.py` before committing.
+3. **Recent v2.1.0-armature Additions (Dec 2026)**:
+   - Full English translation/cleanup across `software/duck-echo`, `software/image`, `software/updater`, `tools/radxa`, and `tools/servo-web`.
+   - Built-in SD card flasher (`studio/flasher.py`, `web/flash.js`, `tools/flash_armature.py`) with `ARMATURE` FAT16 provisioning.
+   - Eval Map (`studio/eval_map.py`, `web/eval-map.js`), Version Manifest (`studio/version_manifest.py`), and Embedded Agent Drawer (`studio/agent/`, `web/agent-drawer.js`, `web/semantic-dom.js`, `tools/studio_mcp.py`).
+   - Hardware bench bring-up & 24MHz 8CH Logic Analyzer workflow (`docs/HARDWARE_BENCH_BRINGUP_AND_LA_GUIDE.md`, `tools/imu200/bench_la.py`).
+   - CH343 kernel module payload (`software/image/payload/ch343.ko`) and `microduck-bus-autodetect` systemd service.
+4. **Deployment Workflow**:
    - Edit files locally in `software/studio/`.
-   - Test locally: `python3 software/studio/tests/test_no_cjk.py`.
+   - Test locally: `python3 software/studio/tests/test_no_cjk.py && python3 run_cjk_check.py`.
    - Deploy to robot: `python3 tools/deploy_to_duck.py`.
-4. **No Destructive Overwrites**: Protect `BOM/Microduck_Replica_Electronics_BOM.xlsx` and `docs/HARDWARE_WIRING_GUIDE.md` as hardware source of truth.
+5. **No Destructive Overwrites**: Protect `BOM/Microduck_Replica_Electronics_BOM.xlsx` and `docs/HARDWARE_WIRING_GUIDE.md` as hardware source of truth.

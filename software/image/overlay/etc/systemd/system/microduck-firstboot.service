@@ -1,7 +1,7 @@
 [Unit]
-Description=Microduck 第一次开机初始化（起名、热点配置、识别 IMU）
-After=local-fs.target
-Before=NetworkManager.service robotd.service padd.service microduck-studio.service microduck-netcheck.service
+Description=Microduck Firstboot Initialization (ARMATURE provisioning, hostname, hotspot, TLS, IMU)
+After=local-fs.target systemd-udev-settle.service
+Before=NetworkManager.service robotd.service padd.service microduck-studio.service microduck-netcheck.service ssh.service
 ConditionPathExists=!/var/lib/microduck/firstboot.done
 [Service]
 Type=oneshot

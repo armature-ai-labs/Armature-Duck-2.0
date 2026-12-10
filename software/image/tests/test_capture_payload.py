@@ -62,7 +62,7 @@ class CaptureCleanToml(unittest.TestCase):
         expected["audio"]["bank"] = "/var/lib/robot/sounds"
         self.assertEqual(after, expected)
 
-        # 其余段原样：行级比较
+        # Unmodified sections preserved line-for-line:
         for section in ['["bus"]', '["control"]', '["policy"]', '["safety"]', '["pad"]']:
             start_in = text.index(section)
             end_in = text.index("\n[", start_in + 1) if "\n[" in text[start_in + 1:] else len(text)
@@ -98,7 +98,7 @@ class CaptureCleanToml(unittest.TestCase):
 
 
 class CaptureModelSkip(unittest.TestCase):
-    """copy_models 的实际跳过规则：训练产物和作者使用说明都不进 payload。"""
+    """copy_models skips training artifacts and upstream usage notes."""
 
     @classmethod
     def setUpClass(cls):
@@ -115,9 +115,10 @@ class CaptureModelSkip(unittest.TestCase):
         match = re.search(r"copy_models\(\) \{.*?\n\}", text, re.S)
         self.assertIsNotNone(match)
         src = self.tmp / "src"
+        note_name = "\u4f7f\u7528\u8bf4\u660e.md"
         files = {
             "policy.onnx": b"model\n",
-            "使用说明.md": b"export tool note\n",
+            note_name: b"export tool note\n",
             "model.pt": b"pt\n",
             "model.ckpt": b"ckpt\n",
             "export-data.zip": b"zip\n",
@@ -138,7 +139,7 @@ class CaptureModelSkip(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         installed = sorted(p.name for p in (self.tmp / "stage/models").rglob("*") if p.is_file())
         self.assertEqual(installed, ["policy.onnx"])
-        self.assertIn("使用说明.md", result.stdout)
+        self.assertIn(note_name, result.stdout)
         self.assertIn("model.pt", result.stdout)
 
 

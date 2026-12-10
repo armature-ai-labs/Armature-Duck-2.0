@@ -23,6 +23,11 @@ import { WifiCard, WifiSettings, DuckAddresses } from './wifi.js';
 import { TwoStep } from './confirm.js';
 import { ModelsPage } from './models.js';
 import { ActionsPage } from './actions.js';
+import { FlasherPage } from './flash.js';
+import { EvalMapPage } from './eval-map.js';
+import { AgentPage } from './agent-drawer.js';
+import { installAgentBridge, copyErrorReport } from './agent-bridge.js';
+import { installSemanticDom } from './semantic-dom.js';
 import { CameraPage, TofPage, SensorBandCells } from './sensors.js';
 import { imuDiagnosticCopy, startupStageCopy } from './startup-status.js';
 
@@ -697,7 +702,7 @@ function Overview({ st, live, age, diagnosticElapsed, duck, pd, onSame, tune, se
   const short = duck?.short || 'Microduck';
   const name = /[A-Za-z0-9]$/.test(short) ? short + ' ' : short;
   return html`<div class="overview">
-    ${sensorsActive ? html`<${UpdateNotice} api=${api} />` : null}
+    ${sensorsActive && st?.auth?.has_password ? html`<${UpdateNotice} api=${api} />` : null}
     ${st?.net?.known && st.net.mode === 'hotspot'
       ? html`<${WifiCard} net=${st.net} link=${link} secure=${st?.auth?.has_password} />` : null}
     <${Stage} st=${st} live=${live} age=${age} name=${name} />
@@ -734,6 +739,8 @@ function Logs() {
       </select>
       <label style="font-size:14px"><input type="checkbox" checked=${onlyBad} onChange=${(e) => setOnlyBad(e.target.checked)} /> Warnings & Errors only</label>
       <button onClick=${copy} class="btn-light">Copy</button>
+      <button onClick=${() => copyErrorReport(api, 'markdown')} class="btn-light" data-agent-action="eval.copy_report">Copy AI Error Report</button>
+      <a class="logs-export" href="#/eval" style="font-size:14px">Open Eval Map</a>
       <a class="logs-export" href="/api/diag" style="font-size:14px" title="Includes serial number and LAN IP">Export Diagnostics</a>
     </div>
     <div class="board" style="padding:8px 16px;font-size:14px;line-height:1.7">
@@ -783,6 +790,21 @@ function Settings({ st, tune, theme, onThemeChange }) {
       <a class="settings-diag" href="/api/diag" style="font-size:15px" title="Includes serial number and LAN IP">Export Diagnostics</a>
     </div>
     <${DuckAddresses} net=${st?.net} />
+    <div class="board" style="padding:16px 20px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <span style="font-size:15px;font-weight:600">Local HTTPS & CA Trust (<code>/ca.crt</code>)</span>
+        <a class="btn-light" href="/ca.crt" download="Microduck-Local-CA.crt" style="font-size:13px;padding:6px 12px;text-decoration:none">Download CA Certificate</a>
+      </div>
+      <div style="font-size:13px;color:var(--text-2)">
+        To remove browser <code>ERR_CERT_AUTHORITY_INVALID</code> warnings on HTTPS (<code>https://${location.host}/m</code>), install the local CA on your device:
+      </div>
+      <code style="display:block;padding:8px 10px;border-radius:6px;background:var(--bg);font-size:12px;overflow:auto">
+        curl -sk http://${location.host}/ca.crt -o /tmp/microduck-ca.crt && sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain /tmp/microduck-ca.crt
+      </code>
+      <div style="font-size:12px;color:var(--text-2)">
+        On iOS/Android: tap <strong>Download CA Certificate</strong>, install the profile in System Settings, and enable full trust for <em>Microduck Local CA</em>.
+      </div>
+    </div>
     <${WifiSettings} net=${st?.net} link=${link} />
     <${AccessGuide} api=${api} hasPassword=${st?.auth?.has_password} net=${st?.net} refreshSession=${refreshAccessSession} />
     <${BatterySettings} link=${link} st=${st} />
@@ -821,7 +843,7 @@ function navCur(route, padInView) {
   };
 }
 
-function Nav({ route, padInView, onSame, theme, onToggleTheme }) {
+function Nav({ route, padInView, onSame, theme, onToggleTheme, flasherEnabled }) {
   const cur = navCur(route, padInView);
   const a = (href, r, text) => html`<a href=${href} aria-current=${cur(r)} onClick=${(e) => onSame(e, href)}>${text}</a>`;
   return html`<nav class="nav" aria-label="Primary navigation">
@@ -836,6 +858,9 @@ function Nav({ route, padInView, onSame, theme, onToggleTheme }) {
     ${a('#/servos', '/servos', 'Servos')}
     ${a('#/imu', '/imu', 'IMU')}
     ${a('#/actions', '/actions', 'Actions')}
+    ${flasherEnabled ? a('#/flash', '/flash', 'Flasher') : null}
+    ${a('#/eval', '/eval', 'Eval Map')}
+    ${a('#/agent', '/agent', 'Agent')}
     ${a('#/logs', '/logs', 'Logs')}
     <span class="spacer"></span>
     <button type="button" class="theme-toggle" onClick=${onToggleTheme} title=${theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}>
@@ -892,7 +917,7 @@ function scrollFor(route) {
 
 const PAD_HEAVY = ['skills', 'actions', 'combos', 'sounds'];
 
-function Main({ duck }) {
+function Main({ duck, flasherEnabled }) {
   const route = useRoute();
   const [st, setSt] = useState(null);
   const [sv, setSv] = useState(null);
@@ -973,6 +998,9 @@ function Main({ duck }) {
   else if (['/settings', '/settings/ssh', '/settings/updates'].includes(route)) page = html`<${Settings} st=${st} tune=${tune} theme=${theme} onThemeChange=${changeTheme} />`;
   else if (route === '/models') page = html`<${ModelsPage} api=${api} csrf=${csrf} link=${link} live=${live} />`;
   else if (route === '/actions') page = html`<${ActionsPage} api=${api} csrf=${csrf} link=${link} plazaUrl="https://fanhao375.github.io/microduck-replica/motion-plaza/" />`;
+  else if (route === '/flash') page = html`<${FlasherPage} api=${api} flasherEnabled=${flasherEnabled} />`;
+  else if (route === '/eval') page = html`<${EvalMapPage} api=${api} onNavigate=${(r) => { location.hash = `#${r}`; }} />`;
+  else if (route === '/agent') page = html`<${AgentPage} api=${api} />`;
   else if (route === '/imu') page = html`<${ImuPage} st=${st}
     imu=${imu && st?.imu?.diagnostic ? { ...imu, diagnostic: st.imu.diagnostic } : imu}
     link=${link} live=${live} age=${age} diagnosticElapsed=${now - (st?.imu?.diagnostic ? stAt : imuAt)} pd=${pd} />`;
@@ -980,7 +1008,7 @@ function Main({ duck }) {
 
   document.title = `${duck?.label || 'Microduck'} · Armature Studio`;
   return html`<div class="shell">
-    <${Nav} route=${route} padInView=${padInView} onSame=${onSame} theme=${theme} onToggleTheme=${toggleTheme} />
+    <${Nav} route=${route} padInView=${padInView} onSame=${onSame} theme=${theme} onToggleTheme=${toggleTheme} flasherEnabled=${flasherEnabled} />
     <main class="main">
       <${TopBar} duck=${duck} st=${st} live=${live} age=${age} open=${status === 'open'}
         hideEStop=${route === '/servos' && sv?.state === 'open'} imu=${route === '/imu' ? imu : null} />
@@ -1027,12 +1055,12 @@ function App() {
   const load = () => api('/api/session')
     .then((r) => { setDown(false); csrf = r.csrf || ''; setNoPw(r.has_password === false); setSess(r.status === 200 ? r : null); })
     .catch(() => { setDown(true); setTimeout(load, 2000); });
-  useEffect(() => { applyTheme(getTheme()); applyStage(loadStage()); load(); }, []);
+  useEffect(() => { applyTheme(getTheme()); applyStage(loadStage()); installAgentBridge(api); installSemanticDom(link); load(); }, []);
   if (sess === undefined) {
     return down ? html`<div class="login board"><h1>Armature × Microduck Studio</h1><p>Cannot reach Studio on robot, retrying…</p></div>` : null;
   }
   if (!sess) return html`<${Login} onDone=${load} duck=${null} noPassword=${noPw} />`;
-  return html`<${Main} duck=${sess.duck} />`;
+  return html`<${Main} duck=${sess.duck} flasherEnabled=${!!sess.flasher_enabled} />`;
 }
 
 render(html`<${App} />`, document.getElementById('app'));

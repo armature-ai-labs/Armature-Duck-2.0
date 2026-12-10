@@ -32,7 +32,7 @@ VERBS = ("bus-take", "bus-give-back", "bus-abort", "pad-pair", "pad-forget",
          "wifi-hotspot-down", "wifi-hotspot-up", "calib-read", "calib-commit", "ssh-status", "ssh-password",
          "imu-recalibrate", "robotd-update", "sensors-apply", "phone-tls",
          "maintenance-export", "maintenance-preview", "maintenance-restore", "maintenance-shutdown",
-         "skill-table")
+         "skill-table", "robotd-restart")
 
 EXIT_OK, EXIT_ARGS, EXIT_STATE, EXIT_BUSY, EXIT_FAIL, EXIT_RETAKE = 0, 2, 3, 4, 5, 6
 
@@ -556,9 +556,25 @@ def flag_write(op, why):
     write_atomic(op.ctx, FLAG, (json.dumps(body, ensure_ascii=False) + "\n").encode("utf-8"), 0o644)
 
 
+def active_bus_port():
+    """Read configured [bus].port from robotd.toml, falling back to CH343 USB or /dev/ttyS2."""
+    try:
+        import tomllib
+        if os.path.isfile(IMU_CONFIG):
+            with open(IMU_CONFIG, "rb") as f:
+                p = (tomllib.load(f).get("bus") or {}).get("port")
+                if isinstance(p, str) and p.startswith("/dev/"):
+                    return p
+    except Exception:
+        pass
+    if os.path.exists("/dev/ttyCH343USB0"):
+        return "/dev/ttyCH343USB0"
+    return PORT
+
+
 def port_free(op):
     """fuser exit code: 0 = in use, 1 = free, other = error."""
-    rc, out, err = op.ctx.run(["fuser", PORT])
+    rc, out, err = op.ctx.run(["fuser", active_bus_port()])
     if rc == 1:
         return True, None
     if rc == 0:
@@ -1587,6 +1603,22 @@ def restart_robotd(op, what="Restart robotd"):
     return rc == 0
 
 
+def verb_robotd_restart(op, args):
+    """Passwordless robotd restart + IPC readiness wait for Studio auto-recovery."""
+    check_keys(args, ("by",), "robotd-restart args")
+    op.by = check_by(args)
+    if not restart_robotd(op, "Restart robotd requested by Studio"):
+        return op.finish(EXIT_FAIL, "restart_failed", "systemctl restart robotd failed",
+                         {"restarted": False, "robotd_up": False})
+    up, rst = wait_robotd(op, "restarted robotd")
+    return op.finish(
+        EXIT_OK if up else EXIT_FAIL,
+        "ok" if up else "robotd_not_ready",
+        "robotd restarted and IPC ready" if up else "robotd restarted but did not answer hello within timeout",
+        {"restarted": True, "robotd_up": bool(up), "robotd": rst},
+    )
+
+
 def _restore_one(op, backup_dir, row, errors):
     path = row.get("path") if isinstance(row, dict) else None
     if not isinstance(path, str):
@@ -2120,10 +2152,11 @@ def imu_profile_config(op, argv):
         except (ValueError, UnicodeError) as err:
             raise Stop(EXIT_STATE, "bad_toml", "robotd config unreadable") from err
         bus = data.get("bus") or {}
+        calib_path = data.get("feetech_calibration") or bus.get("feetech_calibration")
         if (bus.get("protocol") != "feetech" or bus.get("imu_protocol", "auto") not in ("auto", "feetech", "dxl2")
                 or bus.get("imu_profile", "legacy") not in ("legacy", "qinmo")
                 or (data.get("trunk_imu") or {}).get("source", "bus") != "bus"
-                or data.get("feetech_calibration") != CALIB):
+                or calib_path != CALIB):
             raise Stop(EXIT_STATE, "unsupported_config", "Profile selection only supports Feetech bus IMU")
         result.append((path, raw, data))
     return result
@@ -2302,11 +2335,14 @@ def imu_profile_enter(op, args, previous):
     files, config_files = [], []
     for path, name, rows in ((CALIB, "main.toml", files), (CALIB_SAVED, "saved.toml", files),
                               (IMU_CONFIG, "config.toml", config_files), (IMU_CONFIG_SAVED, "config-saved.toml", config_files)):
+        meta, _ = file_meta(op.ctx, path)
+        meta.update(path=path, name=name)
+        if path == CALIB_SAVED and not meta.get("existed"):
+            rows.append(meta)
+            continue
         contents = imu_profile_safe_file(op, path)
         if rows is files:
             candidates[path] = imu_profile_unverify(contents)
-        meta, _ = file_meta(op.ctx, path)
-        meta.update(path=path, name=name)
         if rows is config_files:
             meta["selected_sha256"] = _sha256(candidates[path])
         write_atomic(op.ctx, directory + "/" + name, contents, 0o600)
@@ -2326,11 +2362,16 @@ def imu_profile_enter(op, args, previous):
         if imu_redo_arguments(exec_start(op)) != original_args:
             raise Stop(EXIT_STATE, "readback_mismatch", "robotd ExecStart changed; untouched")
         for row in files + config_files:
-            if _sha256(imu_profile_safe_file(op, row["path"])) != row["sha256"]:
-                raise Stop(EXIT_STATE, "readback_mismatch", "Config/calibration changed before enter")
+            if row.get("existed"):
+                if _sha256(imu_profile_safe_file(op, row["path"])) != row["sha256"]:
+                    raise Stop(EXIT_STATE, "readback_mismatch", "Config/calibration changed before enter")
+            elif exists(op.ctx, row["path"]):
+                raise Stop(EXIT_STATE, "readback_mismatch", "Config/calibration appeared before enter")
         changed = True
         write_atomic(op.ctx, IMU_REDO_DROPIN, imu_redo_override(m), 0o644)
         for row in config_files + files:
+            if row["path"] not in candidates:
+                continue
             _write_preserving(op, row["path"], candidates[row["path"]], row, 0o644)
             if imu_profile_safe_file(op, row["path"]) != candidates[row["path"]]:
                 raise Stop(EXIT_FAIL, "readback_mismatch", "Profile config readback mismatch after write")
@@ -3634,6 +3675,8 @@ def run(argv, ctx):
             return verb_sensors_apply(op, args)
         if verb == "skill-table":
             return verb_skill_table(op, args)
+        if verb == "robotd-restart":
+            return verb_robotd_restart(op, args)
         return verb_abort(op, args)
     except Stop as s:
         # bad_verb is used for probing; do not overwrite last-result.json

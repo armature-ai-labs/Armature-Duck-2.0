@@ -159,6 +159,11 @@ def bus_abort(by, timeout=10):
     return _call("bus-abort", {"by": by}, timeout)
 
 
+def robotd_restart(by="Studio", timeout=60):
+    """Passwordless robotd restart + IPC readiness wait via microduck-helper."""
+    return _call("robotd-restart", {"by": by}, timeout)
+
+
 def pad_pair(by, mac=None, timeout=60):
     """Run `robotctl pad pair --json` as root via the helper."""
     payload = {"by": by, "timeout": timeout}

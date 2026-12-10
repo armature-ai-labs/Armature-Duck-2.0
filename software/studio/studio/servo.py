@@ -136,19 +136,20 @@ class ServoSession:
 
     # ---- Open / Close ----
 
-    def open(self, by=None, port=None, restored=False):
+    def open(self, by=None, port=None, restored=False, latched=None):
         """Open the servo bus (blocking; run in worker thread). Returns (ok, reason).
         port: selected serial port or "sim" for simulated servos.
-        Cannot switch ports while already open; must hand back first.
+        If already open on a different port, switches ports safely when holding() == 0.
         restored: whether resuming a previous session after Studio restart."""
         if port:
             want_sim = port == "sim"
             if self.state == "open" and (want_sim != self.sim or (not want_sim and port != self.port)):
-                # Switching ports while open would close the live bus while servos may hold torque
-                return False, "Cannot switch serial port while active: click Hand Back to Main first"
+                return self.switch_port(by, port)
             self.sim = want_sim
             if not want_sim:
                 self.port = port
+        elif not self.sim and not self.port:
+            self.port = default_port()
         if self.state in ("open", "opening"):
             return True, None
         if not self.sim and not self.port:
@@ -178,7 +179,8 @@ class ServoSession:
             self._record_baseline(found)
             self._read_torque()
             self.restored = bool(restored)
-            self.state, self.opened_at, self.latched = "open", time.monotonic(), False
+            preserve_latch = bool(latched) if latched is not None else bool(restored)
+            self.state, self.opened_at, self.latched = "open", time.monotonic(), preserve_latch
             from .servo_ops import ServoOps
             self.ops = ServoOps(self, self.state_dir)
             self.ops.read_phase()
@@ -197,6 +199,18 @@ class ServoSession:
                            hint="Stop robotd on the duck, or check USB-TTL adapter and port name")
             self._close_bus()
             return False, self.error
+
+    def switch_port(self, by=None, port=None):
+        """Safely switch serial port while open (requires holding() == 0)."""
+        if not port:
+            return False, "No port specified"
+        if self.holding() > 0:
+            return False, "Release torque (Torque All Off) before switching serial port"
+        with self._cv:
+            if not self.wait_ops(LEAVE_WAIT_S):
+                return False, f"Servo ops still running ({', '.join(self.inflight_names())})"
+        self.close()
+        return self.open(by, port)
 
     def holding(self):
         """Count of servos currently holding torque (1s cached readback for UI display). Returns 0 if bus closed."""
@@ -293,7 +307,8 @@ class ServoSession:
             tq = self.read_torque_now()
             on = [i for i in IDS if tq.get(i) == 1]
             unk = [i for i in IDS if tq.get(i) not in (0, 1)]
-            if on or unk:
+            any_online = any(bool((self.rows.get(i) or {}).get("pos") is not None) for i in IDS)
+            if on or (unk and any_online):
                 parts = ([f"{len(on)} holding torque"] if on else []) + ([f"{len(unk)} torque unreadable"] if unk else [])
                 return "kept", {"why": ", ".join(parts), "holding": len(on), "unknown": len(unk)}
             ok, reason = self.relax_all(why)
@@ -375,12 +390,12 @@ class ServoSession:
 
     def _read_static(self, ids):
         for sid in ids:
-            d = {}
+            d = dict(self.static.get(sid) or {})
             for addr, key in STATIC_REGS.items():
                 try:
                     d[key] = self.bus.read_u8(sid, addr)
                 except feetech.BusError:
-                    d[key] = None
+                    d.setdefault(key, None)
             try:
                 d["offset"] = feetech.sign15(self.bus.read_u16(sid, 31))
                 d["torque_limit"] = self.bus.read_u16(sid, 48)
@@ -512,7 +527,7 @@ class ServoSession:
 
     def _read_torque(self):
         got = self.bus.sync_read(IDS, 40, 1)
-        self.torque = {sid: (v[1][0] if v else None) for sid, v in got.items()}
+        self.torque = {sid: (v[1][0] if (v and len(v[1]) >= 1) else None) for sid, v in got.items()}
         self.torque_at = time.monotonic()
         return got
 
@@ -842,13 +857,31 @@ def _sim_home():
     return {sid: round(2048 + DEFAULT_DIRECTIONS[sid] * rad * 4096 / (2 * 3.141592653589793)) for sid, rad in home.items()}
 
 
+def default_port(fallback="/dev/ttyS2"):
+    """Prefer /dev/ttyCH343USB* when connected, else fallback (e.g. /dev/ttyS2)."""
+    if os.path.isdir("/dev"):
+        for name in sorted(os.listdir("/dev")):
+            if name.startswith("ttyCH343USB"):
+                return f"/dev/{name}"
+    return fallback
+
+
 def list_ports():
     """List currently visible serial ports."""
     try:
         from serial.tools import list_ports as lp
-        return [{"device": p.device, "desc": (p.description or "").strip()} for p in lp.comports()]
+        ports = [{"device": p.device, "desc": (p.description or "").strip()} for p in lp.comports()]
     except Exception:  # noqa: BLE001
-        return []
+        ports = []
+    seen = {p["device"] for p in ports}
+    if os.path.isdir("/dev"):
+        for name in sorted(os.listdir("/dev")):
+            if name.startswith("ttyCH343USB") or name.startswith("ttyUSB"):
+                dev = f"/dev/{name}"
+                if dev not in seen:
+                    ports.append({"device": dev, "desc": "WCH USB Serial" if "CH343" in name else "USB Serial"})
+                    seen.add(dev)
+    return ports
 
 
 def load_directions(state_dir):

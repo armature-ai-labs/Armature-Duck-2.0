@@ -1,48 +1,48 @@
-# fold_contact · 腿关节转到哪儿会被零件顶住
+# fold_contact - Leg Joint Mechanical Contact Angles
 
-零位标定想拿「缩着」当机械参考点（悬空手扶着摆直，一两度的误差就会摔），先得知道：缩着的时候每个关节是被什么顶住的、停在多少度。这个脚本用官方仿真模型算这件事。
+If you want to use the folded pose as a mechanical reference point for zero-position calibration (holding the robot suspended by hand in a straight pose introduces one or two degrees of error, which is enough to make it fall), you first need to know what stops each joint when folded and at what angle it stops. This script computes those angles using the official simulation model.
 
-**最后的做法**（调试台 [`tools/servo-web`](../servo-web/) 0.14.0 起的「官方折叠（头颈摆正）」基准）：腿按官方 FOLD 摆，膝折到踝刚贴上大腿舵机（下表第 2 行的接触点），髋 pitch 用直角尺摆垂直；髋 yaw / roll、踝、头颈摆正（0°），嘴闭上；15 颗一起标，零点照样是官方的 2048。
+**Final approach** (the "Official Fold (Head/Neck Centered)" reference in [`tools/servo-web`](../servo-web/) since 0.14.0): fold the legs per the official FOLD pose, flex the knee until the ankle just touches the thigh servo (contact point in row 2 below), and align hip pitch perpendicularly with a try square; center hip yaw/roll, ankle, neck, and head (0 deg), and close the mouth; calibrate all 15 servos together, keeping the official zero point at 2048.
 
 ```bash
 pip install mujoco python-fcl numpy
-python fold_contact.py --mjcf <microduck_rl>/src/mjlab_microduck/robot/microduck/robot_walk.xml [--json 结果.json]
+python fold_contact.py --mjcf <microduck_rl>/src/mjlab_microduck/robot/microduck/robot_walk.xml [--json result.json]
 ```
 
-- MuJoCo 只算正运动学（每个零件在哪）。碰没碰上用 **fcl 按原始三角网格精确求交**：MuJoCo 自己的碰撞把网格当凸包，比实物「胖」，接触角会偏小
-- 零位（腿伸直）时就穿插的 20 对几何体当作装配关系（舵机装在支架里、轴承装在座里），扫描时排除
-- 扫描步长 0.25°，碰上以后二分到 0.05°
+- MuJoCo only computes forward kinematics (where each part is). Contact detection uses **fcl for exact triangle-mesh intersection**: MuJoCo's built-in collision treats meshes as convex hulls, which are "fatter" than the physical parts and underestimate contact angles.
+- The 20 geom pairs that already interpenetrate at zero position (legs straight) are treated as assembly fits (servos seated in brackets, bearings in housings) and excluded from the sweep.
+- Sweep step size is 0.25 deg, refined by binary search to 0.05 deg upon contact.
 
-## 结果（官方 XL330 原版几何，2026-09-22，microduck_rl d424a0c）
+## Results (Official Original XL330 Geometry, 2026-09-22, microduck_rl d424a0c)
 
-模型约定的角度，下表写左腿。右腿的膝、踝数值相同、符号相反；**髋 pitch 不对称**（左右外壳不一样），两边都列了。
+Angles follow the model convention; the table lists the left leg. Right-leg knee and ankle have the same magnitude with opposite sign; **hip pitch is asymmetric** (left and right shells differ), so both sides are listed.
 
-| 关节 · 条件 | 碰上的角度 | 谁顶住谁 |
+| Joint & Condition | Contact Angle | Contacting Parts |
 |---|---|---|
-| 膝往折叠方向，髋 0°、踝 0° | **±70.7°** | 脚掌碰髋 roll 支架 |
-| 膝往折叠方向，髋 ±90°（官方 FOLD 的髋）、踝 0° | **±89.6°** | 踝碰大腿上的舵机 |
-| 髋 pitch 往折叠方向，膝已折到底 | 左 **+126.0°**，右 **−122.9°** | 踝碰躯干外壳 |
-| 踝，膝和髋都折到底之后 | 只剩 **+0.4 ～ −19.8°** 能动 | 一头碰外壳，一头碰大腿 |
-| 颈 pitch 往官方 FOLD 的方向，腿折好 | **+66.6°**（头 pitch 0° 和 57° 一样） | 颈上的舵机碰躯干外壳 |
+| Knee toward fold, hip 0 deg, ankle 0 deg | **+/-70.7 deg** | Foot sole contacts hip roll bracket |
+| Knee toward fold, hip +/-90 deg (official FOLD hip), ankle 0 deg | **+/-89.6 deg** | Ankle contacts thigh servo |
+| Hip pitch toward fold, knee fully folded | Left **+126.0 deg**, Right **-122.9 deg** | Ankle contacts torso shell |
+| Ankle, after both knee and hip are fully folded | Only **+0.4 to -19.8 deg** free travel | Torso shell on one side, thigh on the other |
+| Neck pitch toward official FOLD, legs folded | **+66.6 deg** (same for head pitch 0 deg and 57 deg) | Neck servo contacts torso shell |
 
-官方的三个姿势（`scene.xml` keyframe）：
+The three official poses (`scene.xml` keyframes):
 
-| 姿势 | 零件会不会顶在一起 |
+| Pose | Do parts interfere? |
 |---|---|
-| STAND 站 | 不会 |
-| SIT 坐 | 不会 |
-| FOLD 折叠（髋、膝 ±90°） | **会**：踝顶进大腿舵机约 0.36°（官方膝 1.57 rad = 89.95°，接触在 89.59°）。FOLD 的膝几乎就是接触点；调试台发折叠时膝只折 88° |
+| STAND | No |
+| SIT | No |
+| FOLD (hip & knee +/-90 deg) | **Yes**: ankle penetrates thigh servo by ~0.36 deg (official knee 1.57 rad = 89.95 deg, contact at 89.59 deg). FOLD knee is practically the contact point; the web console uses 88 deg for knee when commanding fold. |
 
-FOLD 的颈 / 头 pitch 是 57°（1 rad），不是接触点：颈要转到 **66.6°** 才碰上零件，57° 那里前后都空着，靠眼睛摆不准。所以调试台拿折叠当校准基准时，头颈改成摆正（0°）。
+In FOLD, neck/head pitch is 57 deg (1 rad), which is not a contact point: the neck has to rotate to **66.6 deg** before hitting a part, leaving free space on both sides of 57 deg that cannot be eyeballed accurately. Therefore, when using the folded pose as a calibration reference in the web console, head and neck are centered (0 deg) instead.
 
-校准时膝的目标按官方 1.57 rad 算，实际摆到的是接触点 89.59°，零点因此差约 0.36°（4 步），可以忽略。
+During calibration, the knee target is computed from the official 1.57 rad while physically resting at the 89.59 deg contact point, leaving a zero-point offset of ~0.36 deg (4 steps), which is negligible.
 
-## 对「缩着当标定基准」意味着什么
+## Implications for Using the Folded Pose as a Calibration Reference
 
-1. **顶住关节的都是脚和踝**，不是关节自己的限位。所以每个关节停在哪跟其它关节的角度有关：同样是「膝折到底」，髋 0° 时停在 70.7°，髋 90° 时停在 89.6°。
-2. **踝在缩着时没被定住**，还有约 20° 的空间，拿缩着校不了踝。髋 yaw / roll、头本来就不受约束。
-3. 真要用缩着校髋和膝，得把**摆法写死**（先把髋摆到多少度、踝往哪边推、再折膝），角度用同一套摆法算出来的值。
-4. **这些是 XL330 原版的几何**。飞特版改过 8 个跟舵盘配合的件，接触角会变：要么把飞特版装配体按零位导出每个 link 的 STL 再跑一遍，要么在 SolidWorks 里按同样的摆法量。
-5. 更稳的路是**标定夹具**：打印几个卡在大腿-小腿-脚之间的夹板，把关节卡在确定的角度（比如零位的伸直、脚板垂直），比「缩到底」好定义，左右也一致。
+1. **Every joint stop comes from the foot and ankle**, not the joint's own travel limit. Thus, where each joint stops depends on the angles of other joints: the same "knee folded to stop" lands at 70.7 deg when hip is 0 deg, vs. 89.6 deg when hip is 90 deg.
+2. **The ankle is unconstrained when folded**, with ~20 deg of free play remaining, so it cannot be calibrated from the fold. Hip yaw/roll and head are inherently unconstrained as well.
+3. To calibrate hip and knee from the folded pose, you must **fix the exact sequence** (set hip to a defined angle first, push ankle to one side, then fold knee) and use target angles computed under that same pose.
+4. **These values are for the original XL330 geometry.** The Feetech variant modified 8 parts interfacing with servo horns, which changes the contact angles: either export STLs per link at zero pose from the Feetech assembly and rerun this script, or measure directly in SolidWorks using the same folding procedure.
+5. A more reliable approach is a **calibration jig**: 3D-print spacers that clip between thigh, shin, and foot to lock joints at deterministic angles (e.g., straight at zero position, foot sole perpendicular), which is much easier to define than "fold until hard stop" and stays symmetric left-to-right.
 
-调试台（`tools/servo-web`，0.13.0 起）可以在 3D 里叠加官方姿势，逐关节列出「实际 − 官方」差多少度，用来看现在的零点偏了多少；0.15.0 起还能叠加「校准用折叠」（腿官方折叠、头颈摆正），就是校准时要摆的样子。
+Starting in `tools/servo-web` 0.13.0, you can overlay official poses in 3D and list per-joint "actual - official" deltas to inspect current zero-point drift; since 0.15.0, it can also overlay "Calibration Fold" (official leg fold, head/neck centered) directly showing the target pose for calibration.

@@ -15,7 +15,7 @@
     "etc/ssh/ssh_host_rsa_key": "removed",
     "etc/ssh/ssh_host_rsa_key.pub": "removed",
     "etc/systemd/network/25-wlan0.network": "added",
-    "root/先连WiFi.txt": "changed"
+    "root/CONNECT_WIFI_FIRST.txt": "changed"
   },
   "offline_checks": {
     "root_1234_matches": true,

@@ -356,7 +356,7 @@ class ContinuousTests(unittest.TestCase):
             def recognize(self, data):
                 entered.set()
                 release.wait(1)
-                return {'text': '坐下', 'confidence': 1}
+                return {'text': 'sit', 'confidence': 1}
         executor = SimpleNamespace(execute=lambda *a, **kw: actions.append('sit'))
         self.audio.voice = VoiceControl(Recognizer, executor, self.audio.play)
         self.addCleanup(self.audio.voice.close)

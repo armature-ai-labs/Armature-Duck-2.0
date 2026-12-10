@@ -1,0 +1,12 @@
+[Unit]
+Description=Armature Serial Bus Port Auto-Detection (CH343 USB vs Pi HAT)
+After=systemd-udev-settle.service
+Before=robotd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/microduck-bus-autodetect
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

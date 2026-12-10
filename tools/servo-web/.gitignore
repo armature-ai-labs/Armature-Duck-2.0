@@ -1,4 +1,4 @@
-# 本机状态，不进仓库
+# Local runtime state (do not commit)
 calib/
 logs/
 poses/.trash/

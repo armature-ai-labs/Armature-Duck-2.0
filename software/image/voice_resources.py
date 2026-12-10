@@ -8,9 +8,9 @@ import stat
 import tempfile
 import zipfile
 
-MODEL_NAME = 'vosk-model-small-cn-0.22'
+MODEL_NAME = 'vosk-model-small-en-us-0.15'
 MODEL_URL = 'https://alphacephei.com/vosk/models/' + MODEL_NAME + '.zip'
-MODEL_SHA256 = '3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba'
+MODEL_SHA256 = '30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498'
 
 
 def digest(path):

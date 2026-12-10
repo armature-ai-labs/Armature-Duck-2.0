@@ -1,52 +1,57 @@
-# 工具导航
+# Tool Index
 
-[返回首页](../README.md#资料导航) · [完整文档](../docs/README.md) · [English](README.en.md)
+[Home](../README.md#%E8%B5%84%E6%96%99%E5%AF%BC%E8%88%AA) | [Full Documentation](../docs/README.md) | [English](README.en.md)
 
-日常配网、标定和遥控使用 [Studio](../software/studio/README.md)。这里按烧卡、串口调试、飞特资料和开发分析整理工具。
+Use [Studio](../software/studio/README.md) for routine Wi-Fi setup, calibration, and remote control. This directory organizes tools by card flashing, serial debugging, Feetech documentation, and development analysis.
 
-## 1. 烧卡与 Windows 工具
+## 1. Card Flashing and Windows Tools
 
-| 要做什么 | 下载或入口 | 说明 |
+| Task | Download or Entry | Notes |
 |---|---|---|
-| 烧录鸭子镜像 | **[Rufus 4.15 便携版 EXE](rufus/rufus-4.15p.exe)** · [使用步骤](rufus/README.md) | Windows x64，免安装；另附原版源码、许可与校验值 |
-| 调试飞特舵机 | **[FD 1.9.8.5 压缩包](飞特/FD1.9.8.5%28250729%29.7z)** · [使用说明](飞特/README.md) | 解压后运行 FD，配置 ID、参数并读回状态 |
-| 收发原始串口数据 | [飞特官方仓库的 UartAssist.zip](https://gitee.com/ftservo/fddebug/blob/master/UartAssist.zip) | 通用串口助手；需按设备协议发送数据 |
-| 串口转接板识别异常 | [CH343 / CH340 驱动入口](飞特/README.md#驱动与串口助手) | 先在设备管理器确认转接芯片型号 |
+| Flash duck OS image | **[Rufus 4.15 Portable EXE](rufus/rufus-4.15p.exe)** / [Usage steps](rufus/README.md) | Windows x64, portable; original source, license, and checksums included |
+| Debug Feetech servos | **[FD 1.9.8.5 Archive](%E9%A3%9E%E7%89%B9/FD1.9.8.5%28250729%29.7z)** / [Instructions](%E9%A3%9E%E7%89%B9/README.md) | Extract and run FD to configure IDs, parameters, and read back state |
+| Send/receive raw serial data | [UartAssist.zip in Feetech official repo](https://gitee.com/ftservo/fddebug/blob/master/UartAssist.zip) | General-purpose serial terminal; send data according to the device protocol |
+| Fix serial adapter recognition | [CH343 / CH340 driver links](%E9%A3%9E%E7%89%B9/README.md#drivers-and-serial-helper) | Check the USB-to-serial chip model in Device Manager first |
 
-### 串口参数怎么选
+### Choosing Serial Parameters
 
-| 场景 | 常用设置 | 操作说明 |
+| Scenario | Typical Settings | Instructions |
 |---|---|---|
-| 主板 USB 串口登录 | 115200，8N1 | [主板连接说明](radxa/镜像使用说明.md)；用于系统终端 |
-| 本项目已配置的飞特舵机总线 | 1000000，8N1 | [舵机调试说明](飞特/README.md)；舵机另行供电，使用对应 TTL 转接板 |
+| Main-board USB serial login | 115200, 8N1 | [Board connection guide](radxa/IMAGE_USAGE.md); for OS console access |
+| Feetech servo bus configured for this project | 1000000, 8N1 | [Servo debugging guide](%E9%A3%9E%E7%89%B9/README.md); power servos separately and use the matching TTL adapter |
 
-8N1 指 8 个数据位、无校验、1 个停止位；若设备改过波特率，以实际配置为准。
+8N1 means 8 data bits, no parity, and 1 stop bit; if the device baud rate has been changed, use its actual configured rate.
 
-## 2. 飞特官方资料与 SDK
+## 2. Feetech Official Documentation and SDKs
 
-**[飞特资料索引](../docs/飞特资料/README.md)**：官网现行手册、仓库离线副本、型号规格书和 SDK 的统一入口。
+**[Feetech Reference Index](../docs/%E9%A3%9E%E7%89%B9%E8%B5%84%E6%96%99/README.md)**: unified entry to current official manuals, repository offline snapshots, model datasheets, and SDKs.
 
-- 协议与内存表：[SCS 通信协议](http://doc.feetech.cn/#/f?q=2506ba160b93) · [STS 内存表](http://doc.feetech.cn/#/f?q=2506abfb1cb0) · [SMS 内存表](http://doc.feetech.cn/#/f?q=2602a06ca658)。官网版本核对日期为 2026-10-25，离线副本日期单独标明。
-- 官方 SDK：[Python](https://gitee.com/ftservo/FTServo_Python) · [Linux](https://gitee.com/ftservo/FTServo_Linux) · [Arduino](https://gitee.com/ftservo/FTServo_Arduino) · [STM32 HAL](https://gitee.com/ftservo/FTServo_stm32HAL)。
+- Protocols and register maps: [SCS Communication Protocol](http://doc.feetech.cn/#/f?q=2506ba160b93) | [STS Memory Table](http://doc.feetech.cn/#/f?q=2506abfb1cb0) | [SMS Memory Table](http://doc.feetech.cn/#/f?q=2602a06ca658). Official versions verified on 2026-10-25; offline copies retain their individual snapshot dates.
+- Official SDKs: [Python](https://gitee.com/ftservo/FTServo_Python) | [Linux](https://gitee.com/ftservo/FTServo_Linux) | [Arduino](https://gitee.com/ftservo/FTServo_Arduino) | [STM32 HAL](https://gitee.com/ftservo/FTServo_stm32HAL).
 
-## 3. 本仓调试工具
+## 3. Repository Debugging Tools
 
-| 工具 | 仓库位置 | 用途 |
+| Tool | Location | Purpose |
 |---|---|---|
-| 网页舵机调试台 | [tools/servo-web/](servo-web/README.md) | 串口调试、读回状态、姿态与序列、3D 显示；支持模拟模式 |
-| HD1910M 测试工具 | [tools/FeeTech_HD1910M_Servo/](FeeTech_HD1910M_Servo/README.md) | Rust 命令行：扫描、寄存器读取与配置、监控；按该型号内存表使用 |
-| STS3215 测试工具 | [tools/sts3215Servo_testtool/](sts3215Servo_testtool/README.md) | Rust 命令行：扫描、读状态、单颗与批量测试；面向 STS3215 |
-| 总线 IMU 协议检查 | [tools/imu200/](imu200/) | [imu200.py](imu200/imu200.py)：模拟、测试向量与真板检查；针对飞特地址 56 的 15 字节块，协议见[总线说明](../hardware/imu_to_dxl/总线协议.md) |
+| Web Servo Console | [tools/servo-web/](servo-web/README.md) | Serial debugging, state readback, poses & sequences, 3D viewer; supports simulation mode |
+| HD1910M Test Tool | [tools/FeeTech_HD1910M_Servo/](FeeTech_HD1910M_Servo/README.md) | Rust CLI: scanning, register reads/config, monitoring; follows this model's register map |
+| STS3215 Test Tool | [tools/sts3215Servo_testtool/](sts3215Servo_testtool/README.md) | Rust CLI: scanning, state reads, single/batch tests; targets STS3215 |
+| Bus IMU Protocol Check | [tools/imu200/](imu200/) | [imu200.py](imu200/imu200.py): simulation, test vectors, and physical board checks for the 15-byte block at Feetech address 56; protocol in [bus spec](../hardware/imu_to_dxl/%E6%80%BB%E7%BA%BF%E5%8D%8F%E8%AE%AE.md) |
 
-## 4. 记录与分析
+## 4. Recording and Analysis
 
-| 工具 | 仓库位置 | 用途 |
+| Tool | Location | Purpose |
 |---|---|---|
-| 步态分析 | [tools/gait-analysis/](gait-analysis/README.md) | 在电脑上分析 JSONL 记录的跟踪误差、颤动和脚部运动 |
-| 主板采集与分析 | [tools/radxa/onboard-analysis/](radxa/onboard-analysis/README.md) | 采集关节、IMU、指令等记录，配合实机调试 |
-| 折叠接触分析 | [tools/fold_contact/](fold_contact/README.md) | 根据上游仿真几何分析零件接触，作为标定研究参考 |
-| 装配图与孔位分析脚本 | [scripts/](../scripts/) | 生成装配图、导出分析网格和扫描孔位；[重现步骤](../docs/项目研究归档.md#重现) |
+| Gait Analysis | [tools/gait-analysis/](gait-analysis/README.md) | Analyze JSONL logs on a PC for tracking error, oscillation, and foot motion |
+| Onboard Capture & Analysis | [tools/radxa/onboard-analysis/](radxa/onboard-analysis/README.md) | Record joints, IMU, commands, etc. for hardware-in-the-loop debugging |
+| Fold Contact Analysis | [tools/fold_contact/](fold_contact/README.md) | Analyze part contact using upstream simulation geometry as a calibration reference |
+| Assembly & Hole Analysis Scripts | [scripts/](../scripts/) | Generate assembly drawings, export analysis meshes, and scan hole features; [reproduction steps](../docs/%E9%A1%B9%E7%9B%AE%E7%A0%94%E7%A9%B6%E5%BD%92%E6%A1%A3.md#%E9%87%8D%E7%8E%B0) |
 
-## 5. 历史做卡脚本
+## 5. Legacy Card-Building Scripts
 
-[tools/radxa/](radxa/README.md) 保留早期做卡、引导与联网调试脚本。当前整套镜像的构建入口是 [software/image/](../software/image/README.md)，首次烧卡请看[使用指南](../docs/上手指南/README.md)。
+[tools/radxa/](radxa/README.md) preserves early card-building, bootloader, and network debugging scripts. The current full image build entry point is [software/image/](../software/image/README.md); for first-time card flashing see the [getting started guide](../docs/%E4%B8%8A%E6%89%8B%E6%8C%87%E5%8D%97/README.md).
+
+## 6. Armature Flasher CLI & Stdio MCP Bridge
+
+- **Cross-Platform Flasher & Card Inspector**: `python3 repo/tools/flash_armature.py --list` / `--inspect diskN --elevate` / `--flash diskN`
+- **Antigravity / AI Agent MCP Bridge**: `python3 repo/tools/studio_mcp.py` (connects over HTTP/JSON to `ARMATURE_STUDIO_URL`, default `http://127.0.0.1:18090`, exposing `studio_get_eval_map`, `studio_get_error_report`, `studio_list_flash_targets`, `studio_inspect_card`, `studio_prepare_terminal_flash`, and `studio_act`).

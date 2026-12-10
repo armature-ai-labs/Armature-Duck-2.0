@@ -78,7 +78,7 @@ class test_apply_full(ApplyTestBase):
                              env_extra={"STUDIO_VERSION": "env-9.9.9"})
         out = result.stdout + "\n" + result.stderr
 
-        # ---- 1. Studio 的 state.py / logs.py 必须保留 ----
+        # ---- 1. Keep Studio's state.py / logs.py ----
         self.assertTrue((root / "home/radxa/studio-dev/studio/state.py").exists())
         self.assertTrue((root / "home/radxa/studio-dev/studio/logs.py").exists())
         self.assertTrue((root / "home/radxa/studio-dev/run.py").exists())
@@ -90,12 +90,12 @@ class test_apply_full(ApplyTestBase):
                     "studio/__pycache__", "deploy/__pycache__"]:
             self.assertFalse((root / "home/radxa/studio-dev" / rel).exists(), rel)
 
-        # ---- 出厂标定模式 drop-in ----
+        # ---- Factory commissioning drop-in ----
         commissioning = (root / "etc/systemd/system/robotd.service.d/"
                          "zzzz-zz-microduck-commissioning.conf")
         self.assertEqual(commissioning.read_bytes(), (
-            "# Microduck 复刻镜像：出厂让主程序跑标定模式（--commissioning）。\n"
-            "# 上手清单第 3 步「写进主程序」成功后，root 小助手删掉这个文件，主程序回到运动模式。\n"
+            "# Microduck image: start robotd in commissioning mode (--commissioning) from factory.\n"
+            "# microduck-helper removes this file after hardware write-in succeeds to enable normal motion.\n"
             "[Service]\n"
             "ExecStart=\n"
             "ExecStart=/opt/robot/feetech-ft5-r5/robotd --config /etc/robot/feetech-ft5/robotd.toml "
@@ -106,7 +106,7 @@ class test_apply_full(ApplyTestBase):
             if hasattr(os, "geteuid") and os.geteuid() == 0:
                 self.assertEqual((commissioning_stat.st_uid, commissioning_stat.st_gid), (0, 0))
 
-        # ---- 3. padd 不经过 startup_gate.py ----
+        # ---- 3. padd bypasses startup_gate.py ----
         dropins = sorted(p.name for p in (root / "etc/systemd/system/padd.service.d").iterdir())
         self.assertEqual(dropins, ["zzzz-replica-netpad.conf", "zzzz-replica-padd.conf"])
         gate_hits = [p for p in (root / "etc").rglob("*") if p.is_file() and b"startup_gate" in p.read_bytes()]
@@ -116,7 +116,7 @@ class test_apply_full(ApplyTestBase):
         self.assertIn("RuntimeDirectory=padd", padd_conf)
         self.assertIn("RestartPreventExitStatus=78", padd_conf)
 
-        # ---- 4. 另一个作者的服务和名字 ----
+        # ---- 4. Remove third-party services and names ----
         for rel in [
             "etc/systemd/system/microduck-setup.service",
             "etc/systemd/system/multi-user.target.wants/microduck-setup.service",
@@ -145,7 +145,7 @@ class test_apply_full(ApplyTestBase):
         ]:
             self.assertFalse(os.path.lexists(root / rel), rel)
 
-        # 官方声卡初始化必须保留；enabled 链接和脚本都不能动。
+        # Official audio init must stay intact with original wants symlink and script.
         for rel in [
             "etc/systemd/system/aic3104-init.service",
             "etc/systemd/system/multi-user.target.wants/aic3104-init.service",
@@ -157,13 +157,18 @@ class test_apply_full(ApplyTestBase):
         self.assertEqual((root / "usr/local/bin/aic3104-init.sh").read_bytes(), b"#!/bin/sh\nexit 0\n")
         if not IS_WINDOWS:
             self.assertEqual(stat.S_IMODE((root / "usr/local/bin/aic3104-init.sh").stat().st_mode), 0o755)
-        self.assertIn("底图鸭子留下的 ALSA 混音状态", out)
+        self.assertIn("Removing legacy ALSA mixer state", out)
         self.assertIn("var/lib/alsa/asound.state", out)
         extlinux = (root / "boot/extlinux/extlinux.conf").read_bytes()
         expected_extlinux = replace_first_menu_title(ref_text("boot/extlinux/extlinux.conf"))
-        self.assertEqual(extlinux, expected_extlinux)  # 只改了第一行 menu title
+        self.assertEqual(extlinux, expected_extlinux)  # First menu title updated cleanly
+        fiq_mask = root / "etc/systemd/system/serial-getty@ttyFIQ0.service"
+        self.assertTrue(os.path.lexists(fiq_mask))
+        if os.path.islink(fiq_mask):
+            self.assertEqual(os.readlink(fiq_mask), "/dev/null")
+        self.assertFalse(os.path.lexists(root / "etc/systemd/system/getty.target.wants/serial-getty@ttyFIQ0.service"))
 
-        # ---- 5. 标定 ----
+        # ---- 5. Calibration ----
         cal = root / "etc/robot/feetech-ft5/hd1910-calibration.toml"
         self.assertEqual(cal.read_bytes(), CALIB.read_bytes())
         if not IS_WINDOWS:
@@ -198,10 +203,10 @@ class test_apply_full(ApplyTestBase):
         self.assertFalse(os.path.lexists(root / "root/.ssh/known_hosts"))
         self.assertFalse(os.path.lexists(root / "home/radxa/.ssh/authorized_keys"))
         self.assertFalse(os.path.lexists(root / "home/radxa/.ssh/known_hosts"))
-        self.assertIn("未发现重新打开", out)
+        self.assertIn("No unexpected sshd overrides found", out)
         self.assertNotIn("sshd_config.d/10-microduck.conf", result.stdout)
 
-        # ---- 13. 个人痕迹 ----
+        # ---- 13. Clean personal traces ----
         self.assertEqual((root / "var/log/syslog").read_bytes(), b"")
         self.assertEqual(list((root / "var/log/journal").iterdir()), [])
         self.assertEqual((root / "var/log.hdd/syslog").read_bytes(), b"")
@@ -219,7 +224,7 @@ class test_apply_full(ApplyTestBase):
         self.assertFalse((root / "etc/robot/trusted_keys/local.dev.pub").exists())
         self.assertTrue((root / "etc/robot/trusted_keys/release-2026.pub").exists())
         updater = (root / "etc/robot/updater.toml").read_text(encoding="utf-8")
-        self.assertIn("    allow_dev_keys = false  # 仅本机开发签名", updater)
+        self.assertIn("    allow_dev_keys = false  # local dev signatures only", updater)
         self.assertIn("verify_signatures = true", updater)
         for rel in ["etc/passwd", "etc/passwd-"]:
             self.assertEqual(
@@ -244,15 +249,14 @@ class test_apply_full(ApplyTestBase):
         hwclock = (root / "etc/fake-hwclock.data").read_text(encoding="utf-8").strip()
         self.assertRegex(hwclock, r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$")
 
-        # ---- 15. Studio 的镜像 drop-in ----
+        # ---- 15. Studio image drop-in ----
         image_conf = (root / "etc/systemd/system/microduck-studio.service.d/10-image.conf").read_text(encoding="utf-8")
         self.assertIn("ExecStart=/usr/bin/python3 -I run.py --listen 0.0.0.0:8000", image_conf)
-        self.assertNotIn("二号鸭", image_conf)
+        self.assertNotIn("duck2", image_conf)
 
-        # ---- 16. 模型说明 ----
-        doc = (root / "usr/share/doc/microduck/模型说明.txt").read_text(encoding="utf-8")
-        self.assertIn("本镜像 /opt/robot/feetech-ft5-r5/models/ 和 roller/ 下列出的全部模型", doc)
-        self.assertNotIn("本目录中当前五个自训练策略", doc)
+        # ---- 16. Model notes ----
+        doc = (root / "usr/share/doc/microduck/MODEL_NOTES.txt").read_text(encoding="utf-8")
+        self.assertIn("All policy models listed under /opt/robot/feetech-ft5-r5/models/ and roller/ in this image.", doc)
         self.assertIn("models/aaa", doc)
         self.assertIn(sha(self.fx.model_a), doc)
         self.assertIn("roller/bbb", doc)
@@ -260,23 +264,23 @@ class test_apply_full(ApplyTestBase):
         self.assertNotIn("models/legacy", doc)
         self.assertNotIn("@@MODEL_LIST@@", doc)
 
-        # ---- 19. Studio 版本 ----
-        manifest = (root / "usr/share/doc/microduck/镜像清单.txt").read_text(encoding="utf-8")
-        self.assertTrue(manifest.startswith("Microduck 复刻镜像清单\n"))
-        self.assertIn("Studio 版本：env-9.9.9", manifest)
+        # ---- 19. Studio version ----
+        manifest = (root / "usr/share/doc/microduck/IMAGE_MANIFEST.txt").read_text(encoding="utf-8")
+        self.assertTrue(manifest.startswith("Microduck Replica Image Manifest\n"))
+        self.assertIn("Studio version: env-9.9.9", manifest)
         self.assertIn(sha(self.fx.robotd), manifest)
-        self.assertIn("待人工确认", manifest)
+        self.assertIn("Manual Confirmation", manifest)
         self.assertIn("var/lib/robot/config", manifest)
-        self.assertIn("空目录", manifest)
-        self.assertIn("Studio 只装运行文件（不含 tests/dev/docs）", manifest)
-        self.assertIn("radxa 默认密码 microduck", manifest)
-        delete_section = manifest.split("删除（路径相对镜像根目录）", 1)[1].split("添加 / 安装", 1)[0]
+        self.assertIn("empty directory", manifest)
+        self.assertIn("Studio runtime files only (excludes tests/dev/docs).", manifest)
+        self.assertIn("Default radxa password: microduck", manifest)
+        delete_section = manifest.split("Removed (relative to ROOT)", 1)[1].split("Added / Installed", 1)[0]
         self.assertNotIn("aic3104", delete_section)
         self.assertIn("var/lib/alsa/asound.state", delete_section)
-        confirm = manifest.split("待人工确认", 1)[1].split("SSH 配置警告", 1)[0]
+        confirm = manifest.split("Manual Confirmation", 1)[1].split("SSH Configuration Warnings", 1)[0]
         self.assertNotIn("local.dev.pub", confirm)
 
-        # overlay 的 enable.list 不能进镜像；overlay 文件权限 0644
+        # overlay enable.list/modes.list stay out of rootfs; overlay permissions applied cleanly
         self.assertFalse((root / "enable.list").exists())
         self.assertFalse((root / "modes.list").exists())
         self.assertTrue((root / "usr/local/bin/demo-tool").exists())
@@ -285,16 +289,16 @@ class test_apply_full(ApplyTestBase):
         if not IS_WINDOWS:
             for rel in ["etc/ssh/sshd_config.d/10-microduck.conf",
                         "etc/systemd/system/padd.service.d/zzzz-replica-padd.conf",
-                        "usr/share/doc/microduck/开源许可.txt"]:
+                        "usr/share/doc/microduck/LICENSE_OPEN_SOURCE.txt"]:
                 self.assertEqual(stat.S_IMODE((root / rel).stat().st_mode), 0o644, rel)
 
-        # payload 里的 netpad 保留了
+        # payload netpad drop-in retained
         self.assertTrue((root / "etc/systemd/system/padd.service.d/zzzz-replica-netpad.conf").exists())
-        # 旧 opt 目录的东西清掉了
+        # Legacy opt artifacts removed
         for rel in ["opt/robot/feetech-ft5-r5/gamepad-r7", "opt/robot/feetech-ft5-r5/service.sh",
                     "opt/robot/feetech-ft5-r5/_model_yaml", "opt/robot/feetech-ft5-r5/unused.txt"]:
             self.assertFalse((root / rel).exists(), rel)
-        # models/、roller/、onnxruntime/ 跟 payload 一模一样：多出来的文件和空目录都删了
+        # models/, roller/, onnxruntime/ match payload cleanly
         opt = root / "opt/robot/feetech-ft5-r5"
         for sub in ["models", "roller", "onnxruntime"]:
             files = sorted(p.relative_to(root).as_posix() for p in (opt / sub).rglob("*") if p.is_file())
@@ -306,7 +310,7 @@ class test_apply_full(ApplyTestBase):
         self.assertEqual((root / "opt/robot/feetech-ft5-r5/robotd").read_bytes(), self.fx.robotd)
 
     def test_reshape_failed(self):
-        # ---- 11. 第一次开机自动扩容的断言 ----
+        # ---- 11. First-boot auto-resize guards ----
         payload = self.fx.make_payload()
         root = self.fx.make_rootfs()
         studio = self.fx.make_studio()
@@ -337,7 +341,22 @@ class test_extlinux_menu_title(ApplyTestBase):
         result = self.run_ok(root, payload, studio, overlay)
 
         self.assertEqual(conf.read_bytes(), before)
-        self.assertIn("没有以 menu title 开头的行", result.stdout)
+        self.assertIn("no menu title line found", result.stdout)
+
+    def test_quiet_loglevel_appended_to_append_line(self):
+        payload = self.fx.make_payload()
+        root = self.fx.make_rootfs()
+        studio = self.fx.make_studio()
+        overlay = self.fx.make_overlay()
+        conf = root / "boot/extlinux/extlinux.conf"
+        conf.write_text(
+            "menu title Test Boot\nlabel armbian\n    linux /Image\n    append root=UUID=abc rw console=tty1\n",
+            encoding="utf-8",
+        )
+        self.run_ok(root, payload, studio, overlay)
+        text = conf.read_text(encoding="utf-8")
+        self.assertIn("menu title Microduck (Radxa U-Boot)", text)
+        self.assertIn("append root=UUID=abc rw console=tty1 quiet loglevel=3", text)
 
 
 class test_apply_permissions(ApplyTestBase):
@@ -359,7 +378,7 @@ class test_apply_permissions(ApplyTestBase):
         after = {rel: stat.S_IMODE(os.stat(root / rel).st_mode)
                  for rel in [".", "etc", "usr", "usr/share/doc"]}
         self.assertEqual(before, after)
-        # Windows / Git Bash 只能表达只读位，目录模式恒为 0777；POSIX 上才断言具体位。
+        # POSIX mode assertions (Windows/Git Bash only tracks read-only bits).
         if not IS_WINDOWS:
             self.assertEqual(after["etc"], 0o750)
             self.assertEqual(after["usr"], 0o751)
@@ -385,7 +404,7 @@ class test_symlink_escape(ApplyTestBase):
             rmtree_force(target)
         os.symlink(str(outside), str(target))
         result = self.run_fail(root, payload, studio, overlay)
-        self.assertIn("ROOT 外", result.stdout + result.stderr)
+        self.assertIn("outside ROOT", result.stdout + result.stderr)
         self.assertEqual(list(outside.iterdir()), [], rel)
 
     def test_home_radxa(self):
@@ -419,7 +438,7 @@ class test_residual_scan(ApplyTestBase):
         result = self.run_fail(root, payload, studio, overlay)
         text = result.stdout + result.stderr
         self.assertIn("leak-notes.txt", text)
-        self.assertIn("第三方作者名", text)
+        self.assertIn("third-party author identifier", text)
 
     def test_third_party_word_in_passwd_files_fails(self):
         payload = self.fx.make_payload()
@@ -435,7 +454,7 @@ class test_residual_scan(ApplyTestBase):
                 result = self.run_fail(root, payload, studio, overlay)
                 text = result.stdout + result.stderr
                 self.assertIn(rel, text)
-                self.assertIn("第三方作者名", text)
+                self.assertIn("third-party author identifier", text)
 
     def test_third_party_word_inside_another_word_is_not_a_match(self):
         payload = self.fx.make_payload()
@@ -500,7 +519,7 @@ class test_account_full_name(ApplyTestBase):
                 else:
                     self.assertEqual(old, new, rel)
             root_line = next(line for line in new_lines if line.startswith("root:"))
-            self.assertEqual(root_line.split(":")[1], "!", "root 必须保持锁定")
+            self.assertEqual(root_line.split(":")[1], "!", "root account must remain locked")
 
 
 class test_updater_trust(ApplyTestBase):
@@ -518,14 +537,14 @@ class test_updater_trust(ApplyTestBase):
             updater.read_bytes(),
             before.replace(b"allow_dev_keys = true", b"allow_dev_keys = false", 1),
         )
-        self.assertIn("    allow_dev_keys = false  # 仅本机开发签名\n",
+        self.assertIn("    allow_dev_keys = false  # local dev signatures only\n",
                       updater.read_text(encoding="utf-8"))
         self.assertIn(b"verify_signatures = true\n", updater.read_bytes())
         self.assertFalse(os.path.lexists(root / "etc/robot/trusted_keys/local.dev.pub"))
         self.assertTrue(os.path.lexists(root / "etc/robot/trusted_keys/release-2026.pub"))
         self.assertIn("local.dev.pub", result.stdout)
-        manifest = (root / "usr/share/doc/microduck/镜像清单.txt").read_text(encoding="utf-8")
-        confirm = manifest.split("待人工确认", 1)[1].split("SSH 配置警告", 1)[0]
+        manifest = (root / "usr/share/doc/microduck/IMAGE_MANIFEST.txt").read_text(encoding="utf-8")
+        confirm = manifest.split("Manual Confirmation", 1)[1].split("SSH Configuration Warnings", 1)[0]
         self.assertNotIn("local.dev.pub", confirm)
 
     def test_only_dev_key_fails_after_printing(self):
@@ -557,7 +576,7 @@ class test_home_install_residue(ApplyTestBase):
 
         result = self.run_ok(root, payload, studio, overlay)
 
-        self.assertIn("将删除官方守护进程的安装残留", result.stdout)
+        self.assertIn("Removing official daemon install leftovers", result.stdout)
         for rel in leftovers:
             self.assertIn(rel, result.stdout)
             self.assertFalse(os.path.lexists(root / rel), rel)
@@ -573,7 +592,7 @@ class test_official_audio_init(ApplyTestBase):
 
         result = self.run_fail(root, payload, studio, overlay)
 
-        self.assertIn("缺少官方声卡初始化单元", result.stdout + result.stderr)
+        self.assertIn("Missing official audio init unit", result.stdout + result.stderr)
 
 
 class test_ssh_audit(ApplyTestBase):
@@ -587,7 +606,7 @@ class test_ssh_audit(ApplyTestBase):
             "PasswordAuthentication yes\n", encoding="utf-8")
         result = self.run_ok(root, payload, studio, overlay)
         self.assertIn("05-weak.conf", result.stdout)
-        self.assertIn("警告", result.stdout)
+        self.assertIn("Warning:", result.stdout)
 
     def test_dropin_after_10_is_ignored(self):
         payload = self.fx.make_payload()
@@ -598,7 +617,7 @@ class test_ssh_audit(ApplyTestBase):
         root.joinpath("etc/ssh/sshd_config.d/20-other.conf").write_text(
             "PasswordAuthentication yes\nPermitRootLogin yes\n", encoding="utf-8")
         result = self.run_ok(root, payload, studio, overlay)
-        self.assertIn("未发现重新打开", result.stdout)
+        self.assertIn("No unexpected sshd overrides found", result.stdout)
         self.assertNotIn("20-other.conf", result.stdout)
 
 
@@ -621,7 +640,7 @@ class test_payload_guards(ApplyTestBase):
         studio = self.fx.make_studio()
         overlay = self.fx.make_overlay()
         result = self.run_fail(root, payload, studio, overlay)
-        self.assertIn("清单外", result.stdout + result.stderr)
+        self.assertIn("unlisted in payload.json", result.stdout + result.stderr)
 
     def test_symlink_rejected(self):
         payload = self.fx.make_payload(extra_symlink=True)
@@ -629,7 +648,7 @@ class test_payload_guards(ApplyTestBase):
         studio = self.fx.make_studio()
         overlay = self.fx.make_overlay()
         result = self.run_fail(root, payload, studio, overlay)
-        self.assertIn("符号链接", result.stdout + result.stderr)
+        self.assertIn("Symlinks are forbidden", result.stdout + result.stderr)
 
     def test_empty_root_is_refused(self):
         payload = self.fx.make_payload()
@@ -637,7 +656,7 @@ class test_payload_guards(ApplyTestBase):
         overlay = self.fx.make_overlay()
         result = self.fx.run_apply("", payload, studio, overlay)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("ROOT 不能为空", result.stdout + result.stderr)
+        self.assertIn("ROOT must not be empty", result.stdout + result.stderr)
 
 
 class test_payload_config_attrs(ApplyTestBase):
@@ -705,7 +724,7 @@ class test_media_source(ApplyTestBase):
         self.assertLess(lines.index("[media]"), hits[0])
         self.assertLess(hits[0], lines.index("[audio]"))
         self.assertNotIn('# source = "camera"', lines)
-        # 别的段里同名的注释不动。
+        # Matching comments in other sections remain intact.
         self.assertIn('# source = "mic"', lines)
         self.assertIn('# quality = "720p30"', lines)
 
@@ -717,7 +736,7 @@ class test_media_source(ApplyTestBase):
 
         result = self.run_fail(root, payload, self.fx.make_studio(), self.fx.make_overlay())
 
-        self.assertIn("[media] 里找不到 source", result.stdout + result.stderr)
+        self.assertIn("Cannot find source entry under [media]", result.stdout + result.stderr)
 
 
 class test_commissioning_dropin(ApplyTestBase):
@@ -732,7 +751,7 @@ class test_commissioning_dropin(ApplyTestBase):
             b"[Service]\nExecStart=/bin/one\nExecStart=/bin/two\n"))
         result = self.run_fail(self.fx.make_rootfs(), payload,
                                self.fx.make_studio(), self.fx.make_overlay())
-        self.assertIn("恰好 1 行", result.stdout + result.stderr)
+        self.assertIn("exactly 1 non-empty ExecStart=", result.stdout + result.stderr)
 
     def test_already_commissioning_fails(self):
         payload = self.fx.make_payload(robotd_dropin=(
@@ -759,15 +778,17 @@ class test_crlf_guard(ApplyTestBase):
 
 
 class test_model_cleanup(ApplyTestBase):
+    NOTE_NAME = "\u4f7f\u7528\u8bf4\u660e.md"
+
     def test_payload_model_note_is_deleted(self):
         payload = self.fx.make_payload(payload_extra={
-            "opt/robot/feetech-ft5-r5/models/aaa/使用说明.md": b"export tool note\n",
-            "opt/robot/feetech-ft5-r5/roller/bbb/使用说明.md": b"export tool note\n",
+            f"opt/robot/feetech-ft5-r5/models/aaa/{self.NOTE_NAME}": b"export tool note\n",
+            f"opt/robot/feetech-ft5-r5/roller/bbb/{self.NOTE_NAME}": b"export tool note\n",
         })
         root = self.fx.make_rootfs()
         self.run_ok(root, payload, self.fx.make_studio(), self.fx.make_overlay())
-        self.assertFalse((root / "opt/robot/feetech-ft5-r5/models/aaa/使用说明.md").exists())
-        self.assertFalse((root / "opt/robot/feetech-ft5-r5/roller/bbb/使用说明.md").exists())
+        self.assertFalse((root / f"opt/robot/feetech-ft5-r5/models/aaa/{self.NOTE_NAME}").exists())
+        self.assertFalse((root / f"opt/robot/feetech-ft5-r5/roller/bbb/{self.NOTE_NAME}").exists())
 
     def test_training_artifacts_in_payload_fail(self):
         studio = self.fx.make_studio()
@@ -779,7 +800,7 @@ class test_model_cleanup(ApplyTestBase):
                     "opt/robot/feetech-ft5-r5/models/aaa/" + name: b"x\n"})
                 result = self.run_fail(self.fx.make_rootfs("rootfs-%d" % index), payload,
                                        studio, overlay)
-                self.assertIn("训练产物", result.stdout + result.stderr)
+                self.assertIn("Training artifacts remain", result.stdout + result.stderr)
 
 
 class test_unconfirmed(ApplyTestBase):
@@ -801,8 +822,8 @@ class test_unconfirmed(ApplyTestBase):
         config.write_text('{"name": "two"}\n', encoding="utf-8")
         self.run_ok(root, payload, self.fx.make_studio(), self.fx.make_overlay(),
                     env_extra={"ALLOW_UNCONFIRMED": "1"})
-        manifest = (root / "usr/share/doc/microduck/镜像清单.txt").read_text(encoding="utf-8")
-        self.assertIn("ALLOW_UNCONFIRMED=1 放行", manifest)
+        manifest = (root / "usr/share/doc/microduck/IMAGE_MANIFEST.txt").read_text(encoding="utf-8")
+        self.assertIn("ALLOW_UNCONFIRMED=1", manifest)
         self.assertIn(sha(config.read_bytes()), manifest)
 
 
@@ -816,11 +837,11 @@ class test_manifest_metadata(ApplyTestBase):
             "PAYLOAD_SHA256": "b" * 64,
             "IMAGE_VERSION": "test-1",
         })
-        manifest = (root / "usr/share/doc/microduck/镜像清单.txt").read_text(encoding="utf-8")
-        self.assertIn("底图文件名：base.img", manifest)
-        self.assertIn("底图 sha256：" + "a" * 64, manifest)
-        self.assertIn("payload sha256：" + "b" * 64, manifest)
-        self.assertIn("镜像脚本版本：test-1", manifest)
+        manifest = (root / "usr/share/doc/microduck/IMAGE_MANIFEST.txt").read_text(encoding="utf-8")
+        self.assertIn("Base image filename: base.img", manifest)
+        self.assertIn("Base image sha256: " + "a" * 64, manifest)
+        self.assertIn("Payload sha256: " + "b" * 64, manifest)
+        self.assertIn("Image script version: test-1", manifest)
 
 
 class test_residual_scan_more(ApplyTestBase):
@@ -843,7 +864,7 @@ class test_residual_scan_more(ApplyTestBase):
         payload = self.fx.make_payload()
         root = self.fx.make_rootfs()
         overlay = self.fx.make_overlay()
-        doc = overlay / "usr/share/doc/microduck/模型说明.txt"
+        doc = overlay / "usr/share/doc/microduck/MODEL_NOTES.txt"
         doc.write_bytes(doc.read_bytes() + ("\n" + THIRD_PARTY_NAME + "\n").encode("utf-8"))
         self.run_ok(root, payload, self.fx.make_studio(), overlay)
 
@@ -857,10 +878,10 @@ class test_residual_scan_more(ApplyTestBase):
         text = result.stdout + result.stderr
         self.assertIn("missing.service", text)
         self.assertIn("missing-cron", text)
-        self.assertIn("悬空", text)
+        self.assertIn("Dangling symlinks", text)
 
     def test_masked_unit_is_not_dangling(self):
-        # systemctl mask 留下的 -> /dev/null 链接：挂载的 rootfs 里没有 /dev/null，也不算悬空
+        # Masked unit symlinks -> /dev/null do not count as dangling under offline rootfs.
         payload = self.fx.make_payload()
         root = self.fx.make_rootfs()
         os.symlink("/dev/null", root / "etc/systemd/system/serial-getty@ttyS2.service")
@@ -875,7 +896,7 @@ class test_residual_scan_more(ApplyTestBase):
         text = result.stdout + result.stderr
         self.assertIn("keep.service", text)
         self.assertIn("microduck-setup.service", text)
-        self.assertIn("引用", text)
+        self.assertIn("still references", text)
 
 
 class test_dev_authorized_key(ApplyTestBase):
@@ -893,23 +914,23 @@ class test_dev_authorized_key(ApplyTestBase):
             self.assertEqual(stat.S_IMODE(keys.parent.stat().st_mode), 0o700)
             if os.geteuid() == 0:
                 self.assertEqual((keys.stat().st_uid, keys.stat().st_gid), (1000, 1000))
-        manifest = (root / "usr/share/doc/microduck/镜像清单.txt").read_text(encoding="utf-8")
-        self.assertIn("验收卡：radxa 带了一把开发用 SSH 公钥（microduck-accept@test）", manifest)
+        manifest = (root / "usr/share/doc/microduck/IMAGE_MANIFEST.txt").read_text(encoding="utf-8")
+        self.assertIn("Acceptance build: radxa includes development SSH public key (microduck-accept@test)", manifest)
 
     def test_no_key_by_default(self):
         payload = self.fx.make_payload()
         root = self.fx.make_rootfs()
         self.run_ok(root, payload, self.fx.make_studio(), self.fx.make_overlay())
         self.assertFalse((root / "home/radxa/.ssh/authorized_keys").exists())
-        manifest = (root / "usr/share/doc/microduck/镜像清单.txt").read_text(encoding="utf-8")
-        self.assertNotIn("开发用 SSH 公钥", manifest)
+        manifest = (root / "usr/share/doc/microduck/IMAGE_MANIFEST.txt").read_text(encoding="utf-8")
+        self.assertNotIn("development SSH public key", manifest)
 
     def test_not_a_key_fails(self):
         payload = self.fx.make_payload()
         root = self.fx.make_rootfs()
         result = self.run_fail(root, payload, self.fx.make_studio(), self.fx.make_overlay(),
                                env_extra={"DEV_AUTHORIZED_KEY": "hello"})
-        self.assertIn("不像一行 SSH 公钥", result.stdout + result.stderr)
+        self.assertIn("not a valid SSH public key line", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

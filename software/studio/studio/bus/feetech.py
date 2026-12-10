@@ -136,6 +136,9 @@ class FeetechBus:
             self.stats["timeout"] += 1
             raise BusTimeout(f"{who} truncated ID/length (got ff ff {hexs(rest)})")
         sid, length = rest[0], rest[1]
+        if length < 2:
+            self.stats["bad_checksum"] += 1
+            raise BusError(f"{who} invalid length {length} (ff ff {hexs(rest)})")
         body = self.ser.read(length)
         if len(body) < length:
             self.stats["timeout"] += 1

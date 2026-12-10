@@ -82,29 +82,25 @@ class CompatibleClient:
         self.timeout = timeout
         self._gate = threading.BoundedSemaphore(2)
 
-    def complete(self, config, messages, *, max_tokens=512, cancel=None):
-        validate_messages(messages)
+    def _post_chat(self, config, payload, cancel=None):
+        control = cancel if cancel is not None else RequestControl()
         if not self._gate.acquire(blocking=False):
             raise AiError('busy', 'AI request already in progress; retry shortly', 429)
         connection = response = watchdog = None
-        control = cancel if cancel is not None else RequestControl()
         try:
             control.check()
             url = urlsplit(base_url(config['base_url']))
             cls = http.client.HTTPSConnection if url.scheme == 'https' else http.client.HTTPConnection
             connection = cls(url.hostname, url.port, timeout=self.timeout)
             deadline = time.monotonic() + self.timeout
-            watchdog = threading.Timer(self.timeout,control.cancel)
+            watchdog = threading.Timer(self.timeout, control.cancel)
             watchdog.daemon = True
             watchdog.start()
-            body = json.dumps({'model':config['model'], 'messages':messages, 'stream':False,
-                               'max_tokens':max_tokens}, ensure_ascii=False).encode('utf-8')
+            body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
             headers = {'Content-Type':'application/json', 'Accept':'application/json'}
             if config['auth_mode'] == 'bearer':
                 headers['Authorization'] = 'Bearer ' + config['api_key']
             connection.connect()
-            # getresponse() may transfer this socket to HTTPResponse (and clear
-            # connection.sock), so retain the actual socket before parsing headers.
             control.bind(connection.sock)
             if time.monotonic() >= deadline:
                 raise TimeoutError()
@@ -134,18 +130,8 @@ class CompatibleClient:
                 size += len(part)
                 if size > BODY_LIMIT:
                     raise AiError('oversize','Provider response exceeded size limit',502)
-            try:
-                data = json.loads(b''.join(parts))
-                result = data['choices'][0]['message']['content']
-                if not isinstance(result,str) or not result.strip():
-                    raise ValueError()
-            except (ValueError, TypeError, KeyError, IndexError, RecursionError):
-                raise AiError('malformed','Provider did not return valid text content',502) from None
-            if len(result) > OUTPUT_LIMIT:
-                raise AiError('oversize','Provider text response exceeded length limit',502)
             control.check()
-            key = config.get('api_key')
-            return result.replace(key,'[REDACTED]') if key else result
+            return json.loads(b''.join(parts))
         except socket.gaierror:
             if control.stopped.is_set():
                 raise AiError('timeout','AI request timed out or cancelled; retry shortly',504) from None
@@ -160,6 +146,10 @@ class CompatibleClient:
             if control.stopped.is_set():
                 raise AiError('timeout','AI request timed out or cancelled; retry shortly',504) from None
             raise AiError('provider','Unable to reach provider; check service and network',502) from None
+        except AiError:
+            raise
+        except (ValueError, RecursionError):
+            raise AiError('malformed','Provider did not return valid JSON',502) from None
         finally:
             if watchdog:
                 watchdog.cancel()
@@ -171,3 +161,41 @@ class CompatibleClient:
                     connection.close()
             finally:
                 self._gate.release()
+
+    def complete(self, config, messages, *, max_tokens=512, cancel=None):
+        validate_messages(messages)
+        data = self._post_chat(config, {'model':config['model'], 'messages':messages, 'stream':False, 'max_tokens':max_tokens}, cancel=cancel)
+        try:
+            result = data['choices'][0]['message']['content']
+            if not isinstance(result,str) or not result.strip():
+                raise ValueError()
+        except (ValueError, TypeError, KeyError, IndexError):
+            raise AiError('malformed','Provider did not return valid text content',502) from None
+        if len(result) > OUTPUT_LIMIT:
+            raise AiError('oversize','Provider text response exceeded length limit',502)
+        key = config.get('api_key')
+        return result.replace(key,'[REDACTED]') if key else result
+
+    def complete_agent(self, config, messages, *, tools=None, max_tokens=2048, cancel=None):
+        """Run an agent chat completion supporting system/tool messages and OpenAI tool_calls."""
+        payload = {'model': config['model'], 'messages': messages, 'stream': False, 'max_tokens': max_tokens}
+        if tools:
+            payload['tools'] = tools
+            payload['tool_choice'] = 'auto'
+        data = self._post_chat(config, payload, cancel=cancel)
+        try:
+            msg = data['choices'][0]['message']
+        except (TypeError, KeyError, IndexError):
+            raise AiError('malformed', 'Provider did not return valid agent message', 502) from None
+        key = config.get('api_key')
+        text = msg.get('content')
+        text = text.replace(key, '[REDACTED]') if (isinstance(text, str) and key) else (text or '')
+        tool_calls = msg.get('tool_calls') or []
+        if not tool_calls and isinstance(text, str) and text.strip().startswith('{') and '"tool"' in text:
+            try:
+                parsed = json.loads(text)
+                if isinstance(parsed, dict) and isinstance(parsed.get('tool'), str):
+                    tool_calls = [{'id': 'json-0', 'type': 'function', 'function': {'name': parsed['tool'], 'arguments': json.dumps(parsed.get('args') or {})}}]
+            except ValueError:
+                pass
+        return {'text': text[:OUTPUT_LIMIT], 'tool_calls': tool_calls}

@@ -70,15 +70,15 @@ class BeatTests(unittest.TestCase):
 
 class QuestionTests(unittest.TestCase):
     def test_questions_are_exact_and_allow_duck_address(self):
-        for text in ('感觉 怎么样？', '鸭子，喜欢这种歌吗', '你喜欢这首歌吗？', '这首歌好听吗'):
+        for text in ('how do you feel?', 'duck, do you like this song', 'do you like this music?', 'is this song good'):
             with self.subTest(text=text):
                 self.assertTrue(music.is_music_question(text, .9))
 
     def test_negated_quoted_and_uncertain_speech_does_not_answer(self):
-        for text in ('不要问感觉怎么样', '他说喜欢这种歌吗', '感觉怎么样然后坐下', ''):
+        for text in ('do not ask how do you feel', 'he said do you like this song', 'how do you feel then sit', ''):
             self.assertFalse(music.is_music_question(text, .99))
         for confidence in (.6, float('nan'), float('inf')):
-            self.assertFalse(music.is_music_question('感觉怎么样', confidence))
+            self.assertFalse(music.is_music_question('how do you feel', confidence))
 
     def test_reaction_tags_are_distinct_with_unknown_fallback(self):
         tags = [music.reaction_tag({'feel': feel, 'confidence': .9})

@@ -1,8 +1,12 @@
-"""迈步脚离地间隙（只读分析）：用 IMU 重力把机身转正，算「迈步脚最低点 − 撑地脚最低点」。
-每帧：两只脚碰撞盒 8 个角做正运动学（躯干坐标）→ 按 safety.gravity 转到水平坐标 → 较低的脚算撑地，另一只算迈步。
-同时用 targets（模型给舵机的目标）替换「迈步腿 / 撑地腿」，拆出间隙损失来自哪里：
-  实际/实际：真实间隙；目标/实际：迈步腿完全跟上目标时的间隙；实际/目标：撑地腿一点不塌时的间隙；目标/目标：模型本意。
-用法：python foot_clear.py MJCF.xml 名称=录像.jsonl[@起始wall[@结束wall]] ...
+"""Swing foot ground clearance (read-only analysis): level the torso with IMU gravity and compute
+"swing foot lowest point - stance foot lowest point".
+Per frame: compute FK for the 8 corners of both foot collision boxes (in trunk frame) -> rotate to
+level frame via safety.gravity -> lower foot is stance, other foot is swing.
+Also substitute targets (policy commands to servos) for "swing leg / stance leg" to isolate where
+clearance loss comes from:
+  actual/actual: true clearance; target/actual: clearance if swing leg tracked perfectly;
+  actual/target: clearance if stance leg did not sag; target/target: policy intent.
+Usage: python foot_clear.py MJCF.xml label=recording.jsonl[@start_wall[@end_wall]] ...
 """
 import json
 import math
@@ -14,9 +18,9 @@ import numpy as np
 J14 = ['left_hip_yaw', 'left_hip_roll', 'left_hip_pitch', 'left_knee', 'left_ankle', 'neck_pitch', 'head_pitch',
        'head_yaw', 'head_roll', 'right_hip_yaw', 'right_hip_roll', 'right_hip_pitch', 'right_knee', 'right_ankle']
 LEGIDX = {'left': [0, 1, 2, 3, 4], 'right': [9, 10, 11, 12, 13]}
-LEGNAME = ['髋偏航', '髋横滚', '髋俯仰', '膝', '踝']
+LEGNAME = ['hip yaw', 'hip roll', 'hip pitch', 'knee', 'ankle']
 SIDES = ('left', 'right')
-CN = {'left': '左脚', 'right': '右脚'}
+CN = {'left': 'Left', 'right': 'Right'}
 
 
 def load(spec):
@@ -47,7 +51,7 @@ def load(spec):
 
 
 def level(g):
-    """把躯干坐标转到水平坐标的旋转（只转横滚/俯仰，把重力方向转成 -z）。"""
+    """Rotation from trunk frame to level frame (roll/pitch only, aligning gravity to -z)."""
     v = g / np.linalg.norm(g); t = np.array([0.0, 0.0, -1.0])
     ax = np.cross(v, t); s = np.linalg.norm(ax); c = float(np.dot(v, t))
     if s < 1e-9:
@@ -71,26 +75,26 @@ def main():
         for s in SIDES:
             g = gid[s]; c = d.geom_xpos[g]; R = d.geom_xmat[g].reshape(3, 3); sz = m.geom_size[g]
             pts = np.array([c + R @ (np.array([a, b, e]) * sz) for a in (-1, 1) for b in (-1, 1) for e in (-1, 1)])
-            out[s] = (pts - pb) @ Rb                                     # 躯干坐标：x 前 y 左 z 上
+            out[s] = (pts - pb) @ Rb                                     # trunk frame: x forward, y left, z up
         return out
 
     def label(p, side):
-        """最低角在脚掌哪个位置：前/后 + 内/外。"""
-        fb = '脚尖' if p[0] > 0 else '脚跟'
+        """Which corner of the sole is lowest: front/back + inner/outer."""
+        fb = 'toe ' if p[0] > 0 else 'heel '
         inner = (p[1] < 0) if side == 'left' else (p[1] > 0)
-        return fb + ('内侧' if inner else '外侧')
+        return fb + ('inner' if inner else 'outer')
 
     for spec in sys.argv[2:]:
         name, src = spec.split('=', 1)
         held, walk = load(src)
-        print(f'\n## {name}：站 HOME {len(held)} 帧，走路 {len(walk) / 50:.1f} s')
+        print(f'\n## {name}: HOME {len(held)} frames, walking {len(walk) / 50:.1f} s')
         if len(held) >= 25:
             gap = []
             for q, _, g in held[-150:]:
                 C = corners(q); L = level(g)
                 zl = (C['left'] @ L.T)[:, 2]; zr = (C['right'] @ L.T)[:, 2]
                 gap.append((zl.min() - zr.min()) * 1000)
-            print(f'  自检：站 HOME 时左脚最低点 − 右脚最低点 = {np.mean(gap):+.1f} mm（应接近 0，两脚都踩地）')
+            print(f'  Self-check: HOME left_min_z - right_min_z = {np.mean(gap):+.1f} mm (should be ~0, both feet planted)')
         if len(walk) < 100:
             continue
         A = [corners(q) for q, _, _ in walk]; T = [corners(t) for _, t, _ in walk]
@@ -102,7 +106,7 @@ def main():
         roll = np.degrees([math.asin(-g[1] / np.linalg.norm(g)) for _, _, g in walk])
         for s in SIDES:
             o = 'right' if s == 'left' else 'left'
-            sw = stance == o                                              # 这只脚在迈步的帧
+            sw = stance == o                                              # frames where this foot is swinging
             idx = np.flatnonzero(sw)
             if len(idx) < 10:
                 continue
@@ -115,11 +119,11 @@ def main():
             drag = np.mean(va[idx] < 2.0) * 100
             low = [label((A[g[np.argmax(va[g])]][s] @ Ls[g[np.argmax(va[g])]].T)[np.argmin((A[g[np.argmax(va[g])]][s] @ Ls[g[np.argmax(va[g])]].T)[:, 2])], s) for g in segs]
             top = max(set(low), key=low.count)
-            print(f'  {CN[s]} 迈步 {len(segs):3d} 次  每步最高间隙 中位 {np.median(aa):4.1f} mm  （迈步帧里 <2 mm 占 {drag:3.0f}%）  '
-                  f'最高时最低点多在 {top}（{low.count(top)}/{len(low)}）')
-            print(f'        拆分：模型本意 {np.median(tt):4.1f}  ｜ 迈步腿完全跟上 {np.median(ta):4.1f}  ｜ 撑地腿不塌 {np.median(at):4.1f}  ｜ 实际 {np.median(aa):4.1f} mm'
-                  f'   迈步时机身横滚均值 {roll[sw].mean():+.1f}°')
-        # 跟随：每条腿每个关节 实际 vs 目标 的摆幅比和平均偏差（撑地 / 迈步分开）
+            print(f'  {CN[s]} foot swings: {len(segs):3d} steps  median peak clearance {np.median(aa):4.1f} mm  (<2 mm in {drag:3.0f}% of swing frames)  '
+                  f'lowest corner at peak mostly {top} ({low.count(top)}/{len(low)})')
+            print(f'        Breakdown: policy intent {np.median(tt):4.1f}  | swing tracks {np.median(ta):4.1f}  | stance rigid {np.median(at):4.1f}  | actual {np.median(aa):4.1f} mm'
+                  f'   mean body roll during swing {roll[sw].mean():+.1f} deg')
+        # Tracking: per-leg per-joint actual vs target amplitude ratio and mean bias (stance vs swing)
         Q = np.array([q for q, _, _ in walk]); Tg = np.array([t for _, t, _ in walk])
         for s in SIDES:
             o = 'right' if s == 'left' else 'left'
@@ -128,8 +132,8 @@ def main():
                 amp_q = np.percentile(Q[:, i], 95) - np.percentile(Q[:, i], 5)
                 amp_t = np.percentile(Tg[:, i], 95) - np.percentile(Tg[:, i], 5)
                 bias_st = np.degrees(np.mean((Q[:, i] - Tg[:, i])[stance == s]))
-                row.append(f'{LEGNAME[k]} 目标摆幅 {math.degrees(amp_t):4.1f}° 实际/目标 {amp_q / amp_t if amp_t > 1e-6 else 0:4.2f} 撑地时偏差 {bias_st:+4.1f}°')
-            print(f'  {CN[s]}腿跟随：' + '；'.join(row[1:]))
+                row.append(f'{LEGNAME[k]} target_amp {math.degrees(amp_t):4.1f} deg act/tgt {amp_q / amp_t if amp_t > 1e-6 else 0:4.2f} stance_bias {bias_st:+4.1f} deg')
+            print(f'  {CN[s]} leg tracking: ' + '; '.join(row[1:]))
 
 
 if __name__ == '__main__':

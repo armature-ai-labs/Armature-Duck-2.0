@@ -1,0 +1,1 @@
+KERNEL=="ttyCH343USB*", SUBSYSTEM=="tty", GROUP="dialout", MODE="0660"

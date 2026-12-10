@@ -1,0 +1,47 @@
+{
+  "id": "microduck",
+  "name": "Armature MicroDuck 2.0",
+  "family": "biped",
+  "bus_protocol": "feetech-scs",
+  "baudrate": 1000000,
+  "preferred_ports": ["/dev/ttyCH343USB*", "/dev/ttyUSB*", "/dev/ttyS2"],
+  "voltage": {
+    "nominal_v": 7.4,
+    "full_v": 8.4,
+    "empty_v": 6.6,
+    "brownout_v": 6.5
+  },
+  "stagger_groups": [
+    {"name": "Left Leg", "ids": [20, 21, 22, 23, 24]},
+    {"name": "Right Leg", "ids": [10, 11, 12, 13, 14]},
+    {"name": "Head & Neck", "ids": [30, 31, 32, 33, 34]}
+  ],
+  "joints": [
+    {"id": 20, "name": "Left Hip Yaw", "group": "L", "dir": -1},
+    {"id": 21, "name": "Left Hip Roll", "group": "L", "dir": -1},
+    {"id": 22, "name": "Left Hip Pitch", "group": "L", "dir": -1},
+    {"id": 23, "name": "Left Knee", "group": "L", "dir": -1},
+    {"id": 24, "name": "Left Ankle", "group": "L", "dir": -1},
+    {"id": 30, "name": "Neck Pitch", "group": "H", "dir": -1},
+    {"id": 31, "name": "Head Pitch", "group": "H", "dir": -1},
+    {"id": 32, "name": "Head Yaw", "group": "H", "dir": -1},
+    {"id": 33, "name": "Head Roll", "group": "H", "dir": -1},
+    {"id": 34, "name": "Mouth", "group": "H", "dir": -1},
+    {"id": 10, "name": "Right Hip Yaw", "group": "R", "dir": -1},
+    {"id": 11, "name": "Right Hip Roll", "group": "R", "dir": -1},
+    {"id": 12, "name": "Right Hip Pitch", "group": "R", "dir": -1},
+    {"id": 13, "name": "Right Knee", "group": "R", "dir": -1},
+    {"id": 14, "name": "Right Ankle", "group": "R", "dir": -1}
+  ],
+  "sensors": {
+    "bus_imu_id": 200,
+    "tof_i2c_addr": "0x52",
+    "camera": true,
+    "microphone": true
+  },
+  "firmware": {
+    "imu_mcu": "STM32G031F8P6",
+    "imu_chip_id": "0x466",
+    "imu_default_version": "0.2"
+  }
+}

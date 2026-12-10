@@ -85,11 +85,11 @@ class StreamingTests(unittest.TestCase):
         self.assertTrue(self.control.idle.wait(1))
 
     def test_stable_confident_full_partial_answers_without_music_silence_once(self):
-        self.feed('partial', '感觉 怎么样', .9)
+        self.feed('partial', 'how do you feel', .9)
         self.assertEqual(self.replies, [])
-        self.feed('partial', '感觉 怎么样', .9, 10.6)
+        self.feed('partial', 'how do you feel', .9, 10.6)
         self.assertEqual(self.replies, ['chirp'])
-        self.feed('final', '感觉 怎么样', .9, 11.)
+        self.feed('final', 'how do you feel', .9, 11.)
         self.assertEqual(self.replies, ['chirp'])
         self.assertTrue(self.decoder.words)
         self.assertFalse(self.decoder.partial_words, 'alignment must return to cheap text-only partials')
@@ -98,23 +98,23 @@ class StreamingTests(unittest.TestCase):
         self.assertIn('[unk]', self.created[0][2])
 
     def test_final_requires_exact_question_and_word_confidence(self):
-        for text, confidence in [('坐下', 1), ('不要 感觉 怎么样', 1), ('感觉 怎么样', .79),
-                                 ('今天 感觉 怎么样 天气', 1)]:
+        for text, confidence in [('sit', 1), ('do not ask how do you feel', 1), ('how do you feel', .79),
+                                 ('weather today how do you feel', 1)]:
             self.feed('final', text, confidence)
         self.assertEqual(self.replies, [])
-        self.feed('final', '喜欢 这种 歌 吗', .9)
+        self.feed('final', 'do you like this song', .9)
         self.assertEqual(self.replies, ['chirp'])
 
     def test_unknown_rhythm_uses_inquire_and_debounce_expires(self):
         self.feel.snapshot = lambda: {'feel': 'unknown', 'confidence': 0, 'age': 0}
-        self.feed('final', '好听 吗', 1)
+        self.feed('final', 'is this song good', 1)
         self.assertEqual(self.replies, ['inquire'])
-        self.feed('final', '好听 吗', 1, 15.)
+        self.feed('final', 'is this song good', 1, 15.)
         self.assertEqual(self.replies, ['inquire', 'inquire'])
 
     def test_disabled_inflight_question_never_quacks(self):
         self.decoder.entered, self.decoder.release = threading.Event(), threading.Event()
-        self.decoder.outputs.append(('final', '感觉 怎么样', 1))
+        self.decoder.outputs.append(('final', 'how do you feel', 1))
         self.control.feed(b'\x00' * 3840, 10.)
         self.assertTrue(self.decoder.entered.wait(1))
         self.control.set_enabled(False)
@@ -123,7 +123,7 @@ class StreamingTests(unittest.TestCase):
         self.assertEqual(self.replies, [])
 
     def test_drop_resets_decoder_and_queue_is_bounded(self):
-        self.feed('partial', '感觉 怎么样', .9)
+        self.feed('partial', 'how do you feel', .9)
         self.decoder.entered, self.decoder.release = threading.Event(), threading.Event()
         self.control.feed(b'\x00' * 3840, 10.)
         self.assertTrue(self.decoder.entered.wait(1))
@@ -145,7 +145,7 @@ class StreamingTests(unittest.TestCase):
         self.assertIn('unavailable', self.control.error)
 
     def test_disable_resets_decoder_without_waiting_for_new_microphone_input(self):
-        self.feed('partial', '感觉 怎么样', .9)
+        self.feed('partial', 'how do you feel', .9)
         before = self.decoder.reset_count
         self.control.set_enabled(False)
         self.assertTrue(eventually(lambda: self.decoder.reset_count > before))
@@ -153,25 +153,25 @@ class StreamingTests(unittest.TestCase):
     def test_question_uses_recent_confident_context_before_voice_changed_rhythm(self):
         self.feed('partial', '', 0, 8.)
         self.feel.snapshot = lambda: {'feel': 'mellow', 'confidence': 1., 'age': 0}
-        self.feed('final', '感觉 怎么样', .9, 10.)
+        self.feed('final', 'how do you feel', .9, 10.)
         self.assertEqual(self.replies, ['chirp'])
 
     def test_non_question_partials_never_request_word_alignment(self):
         for index in range(50):
-            self.feed('partial', '不要 感觉 怎么样', .99, 10+index*.02)
+            self.feed('partial', 'do not ask how do you feel', .99, 10+index*.02)
         self.assertEqual(self.decoder.alignment_calls, 0)
         self.assertEqual(self.replies, [])
 
     def test_candidate_alignments_are_throttled_and_low_word_confidence_never_answers(self):
         for index in range(50):
-            self.feed('partial', '感觉 怎么样', .79, 10+index*.02)
+            self.feed('partial', 'how do you feel', .79, 10+index*.02)
         self.assertLessEqual(self.decoder.alignment_calls, 10)
         self.assertEqual(self.replies, [])
 
     def test_aligned_partial_must_still_be_the_exact_complete_question(self):
-        self.decoder.aligned_text = '感觉'
-        self.feed('partial', '感觉 怎么样', .99, 10.)
-        self.feed('partial', '感觉 怎么样', .99, 10.6)
+        self.decoder.aligned_text = 'how do'
+        self.feed('partial', 'how do you feel', .99, 10.)
+        self.feed('partial', 'how do you feel', .99, 10.6)
         self.assertEqual(self.replies, [])
 
 

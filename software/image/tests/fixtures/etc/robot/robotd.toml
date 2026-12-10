@@ -1,4 +1,4 @@
-# 测试用：官方 robotd.toml 的片段
+# Test fixture: snippet of upstream robotd.toml
 [bus]
 port = "/dev/ttyS2"
 

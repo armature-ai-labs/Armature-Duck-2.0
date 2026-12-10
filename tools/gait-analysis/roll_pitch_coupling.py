@@ -1,5 +1,7 @@
-"""走路时横滚和俯仰是否「绑在一起」：陀螺 x（横滚角速度）对 y（俯仰角速度）的回归斜率，分频段算。
-若 IMU 绕竖直轴装偏 θ，各频段斜率都 ≈ tanθ（符号一致）；真实的身体前后摇摆只出现在步频附近。"""
+"""Check whether roll and pitch are coupled during walking: regression slope of gyro x (roll rate)
+vs y (pitch rate) per frequency band.
+If the IMU is mounted with yaw misalignment theta around vertical, all bands show slope ~= tan(theta)
+with consistent sign; genuine fore-aft body pitching only appears near the step frequency."""
 import json, math, sys
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
@@ -21,7 +23,7 @@ for spec in sys.argv[1:]:
         sos = butter(2, [lo, hi], 'bandpass', fs=50, output='sos')
         x = sosfiltfilt(sos, W[:, 0]); y = sosfiltfilt(sos, W[:, 1])
         k = np.dot(x, y) / np.dot(x, x); r = np.corrcoef(x, y)[0, 1]
-        out.append(f'{lo:g}-{hi:g}Hz 斜率 {k:+.2f}（相关 {r:+.2f}）')
+        out.append(f'{lo:g}-{hi:g}Hz slope {k:+.2f} (r={r:+.2f})')
     x = roll - roll.mean(); y = pit - pit.mean()
-    out.append(f'角度 俯仰对横滚 斜率 {np.dot(x, y)/np.dot(x, x):+.2f}（相关 {np.corrcoef(x, y)[0,1]:+.2f}）')
+    out.append(f'angle pitch-vs-roll slope {np.dot(x, y)/np.dot(x, x):+.2f} (r={np.corrcoef(x, y)[0,1]:+.2f})')
     print('  '.join(out))

@@ -1,6 +1,6 @@
-"""后台录 robotd 50 Hz 状态（关节、目标、速度指令、IMU、安全、策略状态），只读订阅，不发任何控制。
-每秒 fsync 一次：拔电最多丢最后 1 秒。robotd 断开时记一行 rec_error 并重连。追加写，不覆盖旧文件。
-用法：python3 duck_rec.py 秒数 输出文件"""
+"""Background recorder for 50 Hz robotd state (joints, targets, velocities, IMU, safety, policy state); read-only subscription, sends no control.
+Calls fsync once per second: at most 1 s lost on power cut. Logs a rec_error line and reconnects if robotd drops. Appends without overwriting.
+Usage: python3 duck_rec.py <seconds> <output_file>"""
 import json, os, socket, sys, time
 secs = float(sys.argv[1]); out = sys.argv[2]
 keep = ('t', 'policy', 'move', 'joints', 'targets', 'velocities', 'imu', 'safety', 'loop')

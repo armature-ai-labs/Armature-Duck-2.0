@@ -629,6 +629,57 @@ class ServoOps:
         d = self.dirs()
         return label, {i: int(round(2048 + a * 4096 / (2 * math.pi) * d.get(i, -1))) for i, a in rad.items()}
 
+    def soft_stand(self, seconds=2.2, mode="profile", acc=15):
+        """Brownout-safe Soft Stand: check bus voltage, stagger torque-on by group, clamp ramp."""
+        self.guard()
+        from .profiles import active_profile
+
+        prof = active_profile(self.state_dir)
+        brownout = float((prof.get("voltage") or {}).get("brownout_v") or 6.5)
+        snap = self.s.snapshot()
+        volts = snap.get("avg_volts")
+        if volts is not None and volts < brownout:
+            raise Refused(f"Bus voltage {volts:.1f} V is below brownout threshold {brownout:.1f} V; charge 2S battery before Stand")
+        groups = [g.get("ids") or [] for g in (prof.get("stagger_groups") or []) if g.get("ids")]
+        if not groups:
+            groups = [[20, 21, 22, 23, 24], [10, 11, 12, 13, 14], [30, 31, 32, 33, 34]]
+        present = set(self.present())
+        for idx, grp in enumerate(groups):
+            on_ids = [int(i) for i in grp if int(i) in present]
+            if on_ids:
+                self.torque_on_aligned(on_ids)
+                if idx + 1 < len(groups):
+                    time.sleep(0.08)
+        safe_sec = max(2.0, float(seconds))
+        safe_acc = max(1, min(15, int(acc)))
+        return self.go_official("stand", safe_sec, mode, safe_acc)
+
+    def auto_commission_step(self, target_id=None):
+        """Fast (<2ms) 1-by-1 commissioning step: ping #1 or unassigned IDs, pulse, assign next canonical ID."""
+        self.guard()
+        from .profiles import active_profile
+        from .version_manifest import save_commissioning_state
+
+        prof = active_profile(self.state_dir)
+        canonical = [int(j["id"]) for j in (prof.get("joints") or [])] or list(IDS)
+        missing = [i for i in canonical if self.bus.ping(i) is None]
+        if not missing:
+            save_commissioning_state(self.state_dir, {"assigned_ids": canonical, "all_servos_online": True})
+            return {"done": True, "missing": [], "assigned": None}
+        want_id = int(target_id) if target_id is not None else missing[0]
+        if self.bus.ping(1) is None:
+            return {"done": False, "waiting": True, "missing": missing, "next_target": want_id}
+        try:
+            self.pulse(1)
+        except Exception:
+            pass
+        res = self.assign_joint(1, want_id)
+        remaining = [i for i in missing if i != want_id] if res.get("ok") else missing
+        assigned_now = [i for i in canonical if i not in remaining]
+        save_commissioning_state(self.state_dir, {"assigned_ids": assigned_now, "all_servos_online": not remaining})
+        return {"done": not remaining, "waiting": False, "assigned": want_id if res.get("ok") else None,
+                "result": res, "missing": remaining, "next_target": remaining[0] if remaining else None}
+
     def go_official(self, key, seconds, mode, acc):
         label, goals = self.official_goals(key)
         self.log(f"Moving to official pose '{label}' ({seconds:g}s, {mode})", "Motion")
@@ -884,9 +935,9 @@ class ServoOps:
         self.stop(quiet=True)
         with self.calib_lock:
             res = self._calibrate(ids)
-        if res["ok"] and not self.s.halted:
-            res["hold"] = self.torque_on_aligned(res["ok"])
-        self.s.refresh_static(ids)
+            if res["ok"] and not self.s.halted:
+                res["hold"] = self.torque_on_aligned(res["ok"])
+            self.s.refresh_static(ids)
         return res
 
     def _calibrate(self, ids):
@@ -1203,6 +1254,51 @@ class ServoOps:
         self.s.refresh_static([new])
         return {"ok": ok, "old": old, "new": new}
 
+    def assign_joint(self, old, new):
+        """Reassign servo old -> new, moving any existing occupant on new to a safe temp ID (240..252)."""
+        self.guard()
+        old, new = int(old), int(new)
+        if not 0 <= new <= 253:
+            raise Refused("New ID must be 0-253")
+        if IMU_BUS_ID in (old, new):
+            raise Refused(f"ID {IMU_BUS_ID} is reserved for the IMU board on the bus")
+        if self.bus.ping(old) is None:
+            raise Refused(f"Servo #{old} not found on bus: run Scan 0-253 first")
+        swapped_to = None
+        if new != old and self.bus.ping(new) is not None:
+            for cand in range(240, 253):
+                if cand != old and self.bus.ping(cand) is None:
+                    if not self.bus.set_id(new, cand):
+                        raise Refused(f"Failed moving existing servo #{new} to temp ID #{cand}")
+                    swapped_to = cand
+                    self.log(f"Moved occupant #{new} -> temp #{cand} before assigning #{old} -> #{new}", "Register")
+                    break
+            if swapped_to is None:
+                raise Refused(f"ID {new} is in use and no temporary ID (240-252) is free")
+        ok = self.bus.set_id(old, new)
+        self.log(f"Assigned joint ID {old} -> {new}: " + ("ok" if ok else "no ping"), "Register", "info" if ok else "error")
+        self.s.refresh_static([new] + ([swapped_to] if swapped_to is not None else []))
+        res = {"ok": ok, "old": old, "new": new}
+        if swapped_to is not None:
+            res["swapped_occupant_to"] = swapped_to
+        return res
+
+    def pulse(self, sid):
+        """Gently nudge a single servo (+55 counts and back) so the user can visually identify it."""
+        self.guard()
+        sid = int(sid)
+        if sid == IMU_BUS_ID:
+            raise Refused(f"ID {IMU_BUS_ID} is the IMU board, not a servo")
+        pos = self.bus.read_u16(sid, 56)
+        target = min(4095, pos + 55) if pos + 55 <= 4095 else max(0, pos - 55)
+        self.bus.write_u8(sid, 40, 1)
+        self.bus.write_u16(sid, 42, target)
+        time.sleep(0.22)
+        self.bus.write_u16(sid, 42, pos)
+        time.sleep(0.22)
+        self.bus.write_u8(sid, 40, 0)
+        return {"ok": True, "id": sid, "pos": pos}
+
     def timing(self, n=200):
         """Run sync_read across all online servos n times to measure latency and failures."""
         ids = self.present()
@@ -1291,10 +1387,18 @@ class ServoOps:
             return self.reboot(args["id"])
         if op == "set_id":
             return self.set_id(args["old"], args["new"])
+        if op == "assign_joint":
+            return self.assign_joint(args["old"], args["new"])
+        if op == "pulse":
+            return self.pulse(args["id"])
         if op == "timing":
             return self.timing(int(args.get("n", 200)))
         if op == "set_dir":
             return self.set_dir(args["id"], args["dir"])
+        if op == "soft_stand":
+            return self.soft_stand(float(args.get("seconds", 2.2)), args.get("mode", "profile"), int(args.get("acc", 15)))
+        if op == "auto_commission_step":
+            return self.auto_commission_step(args.get("target_id"))
         if op == "unlatch":
             self.s.latched = False
             self.log("E-Stop latch cleared: torque-on enabled", "Safety")
@@ -1317,3 +1421,44 @@ def _save_json(path, obj):
 def _load_json(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def pihat_preflight(
+    *,
+    bus_path: str = "/dev/ttyS2",
+    i2c_path: str = "/dev/i2c-pihat",
+    tof_state: dict | None = None,
+    imu_bus_present: bool | None = None,
+    bus_servos: list[int] | None = None,
+    active_port: str | None = None,
+    avg_volts: float | None = None,
+) -> dict:
+    """Inspect Pi HAT UART, USB CH343 serial bus, I2C ToF, camera nodes, and servo readiness."""
+    uart_exists = os.path.exists(bus_path)
+    uart_rw = bool(uart_exists and os.access(bus_path, os.R_OK | os.W_OK))
+    usb_devs = sorted(f"/dev/{n}" for n in os.listdir("/dev") if n.startswith("ttyCH343USB")) if os.path.isdir("/dev") else []
+    usb_ok = bool(usb_devs)
+    i2c_exists = os.path.exists(i2c_path)
+    i2c_target = os.path.realpath(i2c_path) if i2c_exists else ""
+    video_devs = sorted(f"/dev/{n}" for n in os.listdir("/dev") if n.startswith("video")) if os.path.isdir("/dev") else []
+    tof_ok = bool(tof_state and tof_state.get("ok"))
+    tof_detail = (tof_state or {}).get("reason") or ("VL53L5CX answering on 0x52" if tof_ok else "Waiting for 0x52 on I2C")
+    servos = list(bus_servos or [])
+    volts_note = f" @ {avg_volts:.1f} V" if isinstance(avg_volts, (int, float)) else ""
+    checks = [
+        {"id": "usb_bus", "label": "USB Bus Adapter (ttyCH343USB*)", "ok": usb_ok,
+         "detail": f"Active: {', '.join(usb_devs)}" if usb_ok else "Not attached (using HAT UART if wired)"},
+        {"id": "uart", "label": f"Pi HAT UART ({bus_path})", "ok": uart_rw,
+         "detail": "1,000,000 baud half-duplex UART ready" if uart_rw else ("Missing device" if not uart_exists else "Missing dialout R/W permission")},
+        {"id": "i2c", "label": f"Pi HAT I2C ({i2c_path})", "ok": i2c_exists,
+         "detail": f"Mapped to {i2c_target}" if i2c_exists else "I2C symlink not present"},
+        {"id": "tof", "label": "Head ToF Sensor (0x52)", "ok": tof_ok, "detail": tof_detail},
+        {"id": "camera", "label": "MIPI/ISP Camera (/dev/video*)", "ok": len(video_devs) > 0,
+         "detail": f"{len(video_devs)} video nodes" if video_devs else "No /dev/video* nodes"},
+        {"id": "imu200", "label": "Bus IMU (ID 200)", "ok": bool(imu_bus_present),
+         "detail": f"Detected on {active_port or 'serial bus'}" if imu_bus_present else "Not seen yet (check bus power or flash imu_to_dxl.hex)"},
+        {"id": "servos", "label": f"Feetech Servos ({active_port or bus_path})", "ok": len(servos) > 0,
+         "detail": f"{len(servos)} responding{volts_note} ({', '.join(map(str, servos[:15]))})" if servos else "0 responding (power 7.4V servo rail & click Scan 0-253)"},
+    ]
+    return {"hat_ready": bool((uart_rw or usb_ok) and (i2c_exists or usb_ok)), "usb_active": usb_ok,
+            "active_port": active_port, "checks": checks, "video_count": len(video_devs), "servos": servos}

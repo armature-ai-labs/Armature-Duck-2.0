@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""microduck-firstboot：起名、热点 keyfile、IMU 识别、TOML 追加。"""
+"""microduck-firstboot: hostname, hotspot keyfile, ARMATURE provisioning, IMU detection, TOML update."""
 import importlib.machinery
 import importlib.util
 import io
@@ -48,7 +48,7 @@ class Run:
 
 
 class TlsRun(Run):
-    """假 openssl：按 -out 参数造占位文件；调用 x509 时顺手记下 extfile 内容。"""
+    """Fake openssl: creates placeholder -out files and captures -extfile contents."""
 
     def __init__(self, returncode=0, stderr=""):
         super().__init__(returncode=returncode, stderr=stderr)
@@ -115,7 +115,7 @@ class HostnameTests(unittest.TestCase):
             self.assertEqual(fb.read_serial(), b"bb7b734a7717ac41")
             name, source = fb.pick_name()
             self.assertEqual(name, "duck-c51b")
-            self.assertIn("序列号", source)
+            self.assertIn("serial", source)
 
     def test_empty_or_nonprintable_serial_falls_back_to_mac(self):
         for serial in (b"", b"\x00\n", b"abc\x01def"):
@@ -135,7 +135,7 @@ class HostnameTests(unittest.TestCase):
                               log_stream=io.StringIO())
             name, source = fb.pick_name()
             self.assertEqual(name, "duck-1234")
-            self.assertIn("随机", source)
+            self.assertIn("random", source)
 
     def test_hosts_only_changes_two_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -153,7 +153,7 @@ class HostnameTests(unittest.TestCase):
             root = make_tree(tmp)
             run = Run()
             fb = make_fb(root, run=run)
-            # 临时 root 下默认不调用 hostname；显式注入 runner 后才调用。
+            # Temp root skips calling hostname unless a runner is injected.
             fb.setup_hostname()
             self.assertEqual((root / "etc/hostname").read_text(encoding="utf-8"), "duck-c51b\n")
             self.assertEqual(run.calls, [(["hostname", "duck-c51b"], 5)])
@@ -240,7 +240,7 @@ class ImuTests(unittest.TestCase):
         self.assertEqual(chosen["address"], 0x6B)
         for text in (toml, saved):
             self.assertEqual(tomllib.loads(text)["trunk_imu"]["i2c_address"], 0x6B)
-        self.assertIn("0x6a 当作 D1 版 HAT 板载的头部 IMU 跳过", log)
+        self.assertIn("0x6a treated as D1 HAT onboard head IMU", log)
 
     def test_d1_only_6a_is_none_with_hint(self):
         _, _, chosen, toml, saved, detect, _ = self._detect(
@@ -249,7 +249,7 @@ class ImuTests(unittest.TestCase):
         self.assertEqual(detect["verdict"], "none")
         self.assertFalse(detect["written"])
         self.assert_not_written(toml, saved)
-        self.assertTrue(any("躯干模块必须设成 0x6B" in hint for hint in detect["hints"]))
+        self.assertTrue(any("trunk module on J5 must be jumpered to 0x6B" in hint for hint in detect["hints"]))
 
     def test_6b_alone_without_c1_is_unsure(self):
         _, _, chosen, toml, saved, detect, _ = self._detect(
@@ -258,9 +258,9 @@ class ImuTests(unittest.TestCase):
         self.assertEqual(detect["verdict"], "unsure")
         self.assertFalse(detect["written"])
         self.assert_not_written(toml, saved)
-        self.assertTrue(any("分不清它是躯干模块还是头部 IMU" in why
+        self.assertTrue(any("cannot distinguish trunk IMU from head IMU" in why
                             for why in detect["unsure"]))
-        self.assertTrue(any("J5 上只有 0x6B" in hint for hint in detect["hints"]))
+        self.assertTrue(any("Only 0x6B found on J5" in hint for hint in detect["hints"]))
 
     def test_bno08x_on_i2c4_is_one_and_written(self):
         _, _, chosen, toml, saved, detect, _ = self._detect(
@@ -292,7 +292,7 @@ class ImuTests(unittest.TestCase):
         self.assertEqual(detect["verdict"], "unsure")
         self.assertFalse(detect["written"])
         self.assert_not_written(toml, saved)
-        self.assertTrue(any("读出错：出错（EIO）" in why for why in detect["unsure"]))
+        self.assertTrue(any("read error: error (EIO)" in why for why in detect["unsure"]))
 
     def test_two_reads_differ_is_unsure(self):
         _, _, _, toml, saved, detect, _ = self._detect(
@@ -300,7 +300,7 @@ class ImuTests(unittest.TestCase):
         self.assertEqual(detect["verdict"], "unsure")
         self.assertFalse(detect["written"])
         self.assert_not_written(toml, saved)
-        self.assertTrue(any("两次读得不一样" in why for why in detect["unsure"]))
+        self.assertTrue(any("inconsistent consecutive reads" in why for why in detect["unsure"]))
 
     def test_j5_6a_ebusy_has_hint(self):
         _, _, _, toml, saved, detect, _ = self._detect(
@@ -308,7 +308,7 @@ class ImuTests(unittest.TestCase):
         self.assertEqual(detect["verdict"], "unsure")
         self.assertFalse(detect["written"])
         self.assert_not_written(toml, saved)
-        self.assertTrue(any("可能是给板载 IMU 绑的驱动" in hint for hint in detect["hints"]))
+        self.assertTrue(any("claimed by a kernel driver" in hint for hint in detect["hints"]))
 
     def test_held_device_node_is_unsure(self):
         _, _, _, toml, saved, detect, _ = self._detect({
@@ -318,14 +318,14 @@ class ImuTests(unittest.TestCase):
         self.assertEqual(detect["verdict"], "unsure")
         self.assertFalse(detect["written"])
         self.assert_not_written(toml, saved)
-        self.assertTrue(any("/dev/i2c-4 被 robotd 占用" in why for why in detect["unsure"]))
+        self.assertTrue(any("/dev/i2c-4 held by robotd" in why for why in detect["unsure"]))
 
     def test_both_buses_missing_is_none_with_hint(self):
         _, _, _, toml, saved, detect, _ = self._detect({})
         self.assertEqual(detect["verdict"], "none")
         self.assertFalse(detect["written"])
         self.assert_not_written(toml, saved)
-        self.assertTrue(any("都不存在" in hint for hint in detect["hints"]))
+        self.assertTrue(any("Neither /dev/i2c-3 nor /dev/i2c-4 exists" in hint for hint in detect["hints"]))
 
     def test_json_schema_and_per_address_log(self):
         _, _, _, _, _, detect, _ = self._detect(
@@ -333,7 +333,7 @@ class ImuTests(unittest.TestCase):
         self.assertEqual(set(detect), {"at", "verdict", "candidates", "unsure",
                                        "hints", "log", "written"})
         self.assertEqual(detect["at"], 1790000000.0)
-        self.assertTrue(any("0x6b WHO_AM_I：0x70 / 0x70" in line
+        self.assertTrue(any("0x6b WHO_AM_I: 0x70 / 0x70" in line
                             for line in detect["log"]))
         for candidate in detect["candidates"]:
             self.assertEqual(set(candidate), {"source", "device", "address"})
@@ -360,7 +360,7 @@ class ImuTests(unittest.TestCase):
         text = target.read_text(encoding="utf-8")
         self.assertIn('"source" = "old"', text)
         self.assertNotIn("lsm6dsv16x", text)
-        self.assertIn("已有 trunk_imu 段", log.getvalue())
+        self.assertIn("Existing trunk_imu section", log.getvalue())
 
     def test_force_replaces_existing_trunk_imu(self):
         tmp = tempfile.TemporaryDirectory()
@@ -392,7 +392,7 @@ class ImuTests(unittest.TestCase):
 
     def test_mode_and_owner_not_required_on_windows(self):
         if os.name == "nt":
-            self.skipTest("Windows 不保留 Unix 权限")
+            self.skipTest("Windows does not preserve Unix permissions")
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = make_tree(tmp.name)
@@ -407,7 +407,7 @@ class FlowTests(unittest.TestCase):
     def test_failure_in_hotspot_step_does_not_stop_others(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_tree(tmp)
-            # 把 NetworkManager 变成普通文件，热点 keyfile 必然写不进去。
+            # Turn NetworkManager into a regular file so hotspot keyfile creation fails.
             nm = root / "etc/NetworkManager"
             shutil.rmtree(nm)
             nm.write_text("not a directory\n", encoding="utf-8")
@@ -418,8 +418,8 @@ class FlowTests(unittest.TestCase):
             self.assertEqual((root / "etc/hostname").read_text(encoding="utf-8"), "duck-c51b\n")
             self.assertIn('"trunk_imu"', (root / "etc/robot/feetech-ft5/robotd.toml").read_text(encoding="utf-8"))
             self.assertFalse((root / "var/lib/microduck/firstboot.done").exists())
-            self.assertIn("热点配置失败", log.getvalue())
-            self.assertIn("不写完成标记", log.getvalue())
+            self.assertIn("hotspot setup failed", log.getvalue())
+            self.assertIn("skipping completion marker", log.getvalue())
 
     def test_marker_written_after_naming(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -429,7 +429,7 @@ class FlowTests(unittest.TestCase):
             text = (root / "var/lib/microduck/firstboot.done").read_text(encoding="utf-8")
             self.assertRegex(text, r"^1790000000\.000000 duck-c51b\n$")
             log = (root / "var/log/microduck-firstboot.log").read_text(encoding="utf-8")
-            self.assertIn("起名", log)
+            self.assertIn("Hostname derived", log)
 
     def test_detect_only_leaves_existing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -441,7 +441,7 @@ class FlowTests(unittest.TestCase):
             fb = make_fb(root, fake_spec={"/dev/i2c-4": dict(ImuTests.BNO4A)}, log=log)
             self.assertEqual(fb.run(detect_only=True), 0)
             self.assertEqual(target.read_text(encoding="utf-8"), original)
-            self.assertIn("已有 trunk_imu 段", log.getvalue())
+            self.assertIn("Existing trunk_imu section", log.getvalue())
             self.assertFalse((root / "var/lib/microduck/firstboot.done").exists())
 
     def test_detect_only_force_replaces(self):
@@ -469,7 +469,7 @@ class HotspotOnlyTests(unittest.TestCase):
             self.assertFalse((root / "var/lib/microduck/firstboot.done").exists())
             hotspot = root / "etc/NetworkManager/system-connections/Microduck-Hotspot.nmconnection"
             self.assertIn("ssid=Microduck-c51b", hotspot.read_text(encoding="utf-8"))
-            self.assertIn("只重建热点连接", log.getvalue())
+            self.assertIn("Rebuilding hotspot connection only", log.getvalue())
 
     def test_force_rewrites_existing_hotspot_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -484,7 +484,7 @@ class HotspotOnlyTests(unittest.TestCase):
 
 
 class TlsTests(unittest.TestCase):
-    """首次开机生成局部 CA + 服务器证书；旧的自签 leaf 迁移时先备份。"""
+    """First boot generates local CA + leaf cert; legacy self-signed certs are backed up."""
 
     def tls(self, tmp, *, run=None):
         root = make_tree(tmp, hostname="duck-c51b")
@@ -500,9 +500,9 @@ class TlsTests(unittest.TestCase):
             self.assertEqual(cert, directory / "duck.crt")
             for name in ("ca.key", "ca.crt", "duck.key", "duck.crt"):
                 self.assertTrue((directory / name).exists(), name)
-            self.assertFalse((directory / "duck.csr").exists())      # 中间文件不留下
+            self.assertFalse((directory / "duck.csr").exists())
             self.assertFalse((directory / "duck.ext").exists())
-            self.assertIn("已生成 HTTPS 证书", log.getvalue())
+            self.assertIn("Generated HTTPS certificate", log.getvalue())
             run = fb.run_cmd
             verbs = [a[1] for a, _ in run.calls if a and a[0] == "openssl"]
             self.assertEqual(verbs.count("genrsa"), 2)
@@ -544,8 +544,8 @@ class TlsTests(unittest.TestCase):
             run = fb.run_cmd
             before = len(run.calls)
             fb.setup_tls("duck-c51b")
-            self.assertEqual(len(run.calls), before)               # 没有再次调用 openssl
-            self.assertIn("已存在，不覆盖", log.getvalue())
+            self.assertEqual(len(run.calls), before)
+            self.assertIn("HTTPS certificate already exists", log.getvalue())
 
     def test_old_leaf_without_ca_is_backed_up_and_regenerated(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -559,7 +559,7 @@ class TlsTests(unittest.TestCase):
             backups = sorted(p.name for p in directory.glob("*.bak-*"))
             self.assertTrue(any(name.startswith("duck.key.bak-") for name in backups), backups)
             self.assertTrue(any(name.startswith("duck.crt.bak-") for name in backups), backups)
-            self.assertIn("备份旧证书", log.getvalue())
+            self.assertIn("Backed up existing certificate", log.getvalue())
 
     def test_force_backs_up_even_when_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -577,11 +577,11 @@ class TlsTests(unittest.TestCase):
             with self.assertRaises(RuntimeError) as ctx:
                 fb.setup_tls("duck-c51b")
             self.assertIn("openssl", str(ctx.exception))
-            self.assertIn("生成 CA 私钥", str(ctx.exception))
+            self.assertIn("CA private key generation", str(ctx.exception))
 
     def test_key_modes_on_unix(self):
         if os.name == "nt":
-            self.skipTest("Windows 不保留 Unix 权限")
+            self.skipTest("Windows does not preserve Unix permissions")
         with tempfile.TemporaryDirectory() as tmp:
             root, fb, _ = self.tls(tmp)
             fb.setup_tls("duck-c51b")
@@ -597,13 +597,13 @@ class TlsTests(unittest.TestCase):
             directory = root / "etc/microduck/tls"
             self.assertTrue((directory / "duck.crt").exists())
             self.assertFalse((root / "var/lib/microduck/firstboot.done").exists())
-            self.assertIn("只生成 HTTPS 证书", log.getvalue())
+            self.assertIn("Regenerating HTTPS certificates only", log.getvalue())
 
     def test_tls_only_failure_returns_one(self):
         with tempfile.TemporaryDirectory() as tmp:
             _, fb, log = self.tls(tmp, run=TlsRun(returncode=2, stderr="nope\n"))
             self.assertEqual(fb.run(tls_only=True), 1)
-            self.assertIn("HTTPS 证书没有生成", log.getvalue())
+            self.assertIn("HTTPS certificates were not generated", log.getvalue())
 
     def test_full_run_generates_tls_before_writing_marker(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -614,7 +614,7 @@ class TlsTests(unittest.TestCase):
 
 
 class PythonFinderTests(unittest.TestCase):
-    """三个 shell 脚本都要跳过 3.10，找到带 tomllib 的解释器。"""
+    """All three shell scripts skip legacy Python without tomllib."""
 
     def _extract(self, script):
         text = (BASE / script).read_text(encoding="utf-8")
@@ -655,7 +655,7 @@ class PythonFinderTests(unittest.TestCase):
                 self.assertEqual(result.stdout.strip(), "python3", script)
 
 
-@unittest.skipUnless(SH, "需要 sh 才能跑 apply-rootfs.sh")
+@unittest.skipUnless(SH, "requires sh to run apply-rootfs.sh")
 class ApplyOverlayTests(unittest.TestCase):
     def test_new_overlay_files_are_enabled_and_installed(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -685,11 +685,11 @@ class ApplyOverlayTests(unittest.TestCase):
             configd = (root / "etc/systemd/system/configd.service.d/zzzz-replica-studio.conf").read_text(encoding="utf-8")
             self.assertIn("ExecStart=\n", configd)
             self.assertIn("--allow-user btd,radxa", configd)
-            self.assertIn("主组", configd)
+            self.assertIn("primary group", configd)
             self.assertTrue((root / "etc/systemd/resolved.conf.d/10-microduck-mdns.conf").exists())
             self.assertTrue((root / "etc/NetworkManager/conf.d/90-microduck-mdns.conf").exists())
 
-            manifest = (root / "usr/share/doc/microduck/镜像清单.txt").read_text(encoding="utf-8")
+            manifest = (root / "usr/share/doc/microduck/IMAGE_MANIFEST.txt").read_text(encoding="utf-8")
             for rel in ["usr/local/sbin/microduck-firstboot",
                         "usr/local/sbin/microduck-netcheck",
                         "etc/systemd/system/microduck-firstboot.service",
@@ -698,6 +698,66 @@ class ApplyOverlayTests(unittest.TestCase):
                         "etc/NetworkManager/conf.d/90-microduck-mdns.conf",
                         "etc/systemd/system/configd.service.d/zzzz-replica-studio.conf"]:
                 self.assertIn(rel, manifest)
+
+
+class ArmatureProvisionTests(unittest.TestCase):
+    KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIUnitTestKey armature@host"
+
+    def test_applies_ssh_wifi_hostname_and_scrubs_psk(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_tree(tmp)
+            armature_dir = root / "ARMATURE"
+            armature_dir.mkdir(parents=True, exist_ok=True)
+            cfg_path = armature_dir / "armature-provision.json"
+            cfg_path.write_text(json.dumps({
+                "version": 1,
+                "hostname": "duck-c4ef",
+                "ssh": {"authorized_keys": [self.KEY], "password_auth": False},
+                "wifi": {"ssid": "LabNet-5G", "psk": "SuperSecret123", "band": "a"},
+                "hotspot": {"ssid": "Armature-Duck", "psk": "hotspotpass"},
+                "studio": {"open_lan": False},
+            }), encoding="utf-8")
+            log = io.StringIO()
+            fb = make_fb(root, fake_spec={}, run=TlsRun(), log=log)
+            rc = fb.run()
+            self.assertEqual(rc, 0)
+            self.assertEqual((root / "etc/hostname").read_text(encoding="utf-8"), "duck-c4ef\n")
+
+            auth = root / "home/radxa/.ssh/authorized_keys"
+            self.assertEqual(auth.read_text(encoding="utf-8"), self.KEY + "\n")
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(auth.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(auth.parent.stat().st_mode), 0o700)
+
+            sshd_conf = (root / "etc/ssh/sshd_config.d/10-microduck.conf").read_text(encoding="utf-8")
+            self.assertIn("PasswordAuthentication no", sshd_conf)
+            self.assertIn("KbdInteractiveAuthentication no", sshd_conf)
+            self.assertIn("PermitRootLogin no", sshd_conf)
+
+            wifi = root / "etc/NetworkManager/system-connections/Armature-WiFi-LabNet-5G.nmconnection"
+            wifi_text = wifi.read_text(encoding="utf-8")
+            self.assertIn("ssid=LabNet-5G", wifi_text)
+            self.assertIn("psk=SuperSecret123", wifi_text)
+            self.assertIn("band=a", wifi_text)
+            self.assertIn("autoconnect=true", wifi_text)
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(wifi.stat().st_mode), 0o600)
+
+            hotspot_text = (root / "etc/NetworkManager/system-connections/Microduck-Hotspot.nmconnection").read_text(encoding="utf-8")
+            self.assertIn("ssid=Armature-Duck", hotspot_text)
+            self.assertIn("psk=hotspotpass", hotspot_text)
+
+            studio_dropin = (root / "etc/systemd/system/microduck-studio.service.d/20-armature-bind.conf").read_text(encoding="utf-8")
+            self.assertIn("127.0.0.1:8000", studio_dropin)
+
+            # Plaintext Wi-Fi PSK must be scrubbed and status exported onto ARMATURE
+            updated_cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            self.assertEqual(updated_cfg["wifi"]["psk"], "***APPLIED***")
+            self.assertIn("provisioned_at", updated_cfg)
+            status = json.loads((armature_dir / "armature-status.json").read_text(encoding="utf-8"))
+            self.assertEqual(status["hostname"], "duck-c4ef")
+            self.assertTrue(status["name_ok"])
+            self.assertTrue((armature_dir / "armature-firstboot.log").is_file())
 
 
 if __name__ == "__main__":

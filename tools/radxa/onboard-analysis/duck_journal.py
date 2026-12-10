@@ -1,5 +1,5 @@
-"""把本次开机的系统日志实时抄一份到卡上，每秒 fsync（Armbian 的 /var/log 在内存里，拔电就丢）。
-跳过 robotd 启动时每 20 ms 一条的 IMU settling 刷屏。用法：python3 duck_journal.py 输出文件"""
+"""Mirror current-boot system journal to SD card in real time with 1 s fsync (Armbian /var/log lives in RAM and is lost on power cut).
+Skips 20 ms IMU settling spam during robotd startup. Usage: python3 duck_journal.py <output_file>"""
 import os, subprocess, sys, threading, time
 out = sys.argv[1]
 p = subprocess.Popen(['journalctl', '-b', '-f', '-n', 'all', '-o', 'short-precise', '--no-pager'],

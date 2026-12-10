@@ -49,3 +49,29 @@ class AiService:
             raise AiError('timeout','AI request timed out; retry shortly',504) from None
         result = await asyncio.to_thread(self.store.finish,generation,result)
         return {'id':ident, 'revision':config['revision'], 'text':result}
+
+    async def complete_agent(self, messages, *, tools=None, max_tokens=2048, timeout=35):
+        """Run an agent completion using the active saved AI connection with secret redaction."""
+        view = await self.view()
+        ident = view.get('current_id')
+        if not ident:
+            raise AiError('incomplete', 'Select an active AI connection in Settings -> AI Chat first')
+        current = next((c for c in view.get('connections', []) if c.get('id') == ident), None)
+        if not current:
+            raise AiError('incomplete', 'Active AI connection not found')
+        config, generation = await asyncio.to_thread(self.store.private, ident, current['revision'])
+        control = RequestControl()
+        try:
+            result = await asyncio.wait_for(
+                asyncio.to_thread(self.client.complete_agent, config, messages, tools=tools, max_tokens=max_tokens, cancel=control),
+                timeout,
+            )
+        except asyncio.CancelledError:
+            control.cancel()
+            raise
+        except asyncio.TimeoutError:
+            control.cancel()
+            raise AiError('timeout', 'AI agent request timed out; retry shortly', 504) from None
+        if isinstance(result.get('text'), str) and result['text']:
+            result['text'] = await asyncio.to_thread(self.store.finish, generation, result['text'])
+        return result

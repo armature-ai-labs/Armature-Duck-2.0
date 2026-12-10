@@ -108,10 +108,13 @@ def provision(directory, name, group):
                 path = directory / basename
                 if os.path.lexists(path) and not stat.S_ISREG(path.lstat().st_mode):
                     raise ValueError("Existing certificate path must be a regular file")
-            if (directory / "ca.crt").exists() or (directory / "ca.key").exists():
-                ca_key = directory / "ca.key"
-                if not ca_key.is_file() or not (directory / "ca.crt").is_file():
-                    raise ValueError("Existing CA files incomplete; restore from local backup")
+            ca_crt = directory / "ca.crt"
+            ca_key = directory / "ca.key"
+            ca_nonempty = (
+                ca_crt.is_file() and ca_key.is_file()
+                and ca_crt.stat().st_size > 0 and ca_key.stat().st_size > 0
+            )
+            if ca_nonempty:
                 info = ca_key.stat()
                 if info.st_uid != os.geteuid() or info.st_mode & 0o077:
                     raise ValueError("CA private key must be owned by root and readable only by root")
@@ -123,6 +126,11 @@ def provision(directory, name, group):
                     for basename in ("duck.key", "duck.crt"):
                         (stage / basename).replace(directory / basename)
                 return
+            if ca_crt.exists() or ca_key.exists():
+                for basename in ("ca.key", "ca.crt", "duck.crt", "duck.key"):
+                    p = directory / basename
+                    if p.exists() and p.stat().st_size == 0:
+                        p.unlink()
         with tempfile.TemporaryDirectory(dir=directory.parent) as work:
             stage = Path(work) / "tls"
             stage.mkdir(mode=0o700)

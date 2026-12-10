@@ -1,34 +1,33 @@
-"""今晚 A/B 用：每块录像数摔倒、算每分钟摔几次，最后把 chip 和 gyro 各自加总，判断差别算不算数（只读）。
+"""A/B trial analyzer: counts falls and fall rates per block, aggregates chip vs gyro totals, and tests statistical significance (read-only).
 
-用法：
-  python ab_blocks.py chip1=录像1.jsonl gyro1=录像2.jsonl chip2=... gyro2=...
-  python ab_blocks.py chip1=录像.jsonl@120-300     # 只看这份录像开头起第 120～300 秒（按 wall 墙钟算）
-标签必须以 chip 或 gyro 开头才进对比；旧录像用 old 开头，只出单块数。别的开头报错、不进对比。
-每块实际是什么模式从录像里认：imu.fusion 带 fused → chip 模式；带 chip → gyro 模式；没有 imu.fusion → 旧版。
-标签和录像里的模式对不上会报 [错误]，这块不进对比。
+Usage:
+  python ab_blocks.py chip1=rec1.jsonl gyro1=rec2.jsonl chip2=... gyro2=...
+  python ab_blocks.py chip1=rec.jsonl@120-300     # slice only 120-300 s from start of recording (wall-clock seconds)
+Only labels starting with chip or gyro enter the A/B comparison; use old* for legacy recordings (single-block stats only). Any other prefix errors and is excluded.
+Actual mode per block is detected from the recording: imu.fusion has fused -> chip mode; has chip -> gyro mode; no imu.fusion -> old.
+A label vs recording mode mismatch logs [ERROR] and excludes that block from comparison.
 
-口径：
-  直立走路帧 = policy == walk、未卸力（safety.limp 假）、未倒地（safety.fallen 假）。
-  计时只算直立走路帧里倾角 ≤30° 的（摔后躺着、斜靠、被人扶着的不算）；时间按 wall 差算，>0.1 s 的空档不计时。
-  一次摔倒 = 直立走路帧之后 safety.fallen 上升沿；离上一次倒地结束不到 3 s 的上升沿算同一次（倒地判定会来回跳）。
-            非走路状态（held / homing 等）或卸力时的上升沿单独列出，不计入。日志里写每次距上次倒地多久，卡 3 s 边界的可复核。
-  推杆摔 = 上升沿前 2 s 内推过摇杆的摔倒。
-  主指标 = 每推杆分钟摔倒 = 推杆摔 / 推摇杆分钟数（推杆时间两种模式由操作者控制得一样；站着不推杆的时间长短跟模式无关）。
-  参考   = 每直立走路分钟摔倒 = 全部摔倒 / 直立走路分钟数。两种分母结论不一致要当场说出来。
-  走路段 = 连续的直立走路帧（中间空档 <0.2 s 算连续）；段尾 1 s 内接着摔倒的算「以摔倒结束」。
-  芯片台阶 = 用本帧陀螺把上一帧重力外推，与本帧差 >5°（judge_block / glitch_rate 同口径），只数直立走路帧。
-            芯片那一路：chip 模式和旧版用 safety.gravity；gyro 模式用 imu.fusion.chip，补上和 safety.gravity 一样的
-            归一化 + 逐分量三点中值，两种模式才可比。verdict == disabled 的帧发布的已是芯片姿态，按 chip 算。
-  发布台阶 = 同样的判据用在 safety.gravity（策略实际看到的），gyro 模式下应接近 0。
-  摔前有台阶 = 摔倒前 1.5 s 内芯片那一路有台阶（没有基线：任意推杆时刻往前 1.5 s 有台阶的比例本身就有 12–47%，只作参考）。
-  机身颤（护栏）= 推着摇杆、倾角 ≤30° 的直立走路段（每段 ≥1.5 s），且段尾 2 s 内没摔，机身横滚、俯仰角速度 RMS（°/s）；
-            gyro 不高于 chip 一成。含摔前踉跄的原口径另列作参考（那个会把摔倒率再数一遍）。
-  一块里少数模式的直立走路帧 >1 s → 这块不进对比（中途改过键，要按改键时刻切块）。
-对比：两种模式各自加总，率比 = gyro / chip；p 值用精确条件二项检验（总摔倒数固定时，落在 gyro 的份额是否偏离时间占比），
-      95% 区间用 Clopper-Pearson。块数和顺序上机前定好（chip、gyro、gyro、chip…），别边看 p 值边决定加不加块。
-日志：分类、分级写到第一个录像同目录的 ab_blocks.log；报告同时追加到 ab_report.txt。
-10-15 第一版经独立审核，按审核改：old/不认识的标签不进对比、gyro 芯片路补中值、
-  倾角 ≤30° 计时、推杆分母、护栏去掉摔前段、disabled 按 chip、混模式整块不进、参数写错不崩、同一文件重复用提示。
+Definitions:
+  Upright walk frame = policy == walk, not limp (safety.limp false), not fallen (safety.fallen false).
+  Time is counted only on upright walk frames with tilt <= 30 deg (excludes lying down after fall, leaning, or being held); gaps > 0.1 s are not counted.
+  Fall event = rising edge of safety.fallen after an upright walk frame; rising edges within 3 s of the previous fall end are merged (fall verdict can bounce).
+               Rising edges outside walk (held / homing / etc.) or while limp are listed separately and excluded. Logs print gap since previous fall for boundary review.
+  Stick fall = fall whose rising edge was preceded within 2 s by non-zero stick input.
+  Primary metric = falls per stick-active minute = stick_falls / stick_minutes (operator controls stick-active duration equally across modes; idle standing time is mode-independent).
+  Reference = falls per upright walk minute = total_falls / upright_walk_minutes. Any discrepancy between denominators is flagged explicitly.
+  Walk segment = contiguous upright walk frames (gaps < 0.2 s bridged); segments with a fall within 1 s after segment end count as "ended in fall".
+  Chip step = extrapolating previous frame's gravity using current gyro gives > 5 deg error (same rule as judge_block / glitch_rate), counted on upright walk frames only.
+              Chip path: safety.gravity in chip/old modes; imu.fusion.chip in gyro mode with the same normalization + 3-point per-component median filter applied for comparability. Frames with verdict == disabled already publish chip attitude and count as chip mode.
+  Published step = same rule applied to safety.gravity (what policy actually sees); expected near 0 in gyro mode.
+  Pre-fall step = chip-path step within 1.5 s before a fall (no baseline: arbitrary stick instants already have 12-47% chip steps in the prior 1.5 s, so reference only).
+  Body shake (guardrail) = RMS of trunk roll/pitch angular rate (deg/s) over stick-active upright walk segments with tilt <= 30 deg (>= 1.5 s each) and no fall within 2 s after segment end;
+             gyro must not exceed chip by >10%. Original definition including pre-fall stumbles is reported separately for reference.
+  Minority-mode upright walk frames > 1 s in one block -> block excluded from comparison (mode toggled mid-recording; split by toggle time).
+Comparison: aggregates both modes; rate ratio = gyro / chip; two-sided p-value uses exact conditional binomial test (given total falls, whether gyro share departs from time share),
+            with 95% Clopper-Pearson CI. Fix block count and order (chip, gyro, gyro, chip...) before running -- do not peek at p-values to add blocks.
+Logging: categorized, leveled logs written to ab_blocks.log in the first recording's directory; report appended to ab_report.txt.
+2026-10-15 v1 updated after independent review: exclude old/unknown labels from comparison, median-filter gyro's chip path,
+  tilt <= 30 deg timing, stick-active denominator, exclude pre-fall segments from shake guardrail, treat disabled as chip, reject mixed-mode blocks, validate args cleanly, warn on overlapping file slices.
 """
 import json
 import math
@@ -36,16 +35,16 @@ import os
 import sys
 import time
 
-GAP = 0.1            # 帧间隔超过这个不计时
-SEG_GAP = 0.2        # 走路段内允许的空档
-MERGE = 3.0          # 倒地判定来回跳的合并窗口
-PRE_FALL = 1.5       # 摔前看多久
+GAP = 0.1            # do not accumulate time across frame gaps larger than this
+SEG_GAP = 0.2        # allowed gap inside a walk segment
+MERGE = 3.0          # merge window for bouncing fall verdicts
+PRE_FALL = 1.5       # lookback window before fall
 STEP_DEG = 5.0
 SHAKE_MIN = 1.5
-TILT_MAX = 30.0      # 计时/机身颤只算倾角 ≤30° 的直立走路帧（摔后躺着、被扶着的不算）
-STICK_RECENT = 2.0   # 上升沿前这么久内推过摇杆 → 算「推杆摔」
-SHAKE_SKIP = 2.0     # 机身颤只用段尾之后这么久内没摔的段
-MIX_MAX = 50         # 非多数模式的直立走路帧超过这么多（1 s）→ 这块报错
+TILT_MAX = 30.0      # timing/shake only counts upright walk frames with tilt <= 30 deg (excludes lying/supported)
+STICK_RECENT = 2.0   # stick input within this window before rising edge -> stick fall
+SHAKE_SKIP = 2.0     # shake guardrail excludes segments with a fall within this window after segment end
+MIX_MAX = 50         # minority-mode upright walk frames > 1 s -> reject block
 
 LOG = None
 
@@ -86,7 +85,7 @@ def frame_mode(r):
     if f.get('fused') is not None:
         return 'chip'
     if f.get('chip') is not None:
-        # disabled 时发布的已经是芯片（bno08x.rs sample()/HostImuSample.quat），按 chip 算
+        # When verdict == disabled, published attitude is already chip (bno08x.rs sample()/HostImuSample.quat); count as chip
         return 'chip' if f.get('verdict') == 'disabled' else 'gyro'
     return '?'
 
@@ -97,8 +96,8 @@ def _norm(v):
 
 
 def chip_gravs(rows, mode):
-    """芯片那一路每帧的重力。gyro 模式下 imu.fusion.chip 没过中值，这里补上和
-    safety.gravity 一样的处理（先归一化、再逐分量三点中值，断档后重新起头），两种模式才可比。"""
+    """Per-frame gravity on the chip path. In gyro mode, imu.fusion.chip is unfiltered, so apply the same
+    normalization + 3-point per-component median filter (resetting across gaps) as safety.gravity for fair comparison."""
     if mode != 'gyro':
         return [r['safety']['gravity'] for r in rows]
     raw = []
@@ -129,7 +128,7 @@ def upright(r):
 
 
 def upright_t(r):
-    """计时用：直立走路且倾角 ≤ TILT_MAX。台阶仍按 upright() 数，免得把芯片跳到 30° 以外的帧漏掉。"""
+    """For timing: upright walk with tilt <= TILT_MAX. Steps still use upright() so >30 deg chip jumps are not missed."""
     return upright(r) and tilt(r) <= TILT_MAX
 
 
@@ -151,7 +150,7 @@ def load(path, window):
                 rows.append(r)
     rows.sort(key=lambda r: r['wall'])
     if bad:
-        log('读取', 'WARN', '%s：%d 行不是 JSON，已跳过' % (path, bad))
+        log('LOAD', 'WARN', '%s: skipped %d non-JSON line(s)' % (path, bad))
     if not rows:
         return rows
     if window:
@@ -164,8 +163,8 @@ def analyze(label, path, window):
     rows = load(path, window)
     out = {'label': label, 'path': path, 'frames': len(rows)}
     if len(rows) < 2:
-        log('读取', 'ERROR', '%s：帧太少（%d）' % (label, len(rows)))
-        out['error'] = '帧太少'
+        log('LOAD', 'ERROR', '%s: too few frames (%d)' % (label, len(rows)))
+        out['error'] = 'too few frames'
         return out
     modes = {}
     for r in rows:
@@ -174,23 +173,23 @@ def analyze(label, path, window):
     mode = max(modes, key=modes.get)
     out['modes'] = modes
     out['mode'] = mode
-    # 标签只认 chip/gyro/old 开头；只有 chip/gyro 开头的才进对比（见 main）
+    # Only chip/gyro/old prefixes are recognized; only chip/gyro enter comparison (see main)
     want = next((m for m in ('chip', 'gyro', 'old') if label.startswith(m)), None)
     out['want'] = want
     if want is None:
-        log('参数', 'ERROR', '%s：标签要以 chip / gyro / old 开头，这块不进对比' % label)
-        out['error'] = '标签不认识'
+        log('ARGS', 'ERROR', '%s: label must start with chip / gyro / old; excluded from comparison' % label)
+        out['error'] = 'unknown label'
     if len(modes) > 1:
-        log('分段', 'WARN', '%s：一块里有多种模式 %s（中途改过键？），按多数 %s 算' % (label, modes, mode))
-        # 少数模式在直立走路里超过 1 s → 不进对比，免得混块
+        log('BLOCK', 'WARN', '%s: mixed modes in block %s (toggled mid-run?), using majority %s' % (label, modes, mode))
+        # Minority mode > 1 s in upright walk -> exclude to prevent mixed blocks
         minority_up = sum(1 for r in rows if upright(r) and frame_mode(r) != mode)
         if minority_up > MIX_MAX:
-            log('分段', 'ERROR', '%s：非 %s 模式的直立走路帧 %d 帧（>%d），这块不进对比；请按改键时刻切块' % (
-                label, mode, minority_up, MIX_MAX))
-            out['error'] = '混了别的模式（%d 帧直立走路）' % minority_up
+            log('BLOCK', 'ERROR', '%s: %d upright walk frames not in %s mode (>%d), excluded; split at mode toggle' % (
+                label, minority_up, mode, MIX_MAX))
+            out['error'] = 'mixed mode (%d upright walk frames)' % minority_up
     if want in ('chip', 'gyro') and mode != want:
-        log('分段', 'ERROR', '%s：标签是 %s，录像里是 %s，这块不进对比' % (label, want, mode))
-        out['error'] = '模式对不上（录像里是 %s）' % mode
+        log('BLOCK', 'ERROR', '%s: label is %s but recording is %s; excluded from comparison' % (label, want, mode))
+        out['error'] = 'mode mismatch (recording is %s)' % mode
     verdicts = {}
     for r in rows:
         f = fusion(r)
@@ -225,12 +224,12 @@ def analyze(label, path, window):
         if g0 and g1 and step(g0, g1, w, dt) > STEP_DEG:
             chip_steps.append(c['wall'])
     if gaps:
-        log('读取', 'WARN', '%s：%d 处帧间隔 >%.1f s（录像断过），这些空档不计时' % (label, gaps, GAP))
+        log('LOAD', 'WARN', '%s: %d frame gap(s) >%.1f s (recording drop); excluded from timing' % (label, gaps, GAP))
     if t_tilted:
-        log('统计', 'INFO', '%s：直立走路状态但倾角 >%.0f° 的 %.1f s 不计时（摔后躺着/被扶着）' % (label, TILT_MAX, t_tilted))
+        log('STATS', 'INFO', '%s: %.1f s in upright walk with tilt >%.0f deg excluded from timing (fallen/supported)' % (label, t_tilted, TILT_MAX))
     out.update(t_up=t_up, t_stick=t_stick, t_tilted=t_tilted, chip_steps=len(chip_steps), pub_steps=len(pub_steps))
 
-    # 倒地事件：先找 fallen 的连续段，再合并来回跳的
+    # Fall events: find contiguous fallen runs, then merge bounces
     runs, cur = [], None
     for i, r in enumerate(rows):
         f = bool(r['safety'].get('fallen'))
@@ -256,7 +255,7 @@ def analyze(label, path, window):
             ft = rows[a]['wall']
             falls.append(ft)
             since[ft] = gap_prev
-            # 上升沿前 STICK_RECENT 秒内推过摇杆 → 推杆摔（分母用推摇杆时间）
+            # Stick active within STICK_RECENT s before rising edge -> stick fall
             j = a - 1
             while j >= 0 and ft - rows[j]['wall'] <= STICK_RECENT:
                 if stick(rows[j]):
@@ -267,12 +266,12 @@ def analyze(label, path, window):
             other.append((rows[a]['wall'], rows[a]['policy'], rows[a]['safety']['limp']))
     w0 = rows[0]['wall']
     for wt, pol, limp in other:
-        log('摔倒', 'INFO', '%s：%.1f s 处倒地判定，状态 %s 卸力 %s，不计入' % (label, wt - w0, pol, limp))
+        log('FALL', 'INFO', '%s: fall verdict at %.1f s while policy=%s limp=%s; excluded' % (label, wt - w0, pol, limp))
     out['falls'] = len(falls)
     out['falls_stick'] = len(falls_stick)
     out['other_falls'] = len(other)
 
-    # 走路段
+    # Walk segments
     segs, cur = [], None
     for p, c in zip(rows, rows[1:]):
         if upright(c) and c['wall'] - p['wall'] <= SEG_GAP and (upright(p) or cur is None):
@@ -293,7 +292,7 @@ def analyze(label, path, window):
     out['segs_fall'] = sum(1 for _, h in ended if h)
     fall_durs = sorted(d for d, h in ended if h)
     out['median_to_fall'] = fall_durs[len(fall_durs) // 2] if fall_durs else None
-    # 块里第一次摔倒前累计直立走路了多久
+    # Cumulative upright walk time before first fall in block
     acc, first = 0.0, None
     if falls:
         for p, c in zip(rows, rows[1:]):
@@ -307,13 +306,13 @@ def analyze(label, path, window):
     out['pre_step'] = sum(1 for ft in falls if any(ft - PRE_FALL <= st < ft for st in chip_steps))
     for ft in falls:
         pre = [st for st in chip_steps if ft - PRE_FALL <= st < ft]
-        log('摔倒', 'INFO', '%s：%.1f s 摔倒（%s；距上次倒地结束 %s），摔前 %.1f s 内芯片台阶 %d 次' % (
-            label, ft - w0, '推杆' if ft in falls_stick else '没推杆',
-            '—' if since[ft] is None else '%.1f s' % since[ft], PRE_FALL, len(pre)))
+        log('FALL', 'INFO', '%s: fall at %.1f s (%s; %s since prev fall end), %d chip steps in prior %.1f s' % (
+            label, ft - w0, 'stick' if ft in falls_stick else 'no_stick',
+            '--' if since[ft] is None else '%.1f s' % since[ft], len(pre), PRE_FALL))
 
-    # 机身颤
-    # 护栏只用「段尾之后 SHAKE_SKIP 秒内没摔」的推杆段（倾角 ≤ TILT_MAX）：原版把摔前踉跄算进去，
-    # 护栏量的其实是摔倒本身。原版口径另存 *_all 供参考。
+    # Body shake
+    # Guardrail uses only stick-active segments (tilt <= TILT_MAX) with no fall within SHAKE_SKIP s after segment end;
+    # the original definition included pre-fall stumbles, effectively double-counting fall rate. Original metric kept in *_all.
     def shake_segs(ok):
         ss, cur = [], []
         for r in rows:
@@ -336,7 +335,7 @@ def analyze(label, path, window):
             out['roll_rms' + key] = math.degrees(math.sqrt(sum(r['imu']['gyro'][0] ** 2 for r in fr) / len(fr)))
             out['pitch_rms' + key] = math.degrees(math.sqrt(sum(r['imu']['gyro'][1] ** 2 for r in fr) / len(fr)))
             out['shake_s' + key] = len(fr) / 50
-    log('统计', 'INFO', '%s：%s' % (label, {k: v for k, v in out.items() if k not in ('path',)}))
+    log('STATS', 'INFO', '%s: %s' % (label, {k: v for k, v in out.items() if k not in ('path',)}))
     return out
 
 
@@ -366,7 +365,7 @@ def clopper_pearson(k, n, alpha=0.05):
     return lower, upper
 
 
-def fmt(v, f='%.1f', none='—'):
+def fmt(v, f='%.1f', none='--'):
     return none if v is None else f % v
 
 
@@ -379,7 +378,7 @@ def main():
     specs = []
     for a in args:
         if '=' not in a:
-            print('参数要写成 标签=文件[@起-止]：%s' % a, file=sys.stderr)
+            print('Arg must be label=file[@start-end]: %s' % a, file=sys.stderr)
             sys.exit(2)
         label, rest = a.split('=', 1)
         window = None
@@ -388,23 +387,23 @@ def main():
             try:
                 lo, hi = (float(v) for v in w.split('-'))
             except ValueError:
-                print('%s：时间窗要写成 @起-止（秒，例如 @120-300）：@%s' % (label, w), file=sys.stderr)
+                print('%s: window must be @start-end (sec, e.g. @120-300): @%s' % (label, w), file=sys.stderr)
                 sys.exit(2)
             if hi <= lo:
-                print('%s：时间窗结束要大于开始：@%s' % (label, w), file=sys.stderr)
+                print('%s: window end must exceed start: @%s' % (label, w), file=sys.stderr)
                 sys.exit(2)
             window = (lo, hi)
         specs.append((label, rest, window))
     missing = [(label, rest) for label, rest, _ in specs if not os.path.isfile(rest)]
     if missing:
         for label, rest in missing:
-            print('%s：文件不存在 %s' % (label, rest), file=sys.stderr)
+            print('%s: file not found %s' % (label, rest), file=sys.stderr)
         sys.exit(1)
     outdir = os.path.dirname(os.path.abspath(specs[0][1]))
     LOG = open(os.path.join(outdir, 'ab_blocks.log'), 'a', encoding='utf-8')
-    log('开始', 'INFO', ' '.join(args))
+    log('START', 'INFO', ' '.join(args))
     blocks = [analyze(label, rest, window) for label, rest, window in specs]
-    # 同一份录像的重叠时间段进了对比两次 → 摔倒会被数两次；只在两块都进对比时报，写进报告
+    # Overlapping slices of the same file entering comparison twice -> falls double-counted; warn only when both enter comparison
     overlap = []
     compared = lambda b: 'error' not in b and b.get('want') in ('chip', 'gyro') and b['mode'] in ('chip', 'gyro')
     for i in range(len(specs)):
@@ -416,39 +415,39 @@ def main():
             a0, a1 = specs[i][2] or (0, float('inf'))
             b0, b1 = specs[j][2] or (0, float('inf'))
             if a0 < b1 and b0 < a1:
-                msg = '%s 和 %s 用了同一份录像的重叠时间段，摔倒会被数两次' % (specs[j][0], specs[i][0])
-                log('参数', 'WARN', msg)
+                msg = '%s and %s use overlapping ranges of the same recording; falls will be double-counted' % (specs[j][0], specs[i][0])
+                log('ARGS', 'WARN', msg)
                 overlap.append(msg)
 
     lines = []
-    lines.append('== A/B 报告 %s ==' % time.strftime('%Y-%m-%d %H:%M:%S'))
+    lines.append('== A/B Report %s ==' % time.strftime('%Y-%m-%d %H:%M:%S'))
     for msg in overlap:
-        lines.append('[警告] ' + msg)
+        lines.append('[WARN] ' + msg)
     hdr = ('%-8s %-5s %7s %7s %4s %7s %5s %9s %9s %8s %8s %11s %11s' %
-           ('块', '模式', '直立走', '推摇杆', '摔', '每直立分', '段', '以摔结束', '摔前中位', '首摔前', '芯片台阶', '摔前有台阶', '颤 横滚/俯仰'))
+           ('Block', 'Mode', 'Upright', 'Stick', 'Fall', 'Fall/m', 'Segs', 'EndFall', 'Med2Fall', '1stFall', 'ChipStp', 'PreFallStp', 'Shake R/P'))
     lines.append(hdr)
     for b in blocks:
         if 'error' in b and b.get('frames', 0) < 2:
-            lines.append('%-8s 出错：%s' % (b['label'], b['error']))
+            lines.append('%-8s ERROR: %s' % (b['label'], b['error']))
             continue
         rate = b['falls'] / (b['t_up'] / 60) if b['t_up'] > 0 else None
         lines.append('%-8s %-5s %6.0fs %6.0fs %4d %7s %5d %9s %8ss %7ss %8d %11s %11s%s' % (
             b['label'], b['mode'], b['t_up'], b['t_stick'], b['falls'], fmt(rate, '%.2f'), b['segs'],
             '%d/%d' % (b['segs_fall'], b['segs']), fmt(b['median_to_fall']), fmt(b['first_fall']),
             b['chip_steps'], '%d/%d' % (b['pre_step'], b['falls']),
-            ('%.0f/%.0f' % (b['roll_rms'], b['pitch_rms'])) if 'roll_rms' in b else '—',
-            ('  ← ' + b['error']) if 'error' in b else ''))
+            ('%.0f/%.0f' % (b['roll_rms'], b['pitch_rms'])) if 'roll_rms' in b else '--',
+            ('  <- ' + b['error']) if 'error' in b else ''))
         rate_s = b['falls_stick'] / (b['t_stick'] / 60) if b['t_stick'] > 0 else None
-        lines.append('%-8s       推杆摔 %d 次 / 推摇杆 %.0f s → 每推杆分钟 %s；倾角>%.0f° 不计时 %.0f s' % (
+        lines.append('%-8s       stick falls %d / stick %.0f s -> %s/min; tilt>%.0f deg excluded %.0f s' % (
             '', b['falls_stick'], b['t_stick'], fmt(rate_s, '%.2f'), TILT_MAX, b['t_tilted']))
         if b['mode'] == 'gyro':
-            lines.append('%-8s       发布台阶（策略看到的）%d 次；直立走路判定 %s' % ('', b['pub_steps'], b['verdicts_up']))
+            lines.append('%-8s       published steps (policy-seen) %d; upright walk verdicts %s' % ('', b['pub_steps'], b['verdicts_up']))
         if b['other_falls']:
-            lines.append('%-8s       另有 %d 次倒地判定不在走路状态，不计入（明细见 ab_blocks.log）' % ('', b['other_falls']))
+            lines.append('%-8s       %d non-walk fall verdict(s) excluded (details in ab_blocks.log)' % ('', b['other_falls']))
 
     tot = {}
     for b in blocks:
-        # old 开头（或不认识的标签）不进对比，哪怕录像里是 chip/gyro
+        # old* or unrecognized labels are excluded from comparison even if recording is chip/gyro
         if 'error' in b or b.get('want') not in ('chip', 'gyro') or b['mode'] not in ('chip', 'gyro'):
             continue
         t = tot.setdefault(b['mode'], {'falls': 0, 't': 0.0, 'falls_s': 0, 't_s': 0.0, 'n': 0,
@@ -467,18 +466,18 @@ def main():
     lines.append('')
     if 'chip' in tot and 'gyro' in tot and tot['chip']['t'] > 0 and tot['gyro']['t'] > 0:
         c, g = tot['chip'], tot['gyro']
-        # 两种分母各出一遍：直立走路（含站着不推杆）和推摇杆；两者结论不一致要当场说出来
-        for name, kf, kt in (('主指标·推摇杆', 'falls_s', 't_s'), ('参考·直立走路', 'falls', 't')):
+        # Report both denominators: stick-active and upright-walk (includes idle standing); discrepancies are visible immediately
+        for name, kf, kt in (('Primary: stick-active', 'falls_s', 't_s'), ('Reference: upright-walk', 'falls', 't')):
             if c[kt] <= 0 or g[kt] <= 0:
-                lines.append('[%s] 有一边时间为 0，不出对比。' % name)
+                lines.append('[%s] zero duration on one side; skipping comparison.' % name)
                 continue
             rc, rg = c[kf] / (c[kt] / 60), g[kf] / (g[kt] / 60)
-            lines.append('[%s] chip %d 块 %.0f s 摔 %d 次 每分钟 %.2f；gyro %d 块 %.0f s 摔 %d 次 每分钟 %.2f' % (
+            lines.append('[%s] chip %d blk %.0f s %d falls (%.2f/min); gyro %d blk %.0f s %d falls (%.2f/min)' % (
                 name, c['n'], c[kt], c[kf], rc, g['n'], g[kt], g[kf], rg))
             n = c[kf] + g[kf]
             share = g[kt] / (g[kt] + c[kt])
             if n == 0:
-                lines.append('[%s] 两边都没摔，比不出摔倒率。' % name)
+                lines.append('[%s] zero falls on both sides; cannot compare fall rate.' % name)
                 continue
             p = binom_p_two_sided(g[kf], n, share)
             lo, hi = clopper_pearson(g[kf], n)
@@ -486,29 +485,29 @@ def main():
             rr_lo = lo / (1 - lo) * odds if lo < 1 else float('inf')
             rr_hi = hi / (1 - hi) * odds if hi < 1 else float('inf')
             rr = (rg / rc) if rc > 0 else float('inf')
-            verdict = ('gyro 摔得明显少' if rr < 1 else 'gyro 摔得明显多：停 gyro，查原因') if p < 0.05 else '差别还不够大，不能下结论'
-            lines.append('[%s] 率比 gyro/chip = %s，95%% 区间 %.2f～%s，p = %.3f → %s' % (
-                name, fmt(rr, '%.2f', '∞'), rr_lo, '∞' if math.isinf(rr_hi) else '%.2f' % rr_hi, p, verdict))
+            verdict = ('gyro fell significantly less' if rr < 1 else 'gyro fell significantly more: stop gyro and investigate') if p < 0.05 else 'difference not statistically significant'
+            lines.append('[%s] rate ratio gyro/chip = %s, 95%% CI %.2f..%s, p = %.3f -> %s' % (
+                name, fmt(rr, '%.2f', 'inf'), rr_lo, 'inf' if math.isinf(rr_hi) else '%.2f' % rr_hi, p, verdict))
         if c['shake_s'] > 0 and g['shake_s'] > 0:
             cr, cp = math.sqrt(c['roll2'] / c['shake_s']), math.sqrt(c['pitch2'] / c['shake_s'])
             gr, gp = math.sqrt(g['roll2'] / g['shake_s']), math.sqrt(g['pitch2'] / g['shake_s'])
             ok = gr <= cr * 1.1 and gp <= cp * 1.1
-            lines.append('机身颤（°/s RMS，没摔的推杆段）chip %.0f/%.0f（%.0f s），gyro %.0f/%.0f（%.0f s）→ 护栏%s%s' % (
-                cr, cp, c['shake_s'], gr, gp, g['shake_s'], '没超' if ok else '超了（gyro 比 chip 高一成以上）',
-                '；有一边不到 20 s，只作参考' if min(c['shake_s'], g['shake_s']) < 20 else ''))
+            lines.append('Body shake (deg/s RMS, non-fall stick segments): chip %.0f/%.0f (%.0f s), gyro %.0f/%.0f (%.0f s) -> guardrail %s%s' % (
+                cr, cp, c['shake_s'], gr, gp, g['shake_s'], 'PASS' if ok else 'EXCEEDED (gyro >10% higher than chip)',
+                '; <20 s on one side, reference only' if min(c['shake_s'], g['shake_s']) < 20 else ''))
         else:
-            lines.append('机身颤：有一边没有「没摔的推杆段」（≥%.1f s），护栏判不了。' % SHAKE_MIN)
+            lines.append('Body shake: missing non-fall stick segments (>=%.1f s) on one side; cannot evaluate guardrail.' % SHAKE_MIN)
         if c['shake_s_all'] > 0 and g['shake_s_all'] > 0:
-            lines.append('    参考（原口径，含摔前踉跄）chip %.0f/%.0f，gyro %.0f/%.0f' % (
+            lines.append('    Reference (original, incl. pre-fall stumbles): chip %.0f/%.0f, gyro %.0f/%.0f' % (
                 math.sqrt(c['roll2_all'] / c['shake_s_all']), math.sqrt(c['pitch2_all'] / c['shake_s_all']),
                 math.sqrt(g['roll2_all'] / g['shake_s_all']), math.sqrt(g['pitch2_all'] / g['shake_s_all'])))
     else:
-        lines.append('还没有 chip 和 gyro 两种块，不出对比。')
+        lines.append('Both chip and gyro blocks are required for comparison.')
     report = '\n'.join(lines)
     print(report)
     with open(os.path.join(outdir, 'ab_report.txt'), 'a', encoding='utf-8') as fh:
         fh.write(report + '\n\n')
-    log('结束', 'INFO', '报告已追加到 %s' % os.path.join(outdir, 'ab_report.txt'))
+    log('END', 'INFO', 'Report appended to %s' % os.path.join(outdir, 'ab_report.txt'))
 
 
 if __name__ == '__main__':

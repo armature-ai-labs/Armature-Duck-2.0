@@ -2119,6 +2119,8 @@ class ConfigdPort:
         self.addr = addr
 
     def call(self, method, params=None, timeout=3.0):
+        if self.addr in ("none", "", None):
+            raise Unreachable("configd disabled in host/bench mode")
         return rpc_call(self.addr, method, params, timeout)
 
 
@@ -2131,6 +2133,8 @@ class RobotPort:
         self._lk = threading.Lock()
 
     def call(self, method, params=None, timeout=3.0):
+        if self.addr in ("none", "", None):
+            raise Unreachable("robotd disabled in host/bench mode")
         return rpc_call(self.addr, method, params, timeout)
 
     def notify(self, method, params):

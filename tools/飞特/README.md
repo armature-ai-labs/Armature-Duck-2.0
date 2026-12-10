@@ -1,36 +1,36 @@
-# 飞特舵机调试软件
+# Feetech Servo Debugging Software
 
-配 ID、改参数、拉滑杆看舵机转。这里保留 Windows 调试软件和旧驱动副本，另提供官方驱动、串口助手及最新资料入口。
+Configure IDs, adjust parameters, and drag sliders to test servos. This directory preserves the Windows debugging software and a legacy driver copy, alongside links to official drivers, a serial helper, and the latest documentation.
 
-| 文件 | 干什么 | 版本 | 大小 |
+| File | Purpose | Version | Size |
 |---|---|---|---|
-| [FD1.9.8.5(250729).7z](FD1.9.8.5%28250729%29.7z) | **FD 调试软件**。配 ID、开过流过压保护、拉滑杆测舵机 | 1.9.8.5（2025-07-29），中英文可切换 | 167 KB |
-| [CH340_URT.rar](CH340_URT.rar) | **旧版 CH340 驱动副本**。适用于对应转接芯片；URT-2 的 CH343 驱动见下方官方入口 | — | 224 KB |
+| [FD1.9.8.5(250729).7z](FD1.9.8.5%28250729%29.7z) | **FD debugging software**. Set IDs, enable overcurrent/overvoltage protection, test servos with sliders | 1.9.8.5 (2025-07-29), switchable CN/EN UI | 167 KB |
+| [CH340_URT.rar](CH340_URT.rar) | **Legacy CH340 driver archive**. For matching USB-to-serial chips; see official link below for URT-2 CH343 drivers | -- | 224 KB |
 
-## 装法
+## Setup
 
 ```
-1  插 URT-2 → 设备管理器「端口」里出现 USB-Enhanced-SERIAL CH343 (COMx)，记下号
-   没出现先核对转接芯片型号，再从下面的官方入口选对应驱动
-2  解压 FD1.9.8.5(250729).7z → 直接运行，不用安装
-3  FD 里选那个 COM 口 → 波特率 1000000 → 点「打开」→ 点「搜索」
+1  Plug in URT-2 -> "USB-Enhanced-SERIAL CH343 (COMx)" appears under Ports in Device Manager; note the COM port number
+   If it does not appear, check the adapter chip model first and pick the matching driver from the official links below
+2  Extract FD1.9.8.5(250729).7z -> run directly, no installation required
+3  In FD, select that COM port -> Baud rate 1000000 -> click "Open" -> click "Search"
 ```
 
-搜到舵机就通了。**怎么飞线、怎么供电、配 ID、改哪些参数、ID 对照表** —— 全在 [调试记录 · 舵机配置](../../调试记录.md#舵机配置--拿到货一步一步做)，一步一步。
+Once servos are found, communication is working. For **wiring, power supply, ID assignment, parameter changes, and the ID mapping table**, follow [Debug Log - Servo Setup](../../%E8%B0%83%E8%AF%95%E8%AE%B0%E5%BD%95.md#%E8%88%B5%E6%9C%BA%E9%85%8D%E7%BD%AE--%E6%8B%BF%E5%88%B0%E8%B4%A7%E4%B8%80%E6%AD%A5%E4%B8%80%E6%AD%A5%E5%81%9A) step by step.
 
-## 驱动与串口助手
+## Drivers and Serial Helper
 
-| 官方入口 | 用途 |
+| Official Link | Purpose |
 |---|---|
-| [CH343SER.ZIP](https://gitee.com/ftservo/fddebug/blob/master/CH343SER.ZIP) | URT-2 等 CH343 转接板；系统已自动识别时无需另装 |
-| [CH341SER.ZIP](https://gitee.com/ftservo/fddebug/blob/master/CH341SER.ZIP) | 对应 CH340 / CH341 芯片的转接板 |
-| [UartAssist.zip](https://gitee.com/ftservo/fddebug/blob/master/UartAssist.zip) | 通用串口收发助手，按设备协议收发文本或十六进制数据 |
+| [CH343SER.ZIP](https://gitee.com/ftservo/fddebug/blob/master/CH343SER.ZIP) | CH343 adapters such as URT-2; no separate install needed if the OS already recognizes it |
+| [CH341SER.ZIP](https://gitee.com/ftservo/fddebug/blob/master/CH341SER.ZIP) | Adapters using CH340 / CH341 chips |
+| [UartAssist.zip](https://gitee.com/ftservo/fddebug/blob/master/UartAssist.zip) | General-purpose serial terminal for sending/receiving text or hex frames per device protocol |
 
-2026-10-25 核对官方仓库，FD 1.9.8.5 仍列为稳定版本。后续版本以[飞特官方仓库](https://gitee.com/ftservo/fddebug)为准；协议、内存表和 SDK 见[飞特资料索引](../../docs/飞特资料/README.md)。
+Verified against the official repo on 2026-10-25: FD 1.9.8.5 remains listed as the stable release. Check the [official Feetech repository](https://gitee.com/ftservo/fddebug) for newer versions; see the [Feetech Reference Index](../../docs/%E9%A3%9E%E7%89%B9%E8%B5%84%E6%96%99/README.md) for protocols, register maps, and SDKs.
 
-## 来源与校验
+## Source and Verification
 
-从飞特官方 Gitee 仓库 [gitee.com/ftservo/fddebug](https://gitee.com/ftservo/fddebug) master 分支原样复制（2026-09-11），**MIT 许可**（`LICENSE` 同目录）。
+Copied verbatim from the `master` branch of Feetech's official Gitee repository [gitee.com/ftservo/fddebug](https://gitee.com/ftservo/fddebug) (2026-09-11), under the **MIT License** (`LICENSE` in this directory).
 
 ```
 sha256
@@ -38,11 +38,11 @@ FD1.9.8.5(250729).7z   33b92ac03ff048238bb6455a96aec98e97f6c87a97903ac197406f6d9
 CH340_URT.rar          546aaf96a54647f7a3ddd7e21389d64be2d198926c6058d8b19ee90e9eea4e17
 ```
 
-怀疑文件坏了就 `sha256sum` 一下对这两行。
+If you suspect file corruption, run `sha256sum` and compare against these two hashes.
 
-**为什么放进仓库**：Gitee 有时要登录才能下、有时改目录结构，clone 下来的人不该再去找。MIT 允许原样分发。
-**要更新**：去上面那个仓库拿新版，换文件、改这里的版本号和哈希、改 [NOTICE](../../NOTICE.md) 里的版本。
+**Why this is vendored in the repo**: Gitee sometimes requires login to download or changes directory layouts; people who clone this repository shouldn't have to hunt for it. MIT allows verbatim redistribution.
+**To update**: grab the newer version from the repo above, replace the archive, and update the version/hashes here as well as the version in [NOTICE](../../NOTICE.md).
 
-## 网页调试台
+## Web Servo Console
 
-FD 只能在 Windows 上跑。装到板子上或者想看 3D 模型跟着动，用 [`../servo-web/`](../servo-web/)：`python server.py --port COM5`，浏览器打开就能拖，还能一键导出 0–90 全部寄存器。
+FD only runs on Windows. Once mounted on the board or when you want to watch the 3D model move with live feedback, use [`../servo-web/`](../servo-web/): run `python server.py --port COM5`, open in a browser to drag sliders, and export all registers 0-90 in one click.
