@@ -7,7 +7,7 @@ Read this file first when resuming **Armature Duck 2.0** (`Armature-Duck-2.0`) o
    ```bash
    python3 scripts/bootstrap.py
    ```
-   This verifies Python `>= 3.10` (`3.12` via `uv` if needed), creates `.venv`, generates a local `.mcp.json` (gitignored) wired to `tools/studio_mcp.py`, and verifies the CJK/test gates. Pass `--install-antigravity` to merge `armature-studio` into `~/.gemini/antigravity/mcp_config.json`.
+   This verifies Python `>= 3.10` (`3.12` via `uv` if needed), creates `.venv`, generates a local `.mcp.json` (gitignored) wired to `tools/studio_mcp.py`, and verifies the CJK/test gates. Pass `--install-antigravity` to merge `armature-studio` into `~/.gemini/config/mcp_config.json`.
 2. Studio pure-Python runtime dependencies (`starlette`, `uvicorn`, `pyserial`, `anyio`, `click`, `wsproto`, `h11`, `idna`, `sniffio`, `typing_extensions`) are vendored under `software/studio/deps/` — no PyPI network install is needed (`python3.12 -I software/studio/run.py`).
 
 ## 2. Canonical Hardware & Bus Layout (`Microduck` Profile)

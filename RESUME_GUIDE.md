@@ -19,7 +19,7 @@ python3 scripts/bootstrap.py --verify
 ```
 What this does automatically:
 - Finds or provisions Python `>= 3.10` (`3.12` via `uv`) and creates `.venv` wired to the vendored runtime packages in `software/studio/deps/` (no PyPI install required).
-- Generates a local gitignored `.mcp.json` connecting `tools/studio_mcp.py` to `http://duck-c4ef.local:8000` (pass `--install-antigravity` to also register `armature-studio` in `~/.gemini/antigravity/mcp_config.json`).
+- Generates a local gitignored `.mcp.json` connecting `tools/studio_mcp.py` to `http://duck-c4ef.local:8000` (pass `--install-antigravity` to also register `armature-studio` in `~/.gemini/config/mcp_config.json`).
 - Runs `run_cjk_check.py`, `test_no_cjk.py`, `run.py --selfcheck`, `node --check web/*.js`, and core Studio tests.
 
 Read [AGENTS.md](AGENTS.md) and [HANDOFF.md](HANDOFF.md) when handing the cloned workspace to any AI coding assistant.

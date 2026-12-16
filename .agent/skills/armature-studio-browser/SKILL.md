@@ -9,7 +9,7 @@ Use this skill whenever an AI agent or automated harness interacts with **Armatu
 
 ## 0. Workstation MCP & Bootstrap (`Pull & Resume Anywhere`)
 - On a freshly cloned workstation, run `python3 scripts/bootstrap.py` first to verify Python `>= 3.10`, create `.venv`, and generate `.mcp.json` pointing Antigravity/Cursor/Claude Code to `tools/studio_mcp.py`.
-- Read [AGENTS.md](../../AGENTS.md) and [HANDOFF.md](../../HANDOFF.md) for the canonical Feetech ID map (`10-14` Right Leg, `20-24` Left Leg, `30-34` Neck/Head, `200` Bus IMU).
+- Read [AGENTS.md](../../../AGENTS.md) and [HANDOFF.md](../../../HANDOFF.md) for the canonical Feetech ID map (`10-14` Right Leg, `20-24` Left Leg, `30-34` Neck/Head, `200` Bus IMU).
 
 ## 1. Discovery & Native Agent Orchestrator Endpoints
 - `GET /.well-known/armature-dom.json`: Returns active `RobotProfile` (`microduck`, `generic-feetech`, or custom), routes, and MCP/A2A endpoints.
