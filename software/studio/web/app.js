@@ -25,7 +25,8 @@ import { ModelsPage } from './models.js';
 import { ActionsPage } from './actions.js';
 import { FlasherPage } from './flash.js';
 import { EvalMapPage } from './eval-map.js';
-import { AgentPage } from './agent-drawer.js';
+import { AgentPage, AgentCoPilotDrawer } from './agent-drawer.js';
+import { PipelineRail } from './pipeline-rail.js';
 import { installAgentBridge, copyErrorReport } from './agent-bridge.js';
 import { installSemanticDom } from './semantic-dom.js';
 import { CameraPage, TofPage, SensorBandCells } from './sensors.js';
@@ -223,23 +224,23 @@ function EStop({ st, live, open }) {
   const fallback = st?.mode === 'commissioning' ? 'Power off only' : 'Use gamepad − or power off';
   if (!open) {
     return html`<span class="estop-wrap">${note(fallback)}
-      <button class="estop unavailable" disabled>E-Stop · Offline</button></span>`;
+      <button class="estop unavailable" data-armature-id="topbar.estop" disabled>E-Stop · Offline</button></span>`;
   }
   if (st?.servo_orphan) {
     return html`<span class="estop-wrap">${note(err || 'Servos may still hold torque')}
-      <button class="estop unavailable" onClick=${(e) => { e.currentTarget.blur(); location.hash = '#/servos'; }}
+      <button class="estop unavailable" data-armature-id="topbar.estop" onClick=${(e) => { e.currentTarget.blur(); location.hash = '#/servos'; }}
         title="Previous servo session left open without takeover: open Servos to take over the bus before relaxing">E-Stop · Take Over Servos</button></span>`;
   }
   if (es.state === 'unavailable') {
     return html`<span class="estop-wrap">${note(err || es.why || fallback)}
-      <button class="estop unavailable" onClick=${click}>E-Stop · Unverified</button></span>`;
+      <button class="estop unavailable" data-armature-id="topbar.estop" onClick=${click}>E-Stop · Unverified</button></span>`;
   }
   if (live && es.state === 'confirmed') {
     return html`<span class="estop-wrap">${note(err)}
-      <button class="estop done" onClick=${click} title=${es.why}>Relaxed ✓</button></span>`;
+      <button class="estop done" data-armature-id="topbar.estop" onClick=${click} title=${es.why}>Relaxed ✓</button></span>`;
   }
   return html`<span class="estop-wrap">${note(err || (!live ? 'Status stale — still active' : ''))}
-    <button class="estop" onClick=${click} title="Disable torque on all 15 servos. Support the robot before pressing.">
+    <button class="estop" data-armature-id="topbar.estop" onClick=${click} title="Disable torque on all 15 servos. Support the robot before pressing.">
       ${es.state === 'pending' ? 'Relaxing…' : 'E-Stop'}<span class="kbd">Space</span></button></span>`;
 }
 
@@ -261,7 +262,7 @@ function TopBar({ duck, st, live, age, open, hideEStop, imu }) {
       <span class="dot" style=${{ background: duck?.color || 'var(--accent)' }}></span>
       <span class="name" title=${addrTitle}>${duck?.label || 'Microduck'}</span>
       ${st?.servo_session ? html`<span class="sv-badge">Servo Tuning</span>` : null}
-      <span class="meta num">${live ? '' : `${Math.round(age / 1000)}s ago · `}${modeText}${typeof pct === 'number' ? ` · ${Math.round(pct)}%` : ''}</span>
+      <span class="meta num" data-armature-id="topbar.mode" data-armature-role="telemetry" data-armature-value=${modeText || 'Connecting'}>${live ? '' : `${Math.round(age / 1000)}s ago · `}${modeText}${typeof pct === 'number' ? ` · ${Math.round(pct)}%` : ''}</span>
     </div>
     <span class=${hideEStop ? 'estop-hidden' : ''}><${EStop} st=${st} live=${live} open=${open} /></span>
   </header>`;
@@ -385,7 +386,7 @@ function Stage({ st, live, age, name }) {
 
   const c = stageCopy(st, live, name, age);
   const jointsOld = st?.joints_age_ms == null || st.joints_age_ms > 1000;
-  return html`<section class="stage stage-ov" aria-label="Robot status">
+  return html`<section class="stage stage-ov" aria-label="Robot status" data-armature-id="overview.stage" data-armature-role="telemetry" data-armature-value=${c.h}>
     <canvas ref=${canvasRef} class=${c.stale || jointsOld ? 'stage-stale' : ''}></canvas>
     ${!live && st ? html`<div class="banner bad stage-banner" role="alert"><${Badge} kind="bad" />
       <b>Cannot reach ${name} · ${isFinite(age) ? Math.round(age / 1000) + 's' : ''}</b><span class="more">Standing robot will pause and hold.</span>
@@ -467,11 +468,11 @@ function Band({ st, pd, gray, live, diagnosticElapsed = 0, onSame, sensorsActive
   const imuKind = diagnostic ? diagnostic.kind : { unverified: 'warn', frozen: 'bad', missing: 'bad' }[imu.status];
   const cpu = boardCell(st?.cpu);
   const pad = padCell(st, pd);
-  return html`<section class=${'band board' + (gray ? ' stale' : '')} aria-label="Telemetry" ref=${bandRef}>
+  return html`<section class=${'band board' + (gray ? ' stale' : '')} aria-label="Telemetry" ref=${bandRef} data-armature-id="overview.band" data-armature-role="telemetry" data-armature-value=${`${b.volts ?? '?'}V,${s.online ?? '?'}/${s.total ?? 15},${imuWord}`}>
     <${BatteryCell} b=${b} />
     <div>
       <span class="label">Servos</span>
-      <span class="num" style="display:flex;align-items:baseline;gap:4px"><span class="big">${s.online ?? '—'}</span><span class="unit">/ ${s.total ?? 15}</span></span>
+      <span class="num" style="display:flex;align-items:baseline;gap:4px" data-armature-id="overview.servos_online" data-armature-role="telemetry" data-armature-value=${`${s.online ?? '?'}/${s.total ?? 15}`}><span class="big">${s.online ?? '—'}</span><span class="unit">/ ${s.total ?? 15}</span></span>
       <span class="small">${s.hottest ? `Peak ${Math.round(s.hottest.c)} °C · ${s.hottest.name}` : '—'}</span>
     </div>
     <a href="#/imu">
@@ -604,7 +605,7 @@ function Onboard({ st, live }) {
         onConfirm=${() => op({ ...args, confirmed: true })} />`
       : html`<button class="btn-light onb-unskip" onClick=${() => op(args)}>${label}</button>`;
   };
-  return html`<section class=${'onb board' + (ob.frozen ? ' onb-frozen' : '')} aria-label="Onboarding Checklist">
+  return html`<section class=${'onb board' + (ob.frozen ? ' onb-frozen' : '')} aria-label="Onboarding Checklist" data-armature-id="overview.onboard" data-armature-role="telemetry" data-armature-value=${ob.next || (done ? 'done' : 'pending')}>
     <div class="onb-h">
       <b>Onboarding Checklist</b>
       ${done ? html`<button class="onb-fold onb-fold-h" aria-expanded="true" onClick=${toggle}><span class="onb-mark onb-ok">✓</span>${doneText}
@@ -719,7 +720,7 @@ function Overview({ st, live, age, diagnosticElapsed, duck, pd, onSame, tune, se
 
 // ---------------- Logs ----------------
 
-function Logs() {
+function Logs({ onAskAgent }) {
   const [items, setItems] = useState([]);
   const [onlyBad, setOnlyBad] = useState(false);
   const [cat, setCat] = useState('');
@@ -731,22 +732,27 @@ function Logs() {
   const cats = [...new Set(items.map((e) => e.cat))];
   const copy = () => navigator.clipboard && navigator.clipboard.writeText(shown.map((e) =>
     `${e.t} [${e.cat}]${e.level === 'info' ? '' : `[${e.level}]`} ${e.msg}${e.step ? ` · ${e.level === 'info' ? 'Step' : 'At'}: ${e.step}` : ''}${e.raw ? ` · Raw: ${e.raw}` : ''}${e.hint ? ` · Hint: ${e.hint}` : ''}`).join('\n'));
-  return html`<div style="display:flex;flex-direction:column;gap:12px">
+  const latestWarn = [...shown].reverse().find((e) => e.level === 'warn' || e.level === 'error');
+  return html`<div style="display:flex;flex-direction:column;gap:12px" data-armature-id="logs.page" data-armature-role="page">
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
       <h1 style="margin:0;font-size:28px;font-weight:600;flex:1">Logs</h1>
-      <select value=${cat} onChange=${(e) => setCat(e.target.value)} aria-label="Filter by category">
+      <select value=${cat} data-armature-id="logs.filter.cat" onChange=${(e) => setCat(e.target.value)} aria-label="Filter by category">
         <option value="">All Categories</option>${cats.map((c) => html`<option value=${c}>${c}</option>`)}
       </select>
-      <label style="font-size:14px"><input type="checkbox" checked=${onlyBad} onChange=${(e) => setOnlyBad(e.target.checked)} /> Warnings & Errors only</label>
-      <button onClick=${copy} class="btn-light">Copy</button>
-      <button onClick=${() => copyErrorReport(api, 'markdown')} class="btn-light" data-agent-action="eval.copy_report">Copy AI Error Report</button>
-      <a class="logs-export" href="#/eval" style="font-size:14px">Open Eval Map</a>
+      <label style="font-size:14px"><input type="checkbox" data-armature-id="logs.filter.warn_only" checked=${onlyBad} onChange=${(e) => setOnlyBad(e.target.checked)} /> Warnings & Errors only</label>
+      <button onClick=${copy} class="btn-light" data-armature-id="logs.copy">Copy</button>
+      <button onClick=${() => copyErrorReport(api, 'markdown')} class="btn-light" data-armature-id="logs.copy_report" data-agent-action="eval.copy_report">Copy AI Error Report</button>
+      ${onAskAgent ? html`<button type="button" class="btn-dark" data-armature-id="logs.ask_agent"
+        onClick=${() => onAskAgent(latestWarn ? `Diagnose this log ${latestWarn.level}: [${latestWarn.cat}] ${latestWarn.msg}` : 'Analyze recent Studio logs and Eval Map for any warnings or blockers.')}>Ask Studio Agent</button>` : null}
+      <a class="logs-export" href="#/eval" data-armature-id="logs.open_eval" style="font-size:14px">Open Eval Map</a>
       <a class="logs-export" href="/api/diag" style="font-size:14px" title="Includes serial number and LAN IP">Export Diagnostics</a>
     </div>
     <div class="board" style="padding:8px 16px;font-size:14px;line-height:1.7">
       ${shown.length ? shown.slice().reverse().map((e) => html`<div key=${e.n} style="padding:4px 0;border-top:1px solid var(--line)">
         <span class="num" style="color:var(--text-2)">${e.t}</span> <span style="color:var(--text-2)">[${e.cat}]</span>
         ${e.level === 'warn' ? html` <${Badge} kind="warn" />` : e.level === 'error' ? html` <${Badge} kind="bad" />` : ''} ${e.msg}
+        ${onAskAgent && (e.level === 'warn' || e.level === 'error') ? html` <button type="button" class="btn-light" style="height:22px;padding:0 8px;font-size:11px;margin-left:6px"
+          onClick=${() => onAskAgent(`Diagnose this log ${e.level}: [${e.cat}] ${e.msg}${e.raw ? ` (${e.raw})` : ''}`)}>Ask Agent</button>` : null}
         ${e.step || e.raw || e.hint ? html`<div style="font-size:13px;color:var(--text-2)">
           ${e.step ? html`${e.level === 'info' ? 'Step' : 'At'}: ${e.step}  ` : ''}${e.raw ? html`Raw: ${e.raw}  ` : ''}${e.hint ? html`Hint: ${e.hint}` : ''}</div>` : null}
       </div>`) : html`<div style="color:var(--text-2)">No log entries yet.</div>`}
@@ -756,7 +762,7 @@ function Logs() {
 
 class LogsPage extends Component {
   shouldComponentUpdate() { return false; }
-  render() { return html`<${Logs} />`; }
+  render() { return html`<${Logs} onAskAgent=${this.props.onAskAgent} />`; }
 }
 
 // ---------------- Settings ----------------
@@ -778,7 +784,7 @@ async function refreshAccessSession() {
 function Settings({ st, tune, theme, onThemeChange }) {
   const [v, setV] = useState(loadStage());
   const pick = (x) => { setV(x); applyStage(x); try { localStorage.setItem('studio.stage', x); } catch { /* private mode */ } };
-  return html`<div style="display:flex;flex-direction:column;gap:16px;max-width:640px">
+  return html`<div style="display:flex;flex-direction:column;gap:16px;max-width:640px" data-armature-id="settings.page" data-armature-role="page">
     <h1 style="margin:0;font-size:28px;font-weight:600">Settings</h1>
     <${AiSshEntry} />
     <${UpdateSettings} api=${api} csrf=${csrf} />
@@ -812,8 +818,8 @@ function Settings({ st, tune, theme, onThemeChange }) {
     <div class="board" style="padding:16px 20px">
       <div style="font-size:15px;font-weight:600;margin-bottom:10px">Appearance & Theme</div>
       <div style="display:flex;gap:10px;margin-bottom:12px">
-        <button type="button" class=${theme === 'dark' ? 'btn-dark' : 'btn-light'} onClick=${() => onThemeChange('dark')}>Obsidian Dark</button>
-        <button type="button" class=${theme === 'light' ? 'btn-dark' : 'btn-light'} onClick=${() => onThemeChange('light')}>Warm Cream Light</button>
+        <button type="button" class=${theme === 'dark' ? 'btn-dark' : 'btn-light'} data-armature-id="settings.theme.dark" onClick=${() => onThemeChange('dark')}>Obsidian Dark</button>
+        <button type="button" class=${theme === 'light' ? 'btn-dark' : 'btn-light'} data-armature-id="settings.theme.light" onClick=${() => onThemeChange('light')}>Warm Cream Light</button>
       </div>
       <div style="font-size:14px;font-weight:600;margin-bottom:6px">3D Stage Backdrop</div>
       ${STAGES.map(([k, label]) => html`<label style="display:flex;align-items:center;gap:10px;height:36px">
@@ -845,28 +851,28 @@ function navCur(route, padInView) {
 
 function Nav({ route, padInView, onSame, theme, onToggleTheme, flasherEnabled }) {
   const cur = navCur(route, padInView);
-  const a = (href, r, text) => html`<a href=${href} aria-current=${cur(r)} onClick=${(e) => onSame(e, href)}>${text}</a>`;
+  const a = (href, r, text, aid) => html`<a href=${href} data-armature-id=${aid} aria-current=${cur(r)} onClick=${(e) => onSame(e, href)}>${text}</a>`;
   return html`<nav class="nav" aria-label="Primary navigation">
     <div class="nav-logo" title="Armature × Microduck Studio">
       <${ArmatureMark} size=${22} />
       <span class="nav-brand">Armature <span class="nav-sep">×</span> Studio</span>
     </div>
-    ${a('#/', '/', 'Overview')}
-    ${a('#/pad', '/pad', 'Gamepad')}
-    ${a('#/camera', '/camera', 'Camera')}
-    ${a('#/tof', '/tof', 'ToF 3D')}
-    ${a('#/servos', '/servos', 'Servos')}
-    ${a('#/imu', '/imu', 'IMU')}
-    ${a('#/actions', '/actions', 'Actions')}
-    ${flasherEnabled ? a('#/flash', '/flash', 'Flasher') : null}
-    ${a('#/eval', '/eval', 'Eval Map')}
-    ${a('#/agent', '/agent', 'Agent')}
-    ${a('#/logs', '/logs', 'Logs')}
+    ${a('#/', '/', 'Overview', 'nav.overview')}
+    ${a('#/pad', '/pad', 'Gamepad', 'nav.pad')}
+    ${a('#/camera', '/camera', 'Camera', 'nav.camera')}
+    ${a('#/tof', '/tof', 'ToF 3D', 'nav.tof')}
+    ${a('#/servos', '/servos', 'Servos', 'nav.servos')}
+    ${a('#/imu', '/imu', 'IMU', 'nav.imu')}
+    ${a('#/actions', '/actions', 'Actions', 'nav.actions')}
+    ${flasherEnabled ? a('#/flash', '/flash', 'Flasher', 'nav.flash') : null}
+    ${a('#/eval', '/eval', 'Eval Map', 'nav.eval')}
+    ${a('#/agent', '/agent', 'Agent', 'nav.agent')}
+    ${a('#/logs', '/logs', 'Logs', 'nav.logs')}
     <span class="spacer"></span>
-    <button type="button" class="theme-toggle" onClick=${onToggleTheme} title=${theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}>
+    <button type="button" class="theme-toggle" data-armature-id="nav.theme_toggle" onClick=${onToggleTheme} title=${theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}>
       ${theme === 'dark' ? '☀ Light' : '☾ Dark'}
     </button>
-    ${a('#/settings', '/settings', 'Settings')}
+    ${a('#/settings', '/settings', 'Settings', 'nav.settings')}
   </nav>`;
 }
 
@@ -932,9 +938,15 @@ function Main({ duck, flasherEnabled }) {
   const [padInView, setPadInView] = useState(padActivity.inView);
   const [navTick, setNavTick] = useState(0);
   const [theme, setTheme] = useState(getTheme);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotPrompt, setCopilotPrompt] = useState('');
   const firstScroll = useRef(route === '/pad');
   const now = useNow(250);
   const barRef = useStickyHeight('--bar-h');
+  const openCopilotAsk = (prompt) => {
+    setCopilotPrompt(prompt || '');
+    setCopilotOpen(true);
+  };
 
   const changeTheme = (t) => setTheme(applyTheme(t));
   const toggleTheme = () => changeTheme(theme === 'dark' ? 'light' : 'dark');
@@ -991,7 +1003,7 @@ function Main({ duck, flasherEnabled }) {
     sv=${sv} imu=${imu} connectionLive=${status === 'open'} svElapsed=${svAt ? Math.max(0, now - svAt) : Infinity} imuElapsed=${imuAt ? Math.max(0, now - imuAt) : Infinity} /></div>`;
   let page = null;
   if (OVERVIEW(route)) page = null;
-  else if (route === '/logs') page = html`<${LogsPage} />`;
+  else if (route === '/logs') page = html`<${LogsPage} onAskAgent=${openCopilotAsk} />`;
   else if (route === '/camera') page = html`<${CameraPage} api=${api} />`;
   else if (route === '/tof') page = html`<${TofPage} api=${api} />`;
   else if (route === '/servos') page = html`<${ServoPage} sv=${sv} link=${link} leaveGuards=${leaveGuards} />`;
@@ -999,7 +1011,7 @@ function Main({ duck, flasherEnabled }) {
   else if (route === '/models') page = html`<${ModelsPage} api=${api} csrf=${csrf} link=${link} live=${live} />`;
   else if (route === '/actions') page = html`<${ActionsPage} api=${api} csrf=${csrf} link=${link} plazaUrl="https://fanhao375.github.io/microduck-replica/motion-plaza/" />`;
   else if (route === '/flash') page = html`<${FlasherPage} api=${api} flasherEnabled=${flasherEnabled} />`;
-  else if (route === '/eval') page = html`<${EvalMapPage} api=${api} onNavigate=${(r) => { location.hash = `#${r}`; }} />`;
+  else if (route === '/eval') page = html`<${EvalMapPage} api=${api} onNavigate=${(r) => { location.hash = `#${r}`; }} onAskAgent=${openCopilotAsk} />`;
   else if (route === '/agent') page = html`<${AgentPage} api=${api} />`;
   else if (route === '/imu') page = html`<${ImuPage} st=${st}
     imu=${imu && st?.imu?.diagnostic ? { ...imu, diagnostic: st.imu.diagnostic } : imu}
@@ -1013,8 +1025,11 @@ function Main({ duck, flasherEnabled }) {
       <${TopBar} duck=${duck} st=${st} live=${live} age=${age} open=${status === 'open'}
         hideEStop=${route === '/servos' && sv?.state === 'open'} imu=${route === '/imu' ? imu : null} />
       <div class="sticky-bar" ref=${barRef}><${ServoBar} st=${st} onServos=${route === '/servos'} /></div>
+      <${PipelineRail} api=${api} st=${st} sv=${sv} copilotOpen=${copilotOpen}
+        onToggleCopilot=${() => setCopilotOpen((o) => !o)} onAskAgent=${openCopilotAsk} />
       ${overview}${page}
     </main>
+    <${AgentCoPilotDrawer} api=${api} open=${copilotOpen} onClose=${() => { setCopilotOpen(false); setCopilotPrompt(''); }} initialPrompt=${copilotPrompt} />
     <${TabBar} route=${route} padInView=${padInView} onSame=${onSame} />
   </div>`;
 }

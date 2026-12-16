@@ -279,14 +279,14 @@ export function CameraPage({ api }) {
   const source = cameraSource(config, connection.producer);
   return html`<section class="sensor-page camera-page" aria-labelledby="camera-title">
     <header class="sensor-heading"><div><h1 id="camera-title">Camera</h1><p>Live WebRTC video feed from the duck.</p></div>
-      <span class="sensor-pill camera-status" role="status" data-state=${connection.state}>${CAMERA_STATES[connection.state] || connection.state}</span></header>
+      <span class="sensor-pill camera-status" role="status" data-state=${connection.state} data-armature-id="camera.status" data-armature-role="telemetry" data-armature-value=${connection.state}>${CAMERA_STATES[connection.state] || connection.state}</span></header>
     <div class="board sensor-board camera-source"><strong>${source.label}</strong><p>${source.note}</p>
       ${config?.error ? html`<p class="sensor-note">${config.error}; still attempting connection.</p>` : null}
       ${config?.auto?.note ? html`<p class="sensor-note camera-auto">${config.auto.note}</p>` : null}</div>
     <div class="sensor-actions">
-      <button type="button" class="camera-start sensor-primary" onClick=${reconnect} disabled=${wanted && connection.state !== 'error' && connection.state !== 'stopped'}>Start Preview</button>
-      <button type="button" class="camera-stop" onClick=${stop} disabled=${!wanted}>Stop Preview</button>
-      <button type="button" class="camera-reconnect" onClick=${reconnect}>Reconnect</button>
+      <button type="button" class="camera-start sensor-primary" data-armature-id="camera.start" onClick=${reconnect} disabled=${wanted && connection.state !== 'error' && connection.state !== 'stopped'}>Start Preview</button>
+      <button type="button" class="camera-stop" data-armature-id="camera.stop" onClick=${stop} disabled=${!wanted}>Stop Preview</button>
+      <button type="button" class="camera-reconnect" data-armature-id="camera.reconnect" onClick=${reconnect}>Reconnect</button>
     </div>
     <${CameraScreen} connection=${connection} video=${video} />
     <div class="board sensor-board sensor-metrics"><div><span>Resolution</span><b class="camera-size">${connection.state === 'playing' ? `${connection.width} × ${connection.height}` : '—'}</b></div>
@@ -330,13 +330,13 @@ export function TofPage({ api }) {
   const range = Math.max(1, (value.farthest_mm || 0) - (value.nearest_mm || 0));
   return html`<section class="sensor-page tof-page" aria-labelledby="tof-title">
     <header class="sensor-heading"><div><h1 id="tof-title">ToF Depth</h1><p>8 × 8 multizone range in millimeters (sensor native orientation).</p></div>
-      <span class="sensor-pill tof-status" role="status" data-state=${value.state}>${ready && !value.valid_count ? 'Frame OK, no valid target' : TOF_STATES[value.state]}</span></header>
+      <span class="sensor-pill tof-status" role="status" data-state=${value.state} data-armature-id="tof.status" data-armature-role="telemetry" data-armature-value=${value.state}>${ready && !value.valid_count ? 'Frame OK, no valid target' : TOF_STATES[value.state]}</span></header>
     <div class="board sensor-board tof-summary"><div><strong class="tof-sensor">${value.sensor || 'Sensor unconfirmed'}</strong>
       ${value.simulated ? html`<span class="sensor-pill tof-simulated">Simulated</span>` : null}</div>
       <p class="tof-reason" role=${value.state === 'error' ? 'alert' : 'status'}>${value.connected && !ready ? 'ToF service connected. ' : ''}${value.reason || (ready && !value.valid_count ? 'All 64 zones reported no valid target.' : ready ? 'Color-mapped by valid range (near = darker/hotter, far = lighter).' : 'Waiting for sensor readings.')}</p></div>
     <div class="sensor-actions">
-      <button type="button" class="tof-refresh" onClick=${() => setAttempt(n => n + 1)}>Refresh</button>
-      <button type="button" onClick=${() => setView3d(v => !v)}>${view3d ? '2D Matrix' : '3D Frustum'}</button>
+      <button type="button" class="tof-refresh" data-armature-id="tof.refresh" onClick=${() => setAttempt(n => n + 1)}>Refresh</button>
+      <button type="button" data-armature-id="tof.view_toggle" onClick=${() => setView3d(v => !v)}>${view3d ? '2D Matrix' : '3D Frustum'}</button>
     </div>
     <div class="tof-content"><div class="board sensor-board tof-visual">
       ${view3d
