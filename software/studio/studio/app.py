@@ -2163,8 +2163,12 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         return JSONResponse({
             "schema": "armature-dom/1",
             "profile": profile_summary(prof),
-            "routes": ["/", "/servos", "/imu", "/eval", "/flash", "/settings", "/agent"],
+            "routes": ["/", "/servos", "/imu", "/eval", "/flash", "/settings", "/agent", "/logs", "/camera", "/tof", "/actions"],
             "endpoints": {
+                "mcp": "/mcp",
+                "context": "/api/agent/context",
+                "pipeline": "/api/agent/pipeline",
+                "ask": "/api/agent/ask",
                 "skill": "/api/agent/skill",
                 "dom": "/api/agent/dom",
                 "run": "/api/agent/run",
@@ -2252,6 +2256,87 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         res = await agent_toolchain.confirm(str(body.get("nonce") or ""), bool(body.get("approve")))
         return JSONResponse({"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}, status_code=200 if res.get("ok") else 400, headers=no_store)
 
+    async def api_agent_context(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        route = str(request.query_params.get("route") or "/")
+        res = await agent_toolchain.call("http-ctx", "get_observability_bundle", {"route": route})
+        return JSONResponse({"ok": True, "data": res.get("bundle") or {}}, headers=no_store)
+
+    async def api_agent_pipeline(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        route = str(request.query_params.get("route") or "/")
+        res = await agent_toolchain.call("http-pipe", "get_pipeline_status", {"route": route})
+        return JSONResponse({"ok": True, "data": res.get("pipeline") or {}}, headers=no_store)
+
+    async def api_agent_ask(request):
+        no_store = {"Cache-Control": "no-store"}
+        ok, msg, code = _agent_authorized(request)
+        if not ok:
+            return JSONResponse({"ok": False, "error": msg}, code, headers=no_store)
+        body = json.loads(await limited_body(request, 16384) or "{}")
+        message = str(body.get("message") or "").strip()
+        if not message:
+            return JSONResponse({"ok": False, "error": "Missing message"}, 400, headers=no_store)
+        res = await agent_runtime.converse(
+            message=message,
+            session_id=body.get("session_id"),
+            context_route=str(body.get("context_route") or "/"),
+            playbook=body.get("playbook"),
+            harness=str(body.get("harness") or "studio"),
+            use_browser=bool(body.get("use_browser", False)),
+        )
+        return JSONResponse({"ok": True, "data": res}, headers=no_store)
+
+    async def api_mcp(request):
+        no_store = {"Cache-Control": "no-store"}
+        from .mcp_server import handle_mcp_request
+        from .eval_map import build_agent_report, build_eval_map
+
+        local_dev = dev_autologin and request.client and request.client.host == "127.0.0.1"
+        mcp_token = os.environ.get("ARMATURE_MCP_TOKEN", "").strip()
+        auth_hdr = str(request.headers.get("authorization") or "")
+        bearer_ok = bool(mcp_token and auth_hdr.startswith("Bearer ") and secrets.compare_digest(auth_hdr[7:].strip(), mcp_token))
+        _, sess = session_of(request)
+        if not (local_dev or bearer_ok or sess):
+            return JSONResponse({"ok": False, "error": "Unauthorized MCP request"}, 401, headers=no_store)
+        if sess and request.method == "POST" and not bearer_ok and not local_dev:
+            if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+                return JSONResponse({"ok": False, "error": "MCP CSRF check failed"}, 403, headers=no_store)
+        if request.method == "GET":
+            return JSONResponse({
+                "name": "armature-studio-native-mcp",
+                "protocolVersion": "2024-11-05",
+                "endpoint": "/mcp",
+                "capabilities": ["tools", "resources", "prompts"],
+            }, headers=no_store)
+        try:
+            msg = json.loads(await limited_body(request, 32768) or "{}")
+        except (ValueError, OverflowError):
+            return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}, 400, headers=no_store)
+        eval_kw = dict(
+            log=log, flasher=flasher, robotd=robotd, net=net,
+            updates=updates, servo=servo, sensors=sensors, state_dir=agent_state_dir,
+        )
+        resp = await handle_mcp_request(
+            msg,
+            runtime=agent_runtime,
+            toolchain=agent_toolchain,
+            ledger=agent_ledger,
+            list_skills_fn=list_skills,
+            build_eval_map_fn=build_eval_map,
+            build_agent_report_fn=build_agent_report,
+            eval_kwargs=eval_kw,
+        )
+        if resp is None:
+            return Response(status_code=204, headers=no_store)
+        return JSONResponse(resp, headers=no_store)
+
     async def api_flash_imu_status(request):
         no_store = {"Cache-Control": "no-store"}
         if flasher is None or not flasher.is_host_allowed():
@@ -2307,9 +2392,162 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
             net=net,
             updates=updates,
             servo=servo,
+            sensors=sensors,
+            state_dir=agent_state_dir,
             active_route=route,
         )
         return JSONResponse({"ok": True, "data": data}, headers=no_store)
+
+    async def _diag_take_bus(by_who):
+        if servo is None:
+            return False, "Servo subsystem unavailable"
+        async with servo_gate:
+            pose = summarize(robotd, duck, net=net, auth=auth)["posture"] if servo.state != "open" else None
+            if pose in ("walking", "policy", "homing"):
+                return False, "Duck is walking or policy is active: stop or sit down first"
+            if servo.state == "open":
+                return True, None
+            robotd.set_paused(True, by_who)
+            taken, take_why = await asyncio.to_thread(_bus_take, by_who, servo)
+            if not taken:
+                robotd.set_paused(False)
+                return False, take_why
+            ok_open, open_why = await asyncio.to_thread(servo.open, by_who, None)
+            if not ok_open:
+                robotd.set_paused(False)
+                asyncio.create_task(asyncio.to_thread(_bus_give_back, by_who, servo))
+                return False, open_why
+            servo.orphan = servo.conflict_at = None
+            servo.handed_back_at = None
+            servo.handback_note = servo.giveback_error = servo.giveback_hint = None
+            await remember_marker(by_who)
+            return True, None
+
+    async def _diag_hand_back(why):
+        if servo is None or servo.state != "open":
+            return True, None
+        async with servo_gate:
+            return await hand_back(why, "Diagnostic Probe")
+
+    async def api_eval_map_loop_test(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 8192) or "{}")
+        except (ValueError, OverflowError):
+            return JSONResponse({"ok": False, "error": "Invalid JSON body"}, 400, headers=no_store)
+        mode = str(body.get("mode") or "passive").strip().lower()
+        from .loop_test import run_active_servo_loop_test, run_passive_loop_test
+
+        if mode == "passive":
+            data = await asyncio.to_thread(
+                run_passive_loop_test,
+                robotd=robotd, servo=servo, sensors=sensors, log=log, state_dir=agent_state_dir,
+            )
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        if mode != "active":
+            return JSONResponse({"ok": False, "error": f"Invalid loop test mode: {mode!r}"}, 400, headers=no_store)
+        if body.get("confirm_active") is not True:
+            return JSONResponse({"ok": False, "error": "Active hardware loop test requires confirm_active=true"}, 400, headers=no_store)
+        pulse_id = body.get("pulse_id")
+        timing_samples = int(body.get("timing_samples") or 20)
+
+        try:
+            data = await run_active_servo_loop_test(
+                robotd=robotd,
+                servo=servo,
+                sensors=sensors,
+                log=log,
+                state_dir=agent_state_dir,
+                confirm_active=True,
+                pulse_id=int(pulse_id) if pulse_id is not None else None,
+                timing_samples=timing_samples,
+                take_bus_fn=_diag_take_bus,
+                hand_back_fn=_diag_hand_back,
+            )
+            return JSONResponse({"ok": True, "data": data}, headers=no_store)
+        except (ValueError, RuntimeError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_eval_map_servo_probe(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 4096) or "{}")
+        except (ValueError, OverflowError):
+            return JSONResponse({"ok": False, "error": "Invalid JSON body"}, 400, headers=no_store)
+        from .loop_test import run_servo_probe
+        try:
+            res = await run_servo_probe(
+                servo=servo,
+                mode=str(body.get("mode") or "audit"),
+                servo_id=int(body["servo_id"]) if body.get("servo_id") is not None else None,
+                allow_nudge=bool(body.get("allow_nudge", False)),
+                confirm_probe=bool(body.get("confirm_probe", False)),
+                take_bus_fn=_diag_take_bus,
+                hand_back_fn=_diag_hand_back,
+            )
+            return JSONResponse(res, 200 if res.get("ok") else 400, headers=no_store)
+        except (ValueError, RuntimeError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+
+    async def api_eval_map_remediate(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 4096) or "{}")
+        except (ValueError, OverflowError):
+            return JSONResponse({"ok": False, "error": "Invalid JSON body"}, 400, headers=no_store)
+        action = str(body.get("action") or "").strip()
+        from .loop_test import run_remediation
+        res = await asyncio.to_thread(run_remediation, action, helper_mod=helper, flasher=flasher, by="Studio Eval")
+        return JSONResponse(res, 200 if res.get("ok") else 400, headers=no_store)
+
+    async def api_eval_map_harden_servos(request):
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]:
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 4096) or "{}")
+        except (ValueError, OverflowError):
+            return JSONResponse({"ok": False, "error": "Invalid JSON body"}, 400, headers=no_store)
+        ids = body.get("ids")
+        unload = int(body.get("unload", 44))
+        overload_torque = int(body.get("overload_torque", 120))
+        took = False
+        try:
+            if servo is None:
+                return JSONResponse({"ok": False, "error": "Servo subsystem unavailable"}, 400, headers=no_store)
+            if servo.state != "open":
+                take_ok, take_msg = await _diag_take_bus("Eval Map Harden Protection")
+                if not take_ok:
+                    return JSONResponse({"ok": False, "error": take_msg}, 400, headers=no_store)
+                took = True
+            res = await asyncio.to_thread(servo.ops.harden_protection, ids, unload, overload_torque)
+            return JSONResponse({"ok": True, **res}, headers=no_store)
+        except Exception as exc:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": str(exc)}, 400, headers=no_store)
+        finally:
+            if took:
+                try:
+                    await _diag_hand_back("Eval Map Harden Protection")
+                except Exception:
+                    pass
 
     async def api_agent_report(request):
         no_store = {"Cache-Control": "no-store"}
@@ -2328,6 +2566,8 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
             net=net,
             updates=updates,
             servo=servo,
+            sensors=sensors,
+            state_dir=agent_state_dir,
             active_route=route,
         )
         report = build_agent_report(emap, recent_logs=log.recent(limit=40), fmt="markdown" if fmt == "markdown" else "json")
@@ -2348,6 +2588,14 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
             return JSONResponse({"ok": False, "error": "Invalid JSON body"}, 400, headers=no_store)
         action = str(body.get("action") or "").strip()
         params = body.get("params") or {}
+        if action in ("eval.fix_sync_bus_port", "eval.fix_clear_imu_lock", "eval.fix_restart_robotd", "eval.fix_phone_tls"):
+            from .loop_test import run_remediation
+            res = await asyncio.to_thread(run_remediation, action, helper_mod=helper, flasher=flasher, by="Studio Agent")
+            return JSONResponse(res, 200 if res.get("ok") else 400, headers=no_store)
+        if action == "eval.servo_audit":
+            from .loop_test import run_servo_probe
+            res = await run_servo_probe(servo=servo, mode="audit", take_bus_fn=_diag_take_bus, hand_back_fn=_diag_hand_back)
+            return JSONResponse(res, 200 if res.get("ok") else 400, headers=no_store)
         if action in ("eval.rescan", "flash.refresh"):
             if flasher is not None and flasher.is_host_allowed():
                 info = await asyncio.to_thread(flasher.system_info)
@@ -2431,12 +2679,20 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         Route("/api/agent/dom", api_agent_dom, methods=["GET", "POST"]),
         Route("/api/agent/skills", api_agent_skills),
         Route("/api/agent/ledger", api_agent_ledger),
+        Route("/api/agent/context", api_agent_context),
+        Route("/api/agent/pipeline", api_agent_pipeline),
+        Route("/api/agent/ask", api_agent_ask, methods=["POST"]),
         Route("/api/agent/run", api_agent_run, methods=["POST"]),
         Route("/api/agent/confirm", api_agent_confirm, methods=["POST"]),
+        Route("/mcp", api_mcp, methods=["GET", "POST"]),
         Route("/api/flash/imu/status", api_flash_imu_status),
         Route("/api/flash/imu/flash", api_flash_imu_flash, methods=["POST"]),
         Route("/api/flash/sync-robot", api_flash_sync_robot, methods=["POST"]),
         Route("/api/eval-map", api_eval_map),
+        Route("/api/eval-map/loop-test", api_eval_map_loop_test, methods=["POST"]),
+        Route("/api/eval-map/servo-probe", api_eval_map_servo_probe, methods=["POST"]),
+        Route("/api/eval-map/harden-servos", api_eval_map_harden_servos, methods=["POST"]),
+        Route("/api/eval-map/remediate", api_eval_map_remediate, methods=["POST"]),
         Route("/api/agent/report", api_agent_report),
         Route("/api/agent/act", api_agent_act, methods=["POST"]),
         Route("/api/robotd/restart", api_robotd_restart, methods=["POST"]),

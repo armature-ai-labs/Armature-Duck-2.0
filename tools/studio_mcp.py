@@ -22,12 +22,83 @@ from pathlib import Path
 from typing import Any
 
 RADXA_CLI_PATH = Path(__file__).resolve().parent / "radxa_cli.py"
-DEFAULT_RADXA_HOST = os.environ.get("ARMATURE_RADXA_HOST", "192.168.100.188")
+DEFAULT_RADXA_HOST = os.environ.get("ARMATURE_RADXA_HOST", "duck-c4ef.local")
 DEFAULT_RADXA_USER = os.environ.get("ARMATURE_RADXA_USER", "radxa")
 
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS = [
+    {
+        "name": "studio_ask_native_agent",
+        "description": "Ask Armature Studio's Native System Junior Operator directly with live Eval Map, Control Graph, Evidence Map, Logs, and 7-stage Pipeline context.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["message"],
+            "properties": {
+                "message": {"type": "string"},
+                "session_id": {"type": "string"},
+                "context_route": {"type": "string"},
+                "playbook": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "studio_get_context_bundle",
+        "description": "Fetch unified armature-context/1 observability bundle (profile, version, 7-stage pipeline, Eval Map, Control Graph, Evidence Map, logs, DOM).",
+        "inputSchema": {"type": "object", "properties": {"route": {"type": "string"}}},
+    },
+    {
+        "name": "studio_get_pipeline_status",
+        "description": "Inspect the 7-stage Robotics Engineering Pipeline (0 Flash..6 Sensors), blockers, and next safe action.",
+        "inputSchema": {"type": "object", "properties": {"route": {"type": "string"}}},
+    },
+    {
+        "name": "studio_run_operator",
+        "description": "Execute a full pstack System Junior Operator playbook run and record to decisions.tsv.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["goal"],
+            "properties": {"goal": {"type": "string"}, "playbook": {"type": "string"}, "use_browser": {"type": "boolean"}},
+        },
+    },
+    {
+        "name": "studio_confirm_tier2",
+        "description": "Approve or reject a pending Tier-2 confirmation nonce from Studio's Native Agent.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["nonce", "approve"],
+            "properties": {"nonce": {"type": "string"}, "approve": {"type": "boolean"}},
+        },
+    },
+    {
+        "name": "studio_get_ledger",
+        "description": "Read Studio System Junior's append-only decisions.tsv audit ledger.",
+        "inputSchema": {"type": "object", "properties": {"run_id": {"type": "string"}}},
+    },
+    {
+        "name": "studio_run_passive_loop_test",
+        "description": "Run zero-conflict passive hardware loop audit across parity, power, robotd 50Hz RT, actuators, IMU 200, Camera & ToF.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "studio_get_logs",
+        "description": "Fetch recent Studio logs filtered by optional level or limit.",
+        "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer"}}},
+    },
+    {
+        "name": "studio_dom_describe",
+        "description": "Read compact Semantic DOM tree (alerts, telemetry, controls) of Studio UI.",
+        "inputSchema": {"type": "object", "properties": {"route": {"type": "string"}}},
+    },
+    {
+        "name": "studio_dom_act",
+        "description": "Trigger a Studio UI control by data-armature-id.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {"id": {"type": "string"}, "value": {"type": "string"}},
+        },
+    },
     {
         "name": "studio_get_eval_map",
         "description": "Fetch Armature Studio's 8-pipeline live Eval Map, failed stages, and recovery context.",
@@ -255,6 +326,55 @@ class StudioClient:
                     "--lines", str(int(args.get("lines", 30))),
                 ], host=host)
         self.ensure_session()
+        if name == "studio_ask_native_agent":
+            _, raw = self._request("POST", "/api/agent/ask", {
+                "message": str(args.get("message") or ""),
+                "session_id": args.get("session_id"),
+                "context_route": str(args.get("context_route") or "/"),
+                "playbook": args.get("playbook"),
+                "harness": "studio_mcp",
+            })
+            return json.loads(raw)
+        if name == "studio_get_context_bundle":
+            route = urllib.parse.quote(str(args.get("route") or "/"))
+            _, raw = self._request("GET", f"/api/agent/context?route={route}")
+            return json.loads(raw)
+        if name == "studio_get_pipeline_status":
+            route = urllib.parse.quote(str(args.get("route") or "/"))
+            _, raw = self._request("GET", f"/api/agent/pipeline?route={route}")
+            return json.loads(raw)
+        if name == "studio_run_operator":
+            _, raw = self._request("POST", "/api/agent/run", {
+                "goal": str(args.get("goal") or ""),
+                "playbook": args.get("playbook"),
+                "use_browser": bool(args.get("use_browser", True)),
+                "harness": "studio_mcp",
+            })
+            return json.loads(raw)
+        if name == "studio_confirm_tier2":
+            _, raw = self._request("POST", "/api/agent/confirm", {
+                "nonce": str(args.get("nonce") or ""),
+                "approve": bool(args.get("approve", False)),
+            })
+            return json.loads(raw)
+        if name == "studio_get_ledger":
+            q = f"?run_id={urllib.parse.quote(str(args['run_id']))}" if args.get("run_id") else ""
+            _, raw = self._request("GET", f"/api/agent/ledger{q}")
+            return json.loads(raw)
+        if name == "studio_run_passive_loop_test":
+            _, raw = self._request("POST", "/api/eval-map/loop-test", {"mode": "passive"})
+            return json.loads(raw)
+        if name == "studio_get_logs":
+            lim = int(args.get("limit", 40))
+            _, raw = self._request("GET", f"/api/logs?limit={lim}")
+            return json.loads(raw)
+        if name == "studio_dom_describe":
+            route = urllib.parse.quote(str(args.get("route") or "/"))
+            _, raw = self._request("GET", f"/api/agent/dom?route={route}")
+            return json.loads(raw)
+        if name == "studio_dom_act":
+            _, raw = self._request("POST", "/api/agent/dom", {"op": "act", "id": args.get("id"), "value": args.get("value")})
+            return json.loads(raw)
         if name == "studio_get_eval_map":
             route = urllib.parse.quote(str(args.get("route") or "/eval"))
             _, raw = self._request("GET", f"/api/eval-map?route={route}")

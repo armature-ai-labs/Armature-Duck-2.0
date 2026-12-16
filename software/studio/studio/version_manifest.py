@@ -14,7 +14,7 @@ from .profiles import active_profile, profile_summary
 STUDIO_ROOT = Path(__file__).resolve().parent.parent
 REPO_ROOT = STUDIO_ROOT.parent.parent
 COMMISSIONING_FILE = "commissioning-state.json"
-SUITE_VERSION_DEFAULT = "2.1.0-armature"
+SUITE_VERSION_DEFAULT = "2.2.0-armature"
 
 # Explicit IMU 200 firmware catalog: latest firmware reports (0, 2) while legacy reports (1, 0).
 # Never compare (major, minor) numerically as newer > older.
