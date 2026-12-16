@@ -28,7 +28,7 @@ Check the model printed on the board. **Radxa ZERO 3W** and **Radxa Cubie A7Z** 
 
 | Board | Image download | First use |
 |---|---|---|
-| **Radxa ZERO 3W** | [Armature Duck 2.0 Official Firmware v2.0.0](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware/releases/tag/v2.0.0) · [Firmware Repo](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware) | [ZERO 3W flashing and setup](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware#flashing-instructions) |
+| **Radxa ZERO 3W** | [Armature Duck 2.0 Official Firmware (Studio v2.2.0 / Image v2.1.0)](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware/releases/latest) · [Firmware Repo](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware) | [ZERO 3W flashing and setup](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware#flashing-instructions) |
 | **Radxa Cubie A7Z** | [Cubie A7Z preview image](https://github.com/Liangjin5437/microduck-replica/releases/tag/a7z-duck-image-20261109-preview1) | [A7Z flashing and setup](radxa-cubie-a7z/image/README.md) |
 
 **The Feetech HD-1910 build has passed real hardware validation: standing, walking, a forward roll and standing back up.** Our main build uses **15 Feetech HD-1910 servos**. We provide a **ready-to-flash system image** and the **Microduck Studio web console** for Wi-Fi setup, calibration, and remote control from a phone or computer browser.
@@ -115,7 +115,7 @@ The image is free for personal non-commercial builds; see the release for compon
 | **Assembly tutorials** | **[Assembly manual PDF](https://github.com/fanhao375/microduck-replica-cad/blob/master/%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6/microduck%E8%A3%85%E9%85%8D%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf)**; use the matching structural parts for each build |
 | **Shopping list** | **[Online BOM preview](BOM/README.md)** · **[Download Excel](BOM/assembly-BOM-Mechanical-Walker-Robo-2026-10-23-with-shopping-links.xlsx)**: 2026-10-23 Feetech list; XL330 servos and associated electronics need separate checks |
 
-[CAD repository releases](https://github.com/fanhao375/microduck-replica-cad/releases) · [Build log](BUILD-LOG.en.md)
+[CAD repository releases](https://github.com/fanhao375/microduck-replica-cad/releases) · [Build log](BUILD-LOG.md)
 
 ---
 
@@ -228,7 +228,7 @@ Paths are relative to this repository's root. Mechanical CAD is maintained in a 
 | Training workbench and project | [software/training-studio/](software/training-studio/README.md)<br>[software/training/](software/training/README.md) | Browser workbench, simulation environment and model export |
 | Electronics and firmware | [hardware/](hardware/README.md) | [Board projects](hardware/README.md) · [IMU firmware](hardware/imu_to_dxl/README.md) |
 | Debug and analysis tools | [tools/](tools/README.en.md) | [Tool index](tools/README.en.md) · Flashing, serial debugging, Feetech references and analysis |
-| Documentation and records | [docs/](docs/README.en.md) | [All documentation](docs/README.en.md) · [Pitfalls](TROUBLESHOOTING.md) · [Debug log](DEBUG-LOG.md) · [Build log](BUILD-LOG.en.md) |
+| Documentation and records | [docs/](docs/README.en.md) | [All documentation](docs/README.en.md) · [Pitfalls](TROUBLESHOOTING.md) · [Debug log](DEBUG-LOG.md) · [Build log](BUILD-LOG.md) |
 | History and community | [docs/](docs/README.en.md#research-and-archives) | [Upstream updates](docs/upstream-update-tracker.md) · [Update history](docs/update-history.en.md) · [Community contributions](docs/community-contributions.en.md) |
 
 ---

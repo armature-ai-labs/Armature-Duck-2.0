@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -150,12 +151,14 @@ def write_repo_mcp(entry: dict, dry_run: bool = False) -> None:
 
 
 def install_antigravity_mcp(entry: dict, dry_run: bool = False) -> None:
-    """Safely merge armature-studio into ~/.gemini/antigravity/mcp_config.json."""
-    cfg_path = Path.home() / ".gemini" / "antigravity" / "mcp_config.json"
+    """Safely merge armature-studio into Antigravity's global ~/.gemini/config/mcp_config.json."""
+    cfg_path = Path.home() / ".gemini" / "config" / "mcp_config.json"
     existing: dict = {}
+    had_content = False
     if cfg_path.exists():
         raw = cfg_path.read_text(encoding="utf-8").strip()
         if raw:
+            had_content = True
             existing = json.loads(raw)
     servers = existing.setdefault("mcpServers", {})
     servers["armature-studio"] = entry
@@ -163,11 +166,36 @@ def install_antigravity_mcp(entry: dict, dry_run: bool = False) -> None:
         print(f"[dry-run] Would update {cfg_path}")
         return
     cfg_path.parent.mkdir(parents=True, exist_ok=True)
-    if cfg_path.exists():
+    if had_content:
         backup = cfg_path.with_suffix(".json.bak")
         shutil.copy2(cfg_path, backup)
     cfg_path.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
     print(f"Updated {cfg_path}")
+
+
+def verify_doc_links() -> list:
+    """Verify local Markdown links in key onboarding docs resolve to existing repo paths."""
+    docs = [
+        "AGENTS.md",
+        "README.md",
+        "HANDOFF.md",
+        "RESUME_GUIDE.md",
+        ".agent/skills/armature-studio-browser/SKILL.md",
+    ]
+    missing = []
+    for doc in docs:
+        p = REPO_ROOT / doc
+        if not p.is_file():
+            missing.append(f"{doc} (missing file)")
+            continue
+        text = p.read_text(encoding="utf-8")
+        for link in re.findall(r"\[[^\]]+\]\(([^)#]+)", text):
+            if link.startswith(("http://", "https://", "mailto:")):
+                continue
+            target = (p.parent / link).resolve()
+            if not target.exists():
+                missing.append(f"{doc} -> {link}")
+    return missing
 
 
 def run_verification(python_exe: str, include_full_tests: bool = False) -> int:
@@ -243,7 +271,7 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="Preview writes without modifying files")
     parser.add_argument("--verify", action="store_true", help="Run CJK, selfcheck, JS check, and Studio test suites")
     parser.add_argument("--full-tests", action="store_true", help="Run complete run_tests.py during --verify")
-    parser.add_argument("--install-antigravity", action="store_true", help="Register armature-studio in ~/.gemini/antigravity/mcp_config.json")
+    parser.add_argument("--install-antigravity", action="store_true", help="Register armature-studio in ~/.gemini/config/mcp_config.json")
     parser.add_argument("--check-robot", action="store_true", help="Probe Radxa SSH reachability")
     args = parser.parse_args()
 
@@ -267,6 +295,11 @@ def main() -> int:
 
     ver = python_version_tuple(py_exe)
     print(f"Python >= 3.10 OK: {py_exe} ({'.'.join(map(str, ver or ()))})")
+
+    broken_links = verify_doc_links()
+    if broken_links:
+        print("FAIL: broken local Markdown links detected:", broken_links, file=sys.stderr)
+        return 1
 
     if args.check:
         rc = run_verification(py_exe, include_full_tests=False) if args.verify else 0
