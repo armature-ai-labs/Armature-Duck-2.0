@@ -199,7 +199,7 @@ class StartupObservationsTest(unittest.TestCase):
         self.assertIsNotNone(view["rows"][0]["deg"])
 
     def test_api_version_matches_native_observation_contract(self):
-        self.assertEqual(API_VERSION, 42)
+        self.assertEqual(API_VERSION, 43)
         for build in ("0791fcd-feetech-qinmo-control.45", "0791fcd-feetech-qinmo-control.46",
                       "0791fcd-feetech-qinmo-control.47"):
             self.assertIn(build, KNOWN_BUILDS)

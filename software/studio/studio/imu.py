@@ -561,7 +561,7 @@ class ImuBackend:
             msg = f"robotd verification failed: {text}"
         return msg + " (Nothing saved)"
 
-    async def _hold(self, by=None):
+    async def _hold(self, by=None, force=False):
         """Commissioning stand-hold (hold-home): ramps all 15 servos to HOME over 3s using Step 3 directions."""
         bus = await self._bus_once()
         if self._redo_busy or (self.job and not self.job.get("done") and not self.job.get("failed")):
@@ -573,6 +573,14 @@ class ImuBackend:
         if self.commit is None:
             raise Refused("Commit service is disabled on this duck; cannot resolve 15 joint directions")
         from .commit import Refused as CommitRefused
+        from .servo_safety import preflight_stand_check
+        ls_servos = ((bus.get("last_sample") or {}).get("servos") if isinstance(bus.get("last_sample"), dict) else None) or []
+        if ls_servos and not force:
+            pf = preflight_stand_check(ls_servos, force=bool(force))
+            if not pf["ok"]:
+                msg = "Unsafe Enable Stance blocked: " + "; ".join(pf["reasons"][:3])
+                self.log.warn(msg, cat="Safety", ctx={"by": by, "blocked_ids": pf["blocked_ids"]})
+                raise Refused(msg)
         try:
             dirs = self.commit.hold_directions()
         except CommitRefused as e:

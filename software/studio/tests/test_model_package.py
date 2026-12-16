@@ -194,7 +194,7 @@ class PackageTest(unittest.TestCase):
             info = tarfile.TarInfo("policy.onnx")
             info.pax_headers = {"comment": "x" * (2 * 1024 * 1024)}
             info.size = 1; archive.addfile(info, io.BytesIO(b"x"))
-        with self.assertRaisesRegex(M.PackageError, "missing"):
+        with self.assertRaisesRegex(M.PackageError, "Archive metadata exceeds safe read limit"):
             M.extract_package(path, self.dest)
 
     def test_accumulated_tar_extension_headers_cannot_bypass_expansion_limit(self):
