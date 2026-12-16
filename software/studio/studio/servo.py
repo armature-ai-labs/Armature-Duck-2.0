@@ -44,13 +44,16 @@ DEFAULT_DIRECTIONS = {i: -1 for i in IDS}
 POLL_HZ = 50
 TORQUE_EVERY_S = 1.0          # Torque switch polled separately once per second
 STATIC_REGS = {13: "temp_limit", 21: "p", 22: "d", 33: "mode", 8: "resp_level", 19: "unload",
+               35: "prot_time", 36: "overload_torque", 38: "overcurrent_time",
                50: "p_run", 51: "d_run"}    # 21/22 are EEPROM; HD-1910 active P/D are in RAM 50/51 (written by servo_ops before torque-on)
+STATIC_U16_REGS = {9: "min_angle", 11: "max_angle", 16: "max_torque", 28: "prot_current", 48: "torque_limit"}
 BATTERY_FULL_V, BATTERY_EMPTY_V = 8.2, 6.6      # Same formula as duck-control/src/model.rs
 LEAVE_WAIT_S = 3.0            # Max wait for in-flight ops when leaving Servo page (do not hand back on timeout)
 HANDBACK_WAIT_S = 10.0        # Max wait for in-flight ops on manual Hand Back (calibration stops before next servo)
 # Ops considered active work: leaving the Servo page will not auto-handback while these are running
 BUSY_OPS = {"calibrate": "Calibrating", "undo": "Undoing calibration", "timing": "Measuring bus timing", "scan_all": "Scanning all IDs",
-            "find": "Finding servo",
+            "find": "Finding servo", "health_audit": "Auditing servo health", "safe_nudge": "Probing stuck servo",
+            "unjam_probe": "Unjamming servo",
             "scan": "Scanning", "set_id": "Changing ID", "reboot": "Rebooting servo", "write_reg": "Writing register"}
 
 
@@ -133,6 +136,16 @@ class ServoSession:
         self.giveback_error = None       # Error message if robotd failed to restart after handback
         self.giveback_hint = None        # Recovery hint if robotd failed to restart
         self.marker_error = None         # Error writing session marker
+        self.last_incidents = []         # Recent servo stall/overload/safety guard incidents (bounded to 10)
+
+    def record_incident(self, incident: dict):
+        """Record a structured servo safety incident for Studio Diagnostics and Native Agent."""
+        if not isinstance(incident, dict):
+            return
+        entry = {**incident, "at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        self.last_incidents.append(entry)
+        if len(self.last_incidents) > 10:
+            del self.last_incidents[:-10]
 
     # ---- Open / Close ----
 
@@ -398,9 +411,13 @@ class ServoSession:
                     d.setdefault(key, None)
             try:
                 d["offset"] = feetech.sign15(self.bus.read_u16(sid, 31))
-                d["torque_limit"] = self.bus.read_u16(sid, 48)
             except feetech.BusError:
                 d.setdefault("offset", None)
+            for addr, key in STATIC_U16_REGS.items():
+                try:
+                    d[key] = self.bus.read_u16(sid, addr)
+                except feetech.BusError:
+                    d.setdefault(key, None)
             d["_at"] = time.monotonic()
             self.static[sid] = d
 
@@ -643,8 +660,13 @@ class ServoSession:
                 "temp_limit": st.get("temp_limit"), "load": s["load"] if s else None,
                 "current_ma": round(s["current_ma"]) if s else None,
                 "status": s["status_text"] if s else None, "moving": s["moving"] if s else None,
+                "goal": s.get("goal") if s else None,
                 "torque": self.torque.get(sid), "fresh": fresh, "age_ms": None if age is None else round(age * 1000),
                 "p": st.get("p"), "d": st.get("d"), "mode": st.get("mode"), "offset": st.get("offset"),
+                "min_angle": st.get("min_angle"), "max_angle": st.get("max_angle"),
+                "max_torque": st.get("max_torque"), "unload": st.get("unload"),
+                "prot_current": st.get("prot_current"), "prot_time": st.get("prot_time"),
+                "overload_torque": st.get("overload_torque"), "overcurrent_time": st.get("overcurrent_time"),
                 "comm": {k: c.get(k) for k in ("asked", "ok", "missed", "alarm", "streak", "max_streak")},
             })
         avg_v = round(sum(volts) / len(volts), 2) if volts else None
@@ -665,6 +687,7 @@ class ServoSession:
             "rows": rows,
             # Header gains summary & per-row running P/D/torque_limit
             "gains": ops.gains_view(rows) if (ops := self.ops) is not None else None,
+            "incidents": list(self.last_incidents),
         }
 
         if not diagnostics:

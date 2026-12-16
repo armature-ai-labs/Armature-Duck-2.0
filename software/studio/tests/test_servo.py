@@ -98,23 +98,32 @@ class ServoSessionTest(unittest.TestCase):
         self.assertIsNone(angle_deg(None, 1))
 
     def test_open_refuses_port_switch_while_open(self):
-        """item: item (item)."""
+        """Refuse switching serial port while servos are holding torque."""
         self.s.bus.sync_write(40, 1, [(i, b"\x01") for i in (20, 21)])
+        self.s._read_torque()
         before = (self.s.state, self.s.port, self.s.sim)
         ok, why = self.s.open("item", "COM9")
         self.assertFalse(ok)
-        self.assertIn("Cannot switch serial port", why)
+        self.assertIn("Release torque (Torque All Off) before switching serial port", why)
         self.assertEqual((self.s.state, self.s.port, self.s.sim), before)
         self.assertEqual(self.s.state, "open")
-        self.assertEqual([self.s.sim_serial._by_id(i).r[40] for i in (20, 21)], [1, 1])   # item
+        self.assertEqual([self.s.sim_serial._by_id(i).r[40] for i in (20, 21)], [1, 1])
 
-    def test_open_refuses_switch_from_real_to_sim(self):
+    def test_open_refuses_switch_from_real_to_sim_when_holding_or_allows_limp(self):
+        """Port switch from real to sim is refused when torque is held, allowed when all off."""
         s = ServoSession(quiet_log(), sim=False, port="/dev/ttyS2")
         s.state = "open"
+        s.torque = {20: 1}
         ok, why = s.open("item", "sim")
         self.assertFalse(ok)
-        self.assertIn("Cannot switch serial port", why)
+        self.assertIn("Release torque (Torque All Off) before switching serial port", why)
         self.assertEqual((s.state, s.sim, s.port), ("open", False, "/dev/ttyS2"))
+
+        s.torque = {i: 0 for i in IDS}
+        ok2, why2 = s.open("item", "sim")
+        self.assertTrue(ok2, why2)
+        self.assertTrue(s.sim)
+        s.close()
 
 
 class LeaveAndHandBackTest(unittest.TestCase):

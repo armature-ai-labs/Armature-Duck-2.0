@@ -29,7 +29,13 @@ def quiet_log(tmp="."):
 
 
 async def raw_server(handler):
-    server = await asyncio.start_server(handler, "127.0.0.1", 0)
+    async def wrapped(r, w):
+        try:
+            await handler(r, w)
+        finally:
+            w.close()
+
+    server = await asyncio.start_server(wrapped, "127.0.0.1", 0)
     return server, f"tcp:127.0.0.1:{server.sockets[0].getsockname()[1]}"
 
 

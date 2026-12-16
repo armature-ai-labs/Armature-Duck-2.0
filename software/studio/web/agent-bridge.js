@@ -59,6 +59,17 @@ export function installAgentBridge(api) {
     async runOperator(goal, opts = {}) {
       return api('/api/agent/run', { goal, use_browser: opts.use_browser ?? true, playbook: opts.playbook, harness: opts.harness || 'bridge' }, 45000);
     },
+    async askOperator(message, opts = {}) {
+      return api('/api/agent/ask', { message, session_id: opts.session_id, context_route: opts.route || this.getRoute(), playbook: opts.playbook, harness: opts.harness || 'bridge' }, 45000);
+    },
+    async getPipelineStatus() {
+      const r = await api(`/api/agent/pipeline?route=${encodeURIComponent(this.getRoute())}`);
+      return r.ok ? r.data : r;
+    },
+    async getContextBundle() {
+      const r = await api(`/api/agent/context?route=${encodeURIComponent(this.getRoute())}`);
+      return r.ok ? r.data : r;
+    },
     async getEvalMap() {
       const route = encodeURIComponent(this.getRoute());
       const r = await api(`/api/eval-map?route=${route}`);

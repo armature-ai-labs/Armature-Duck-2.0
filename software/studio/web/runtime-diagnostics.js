@@ -28,10 +28,12 @@ export function RuntimeDiagnostics({st, sv, imu, link, active = false, live = fa
     return () => link.setDiagnosticsVisible?.(false);
   }, [open, active, inView, visible, link]);
   const imuWord=({ok:'OK',unverified:'Unverified',frozen:'Frozen',missing:'Missing'})[st?.imu?.status] || 'Unverified';
-  return html`<section class="board runtime-diagnostics" id="runtime-diagnostics" aria-label="Diagnostics" ref=${box}>
-    <button type="button" class="runtime-diag-toggle" data-diagnostics-toggle aria-expanded=${open} onClick=${()=>setOpen(!open)}>
+  return html`<section class="board runtime-diagnostics" id="runtime-diagnostics" aria-label="Diagnostics" ref=${box}
+    data-armature-id="overview.diag.panel" data-armature-role="telemetry"
+    data-armature-value=${`${summaryLive ? (st?.servos?.online ?? '—') : '—'}/${st?.servos?.total ?? 15}:${imuWord}`}>
+    <button type="button" class="runtime-diag-toggle" data-diagnostics-toggle data-armature-id="overview.diag.toggle" aria-expanded=${open} onClick=${()=>setOpen(!open)}>
       <span class="runtime-diag-title"><b>Diagnostics</b><small>Servos & IMU · Read-only</small></span>
-      <span class=${'runtime-diag-summary'+(summaryLive?'':' stale')}>
+      <span class=${'runtime-diag-summary'+(summaryLive?'':' stale')} data-armature-id="overview.diag.summary" data-armature-role="telemetry">
         <span>Servos <b>${summaryLive?st?.servos?.online ?? '—':'—'} / ${st?.servos?.total ?? 15}</b></span>
         <span>IMU <b>${summaryLive?imuWord:live?'Stale':'Connecting'}</b></span>
       </span><span class="runtime-diag-expand">${open?'Collapse':'Expand'} ${open?'▴':'▾'}</span>
@@ -40,7 +42,7 @@ export function RuntimeDiagnostics({st, sv, imu, link, active = false, live = fa
       <div class="runtime-diag-toolbar"><div class="comm-view-tabs" role="tablist" aria-label="Diagnostic Tabs">
         <button role="tab" aria-selected=${tab==='servos'} onClick=${()=>setTab('servos')}>Servo Diagnostics</button>
         <button role="tab" aria-selected=${tab==='imu'} onClick=${()=>setTab('imu')}>IMU Diagnostics</button>
-      </div><a href=${tab==='servos'?'#/servos':'#/imu'}>${tab==='servos'?'Open Servo Calibration':'Open IMU Calibration'} →</a></div>
+      </div><span style="display:flex;gap:12px"><a href="#/eval" data-armature-id="overview.diag.eval_link">Control Graph & Evidence Map →</a><a href=${tab==='servos'?'#/servos':'#/imu'}>${tab==='servos'?'Open Servo Calibration':'Open IMU Calibration'} →</a></span></div>
       ${tab==='servos' ? html`<div class="runtime-diag-servos">
         <${ServoMonitor} sv=${sv} selected=${selected} onSelect=${setSelected} live=${live} elapsed=${svElapsed} />
       </div>` : html`<${ImuHealth} imu=${imu} live=${live} elapsed=${imuElapsed} />`}

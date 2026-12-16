@@ -554,7 +554,7 @@ function ChipCard({ imu, link, live, diagnosticElapsed }) {
     <p class="sv-small">Auto-detection supports FT6, IMU-to-DXL (Feetech), and SFLP 124/12 (Dynamixel 2.0).</p>
     <p class="sv-small">Qinmo has no unique hardware ID and must be selected explicitly here. Changing boards or mounting requires re-verification.</p>
     ${imu?.source === 'bus' || imu?.source == null ? html`<label class="sv-small">Bus IMU Profile
-      <select aria-label="Bus IMU Profile" value=${profile} disabled=${busy || !!imu?.redo?.active}
+      <select aria-label="Bus IMU Profile" data-armature-id="imu.bus_profile.select" value=${profile} disabled=${busy || !!imu?.redo?.active}
         onChange=${e => { setProfile(e.target.value); setMessage(null); }}>
         <option value="legacy">Auto-detect (Standard Boards)</option><option value="qinmo">Qinmo · Feetech · raw ÷ 16.4 °/s</option>
       </select></label>
@@ -650,14 +650,14 @@ function StanceCard({ st, imu, pd, link, live }) {
     const r = await link.cmd('relax', {}, 7000);
     setMsg(r.ok ? { ok: true, text: 'Relax sent — support the robot.' } : { ok: false, text: r.reason || r.error || 'Relax failed — use gamepad − or power off' });
   };
-  return html`<section class="board imu-card imu-stance">
+  return html`<section class="board imu-card imu-stance" data-armature-id="imu.stance.panel" data-armature-role="telemetry" data-armature-value=${now}>
     <h3>Stance <span class="sv-small">Must be standing for calibration</span></h3>
     <div class="imu-actions">
-      <button class="btn-dark imu-stand" disabled=${!!standWhy || busy} onClick=${stand}
+      <button class="btn-dark imu-stand" data-armature-id="imu.stance.enable" disabled=${!!standWhy || busy} onClick=${stand}
         title=${standWhy || 'Stand up to HOME'}>${busy ? 'Waiting…' : 'Enable Stance'}</button>
-      <button class="btn-light imu-relax" disabled=${!open} onClick=${relax}
+      <button class="btn-light imu-relax" data-armature-id="imu.stance.disable" disabled=${!open} onClick=${relax}
         title="Relax all 15 servos (same as E-Stop)">Disable (Relax)</button>
-      <span class="sv-small imu-stance-now">Current: <b>${now}</b></span>
+      <span class="sv-small imu-stance-now" data-armature-id="imu.stance.state" data-armature-role="telemetry" data-armature-value=${now}>Current: <b>${now}</b></span>
     </div>
     ${standWhy ? html`<p class="sv-small imu-stance-why">${standWhy}</p>` : null}
     ${imu?.redo?.active ? null : commissioning
@@ -839,7 +839,7 @@ function CoarseCard({ st, imu, link, live }) {
     if (localEntry) { setMsg(null); setOpened(true); }
     else await run('redo-start');
   };
-  return html`<section class="board imu-card imu-coarse">
+  return html`<section class="board imu-card imu-coarse" data-armature-id="imu.coarse.panel" data-armature-role="telemetry" data-armature-value=${redo.active ? 'recalibrating' : (verified ? 'verified' : 'initial')}>
     <h3>IMU Mount Orientation <span class="sv-small">${redo.active ? 'Recalibration active' : verified ? 'Saved · re-verifiable' : 'Initial calibration'}</span></h3>
     <p class="sv-small">Capture Still + Forward Tilt to compute mount quaternion, then verify with robotd.</p>
     ${imu?.mount_protocol_mismatch ? html`<p class="sv-warn">Bus protocol mismatches stored mount orientation: recalibrate and verify.</p>` : null}
@@ -936,14 +936,14 @@ function CoarseSteps({ link, disabled, redoSession, inPlace, liveVerify, needsUn
     ${nowStep === 'still' ? html`<div class="imu-coarse-step">
       <p class="imu-say"><b>1. Hold robot upright and still</b></p>
       <p class="sv-small">Support the torso upright with feet down. Use physical levelness as reference.</p>
-      <button class="btn-dark" disabled=${busy || disabled} onClick=${takeStill}>${busy ? 'Capturing…' : 'Capture Still (3s)'}</button>
+      <button class="btn-dark" data-armature-id="imu.coarse.capture_still" disabled=${busy || disabled} onClick=${takeStill}>${busy ? 'Capturing…' : 'Capture Still (3s)'}</button>
     </div>` : null}
     ${nowStep === 'fwd' ? html`<div class="imu-coarse-step">
       <p class="imu-say"><b>2. Pitch forward 15–30° and hold</b></p>
       <p class="sv-small">Tilt the entire torso nose-down 15–30° without rolling left/right, and hold 3 seconds.</p>
       <div class="imu-actions">
-        <button class="btn-dark" disabled=${busy || disabled} onClick=${takeFwd}>${busy ? 'Capturing / Solving…' : 'Capture Forward (3s)'}</button>
-        <button class="btn-light" disabled=${busy || disabled} onClick=${takeStill}>Recapture Still</button>
+        <button class="btn-dark" data-armature-id="imu.coarse.capture_fwd" disabled=${busy || disabled} onClick=${takeFwd}>${busy ? 'Capturing / Solving…' : 'Capture Forward (3s)'}</button>
+        <button class="btn-light" data-armature-id="imu.coarse.recapture_still" disabled=${busy || disabled} onClick=${takeStill}>Recapture Still</button>
       </div>
     </div>` : null}
     ${nowStep === 'confirm' && res ? html`<div class="imu-coarse-step">
@@ -958,8 +958,8 @@ function CoarseSteps({ link, disabled, redoSession, inPlace, liveVerify, needsUn
       ${confirms.map((c, i) => html`<label class="imu-confirm"><input type="checkbox" checked=${!!checks[i]}
         onChange=${(e) => setChecks({ ...checks, [i]: e.target.checked })} /> ${c}</label>`)}
       <div class="imu-actions">
-        <button class="btn-dark" disabled=${busy || disabled || needsUnload || !!verifyWhy || !res.mount || !allChecked} onClick=${verify}>Verify with robotd</button>
-        <button class="btn-light" disabled=${busy} onClick=${reset}>Restart</button>
+        <button class="btn-dark" data-armature-id="imu.coarse.verify" disabled=${busy || disabled || needsUnload || !!verifyWhy || !res.mount || !allChecked} onClick=${verify}>Verify with robotd</button>
+        <button class="btn-light" data-armature-id="imu.coarse.restart" disabled=${busy} onClick=${reset}>Restart</button>
       </div>
       ${verifyWhy ? html`<p class="sv-warn">${verifyWhy}</p>` : null}
       ${(redoSession || inPlace) && !liveVerify ? html`<p class=${needsUnload ? 'sv-warn' : 'sv-small'}>Click Disable (Relax) and support the robot before verifying.</p>` : null}

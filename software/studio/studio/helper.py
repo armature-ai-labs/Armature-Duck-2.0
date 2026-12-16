@@ -164,6 +164,19 @@ def robotd_restart(by="Studio", timeout=60):
     return _call("robotd-restart", {"by": by}, timeout)
 
 
+def sync_bus_port(by="Studio", port=None, timeout=60):
+    """Align systemd robotd drop-ins (--port & DeviceAllow) with robotd.toml [bus].port."""
+    payload = {"by": by}
+    if port:
+        payload["port"] = port
+    return _call("sync-bus-port", payload, timeout)
+
+
+def clear_stale_imu_lock(by="Studio", force=False, timeout=60):
+    """Remove drifted/stale IMU recalibration drop-in and manifest lock cleanly."""
+    return _call("clear-stale-imu-lock", {"by": by, "force": bool(force)}, timeout)
+
+
 def pad_pair(by, mac=None, timeout=60):
     """Run `robotctl pad pair --json` as root via the helper."""
     payload = {"by": by, "timeout": timeout}

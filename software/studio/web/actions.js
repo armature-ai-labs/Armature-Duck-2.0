@@ -269,7 +269,7 @@ export function ActionsPage({ api, csrf, link, plazaUrl }) {
     : !item?.ready ? (item?.error || 'This action is currently unavailable.')
     : listen ? `Click a button below to bind "${item.name}".` : 'Click Play to trigger this action (duck must be standing).';
 
-  return html`<section class="ac-page" aria-label="Actions" aria-busy=${busy}>
+  return html`<section class="ac-page" aria-label="Actions" aria-busy=${busy} data-armature-id="actions.page" data-armature-role="page">
     <header class="ac-head">
       <div><h1>Actions</h1><p>Preview skills, trigger on-demand playback, or bind to gamepad buttons.</p></div>
       <div class="ac-row">

@@ -119,26 +119,33 @@ The hardware components are purchased, custom PCBs assembled, and verified in ha
 
 ```
 Armature-Duck-2.0/
+├── AGENTS.md                                     # Primary AI agent onboarding & MCP map
 ├── HANDOFF.md                                    # THIS FILE (Comprehensive AI & dev handoff)
-├── RESUME_GUIDE.md                               # Step-by-step resume checklist
+├── RESUME_GUIDE.md                               # Step-by-step cross-machine resume checklist
 ├── GETTING_STARTED.md                            # End-to-end builder quickstart
 ├── AUTHORS.md                                    # Ronie Joseph & Armature AI Labs attribution
 ├── README.md                                     # English repository overview
-├── README.reference.md                               # Alternate Chinese translation
+├── README.reference.md                               # Translated reference
 ├── BOM.md                                        # English Bill of Materials
+├── .mcp.json.example                             # Zero-config MCP template (run scripts/bootstrap.py)
 ├── run_cjk_check.py                              # Repo-wide CJK check (studio/image/updater/duck-echo/tools)
+├── .github/workflows/ci.yml                      # GitHub Actions CI (CJK, selfcheck, JS/CSS, full tests)
+├── .agent/skills/armature-studio-browser/SKILL.md # Semantic DOM & MCP skill for Antigravity
 ├── BOM/
-│   └── Microduck_Replica_Electronics_BOM.xlsx    # Full 4-sheet Excel engineering BOM
+│   └── Microduck_Replica_Electronics_BOM.xlsx    # Full 4-sheet Excel engineering BOM (incl. bench PSU & C_BULK)
 ├── docs/
 │   ├── HARDWARE_WIRING_GUIDE.md                  # Complete 17-cable wiring matrix & pinouts
 │   ├── HARDWARE_BENCH_BRINGUP_AND_LA_GUIDE.md    # Bench bring-up & 24MHz 8CH Logic Analyzer guide
 │   └── SYSTEM_ARCHITECTURE.md                    # Deep hardware & software technical spec
+├── scripts/
+│   └── bootstrap.py                              # Zero-dependency Mac/Linux/Win workstation bootstrapper
 ├── tools/
 │   ├── deploy_to_duck.py                         # Cross-platform Python sync tool (Win/Mac/Linux)
 │   ├── deploy_to_duck.sh                         # Bash sync tool for Unix
+│   ├── gate_deploy.sh                            # Gated single-file Studio web hot-deploy + rollback
 │   ├── flash_armature.py                         # CLI SD card flasher + ARMATURE provisioning
 │   ├── radxa_cli.py                              # Radxa Zero 3W CLI helper
-│   ├── studio_mcp.py                             # MCP server bridge for Armature Studio
+│   ├── studio_mcp.py                             # MCP stdio bridge for Antigravity / Cursor / Claude
 │   └── imu200/bench_la.py                        # sigrok-cli 24MHz Logic Analyzer capture/decode
 └── software/
     ├── duck-echo/                                # Local voice/audio service (English-cleaned)
@@ -147,13 +154,13 @@ Armature-Duck-2.0/
     │   ├── patch-armature-image.py               # Image patcher for Armature v2.x releases
     │   └── payload/ch343.ko                      # USB-TTL CH343 kernel module payload
     ├── updater/                                  # Signed OTA updater (English-cleaned)
-    └── studio/                                   # Armature Studio v2.1.0-armature (100% CJK-free)
+    └── studio/                                   # Armature Studio v2.2 (100% CJK-free)
         ├── run.py                                # Studio entrypoint (--selfcheck, --flasher, :8000)
-        ├── run_tests.py                          # Test suite runner
-        ├── studio/                               # Python backend (Starlette/Uvicorn, flasher, eval_map, agent, profiles, version_manifest)
-        ├── web/                                  # Preact + HTM frontend (flash.js, eval-map.js, agent-drawer.js, semantic-dom.js)
-        ├── deploy/                               # Deployment configs, systemd units, helpers
-        └── tests/                                # Test suites (test_no_cjk.py, test_armature_v21.py, etc.)
+        ├── run_tests.py                          # Full Python unittest runner (no pip install needed)
+        ├── studio/                               # Backend (Starlette, servo_safety, control_graph, eval_map, loop_test, mcp_server, pstack_engine, 14 skills)
+        ├── web/                                  # Preact + HTM frontend (pipeline-rail.js, agent-drawer.js, eval-map.js, semantic-dom.js)
+        ├── deploy/                               # Deployment configs, systemd units, microduck-helper
+        └── tests/                                # Full regression + safety + MCP + pipeline test suites
 ```
 
 ---
@@ -163,25 +170,26 @@ Armature-Duck-2.0/
 When continuing work on this repository, focus on these physical and software acceptance tasks in sequence:
 
 ### [ ] Task 1: Servo Bus ID Scan & Horn Alignment
-- **Objective**: Verify that all 15 Feetech servos communicate over `/dev/ttyS2` (1,000,000 baud).
+- **Objective**: Verify that all 15 Feetech HD-1910 servos communicate over `/dev/ttyS2` (1,000,000 baud) without faults.
 - **Procedure**:
-  1. Boot the duck and open `http://duck-c4ef.local:8000/`.
-  2. Navigate to **Servos** tab and click **Scan Bus**.
-  3. Ensure IDs 1 through 15 are found with 0 packet drops (check **Communication Health** tab).
-  4. Ensure servo horns are mounted at mechanical zero corresponding to raw tick `2048`.
+  1. Boot the duck and open `http://duck-c4ef.local:8000/` (check **Eval Map** `#/eval` and the global **PipelineRail** first).
+  2. Navigate to **Servos** tab and verify IDs:
+     - Right Leg (`10–14`), Left Leg (`20–24`), Neck & Head (`30–34`).
+  3. Confirm 0 packet drops and inspect the **Servo Failure Evidence Map** (`studio/servo_safety.py`) so `overload_torque <= 120`, `unload == 44`, and `calibrated` offsets match `hd1910-calibration.toml`.
+  4. Before commanding motion on repaired joints (e.g., `#23` Left Knee, `#34` Mouth), verify horns are mechanically unjammed and free near neutral tick `2048`.
 
-### [ ] Task 2: Bus IMU (`IMU_TO_DXL V1.0A`) Verification
-- **Objective**: Verify the custom STM32G031 + LSM6DSV16X board is responding as slave ID 200 on the Feetech bus.
+### [ ] Task 2: Bus IMU (`IMU_TO_DXL`) Verification
+- **Objective**: Verify the STM32G031 + LSM6DSV16X board is responding as slave ID 200 on the Feetech bus.
 - **Procedure**:
-  1. In Studio, check the **IMU** tab.
-  2. Confirm attitude quaternion updates when the chassis is tilted.
-  3. If orientation needs alignment, run the **IMU Calibration Wizard** to commit `hd1910-calibration.toml`.
+  1. In Studio, check **Eval Map** `#/eval` (Control Graph node `IMU 200`) and the **IMU** tab.
+  2. Confirm firmware catalog status (`0.2.0` block@56 vs `1.0.0` legacy@24) and confirm attitude quaternion updates smoothly when tilted.
+  3. When physical standing posture is confirmed safe, run the **IMU Calibration Wizard** to commit `hd1910-calibration.toml`.
 
 ### [ ] Task 3: Zero-Point Calibration Commitment
 - **Objective**: Commit factory zero positions for the full kinematic tree.
 - **Procedure**:
   1. Place the robot in the zero-calibration jig (legs vertical, feet square).
-  2. In Studio, click **Calibrate All to Center (2048)**.
+  2. In Studio, click **Calibrate All to Center (2048)** (all servos stay protected by pre-flight `calibration_preflight_check` and 20 Hz `MotionStallGuard`).
   3. Commit the calibration file via `calib-commit`.
 
 ### [ ] Task 4: Camera & Vision Pipeline Acceptance
@@ -202,18 +210,19 @@ When continuing work on this repository, focus on these physical and software ac
 
 ## 7. Instructions for Any LLM Resuming Work
 
-1. **Commit Attribution**: Always ensure commits use:
+1. **First-Step Bootstrap**: On a fresh Mac/Linux/Windows workstation, read [AGENTS.md](AGENTS.md) and run `python3 scripts/bootstrap.py --verify` so Python `3.12`, `.venv`, and `.mcp.json` (`tools/studio_mcp.py`) are ready immediately.
+2. **Commit Attribution**: Always ensure commits use:
    - `Author: Ronie Joseph <roniejosephv@gmail.com>`
    - `Committer: Ronie Joseph <roniejosephv@gmail.com>`
-2. **Language Invariant**: Do NOT introduce Chinese characters into `software/studio/`, `software/image/`, `software/updater/`, `software/duck-echo/`, or `tools/`. Always run `python3 software/studio/tests/test_no_cjk.py && python3 run_cjk_check.py` before committing.
-3. **Recent v2.1.0-armature Additions (Dec 2026)**:
+3. **Language Invariant**: Do NOT introduce Chinese characters into `software/studio/`, `software/image/`, `software/updater/`, `software/duck-echo/`, or `tools/`. Always run `python3 run_cjk_check.py && python3.12 -I software/studio/tests/test_no_cjk.py` before committing.
+4. **v2.1 & v2.2 Additions (Dec 2026)**:
    - Full English translation/cleanup across `software/duck-echo`, `software/image`, `software/updater`, `tools/radxa`, and `tools/servo-web`.
-   - Built-in SD card flasher (`studio/flasher.py`, `web/flash.js`, `tools/flash_armature.py`) with `ARMATURE` FAT16 provisioning.
-   - Eval Map (`studio/eval_map.py`, `web/eval-map.js`), Version Manifest (`studio/version_manifest.py`), and Embedded Agent Drawer (`studio/agent/`, `web/agent-drawer.js`, `web/semantic-dom.js`, `tools/studio_mcp.py`).
-   - Hardware bench bring-up & 24MHz 8CH Logic Analyzer workflow (`docs/HARDWARE_BENCH_BRINGUP_AND_LA_GUIDE.md`, `tools/imu200/bench_la.py`).
-   - CH343 kernel module payload (`software/image/payload/ch343.ko`) and `microduck-bus-autodetect` systemd service.
-4. **Deployment Workflow**:
+   - Built-in SD card flasher (`studio/flasher.py`, `web/flash.js`, `tools/flash_armature.py`), `Version Manifest` (`studio/version_manifest.py`), and `CH343` + `microduck-bus-autodetect`.
+   - **Servo Safety & Failure Evidence Map** (`studio/servo_safety.py`, `servo_ops.py`, `imu.py`): register auditing, overload hardening (`unload=44, overload_torque=120`), stand/calib pre-flight gates, and 20 Hz `MotionStallGuard`.
+   - **5-Node Control Graph & Zero-Conflict Loop Test** (`studio/control_graph.py`, `studio/loop_test.py`, `studio/eval_map.py`, passwordless `microduck-helper` verbs).
+   - **Native 7-Stage `pstack` Engine, 14 Skills & `/mcp` Server** (`studio/agent/pstack_engine.py`, `studio/mcp_server.py`, `tools/studio_mcp.py`, `web/pipeline-rail.js`, `web/agent-drawer.js`, `web/semantic-dom.js`).
+5. **Deployment Workflow**:
    - Edit files locally in `software/studio/`.
-   - Test locally: `python3 software/studio/tests/test_no_cjk.py && python3 run_cjk_check.py`.
-   - Deploy to robot: `python3 tools/deploy_to_duck.py`.
-5. **No Destructive Overwrites**: Protect `BOM/Microduck_Replica_Electronics_BOM.xlsx` and `docs/HARDWARE_WIRING_GUIDE.md` as hardware source of truth.
+   - Test locally: `python3 run_cjk_check.py && (cd software/studio && python3.12 -I run_tests.py)`.
+   - Deploy to robot: `python3 tools/deploy_to_duck.py --host duck-c4ef.local` (or `tools/gate_deploy.sh <gate> web/<file>` for fast rollback-safe web edits).
+6. **No Destructive Overwrites**: Protect `BOM/Microduck_Replica_Electronics_BOM.xlsx` and `docs/HARDWARE_WIRING_GUIDE.md` as hardware source of truth.

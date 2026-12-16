@@ -21,6 +21,12 @@ TIER0_TOOLS = frozenset({
     "preflight_check",
     "servo_bus_scan",
     "imu_read_version",
+    "run_passive_loop_test",
+    "inspect_servo_health",
+    "servo_evidence_map",
+    "get_pipeline_status",
+    "get_observability_bundle",
+    "read_skill",
     "dom_navigate",
     "dom_describe",
     "ledger_audit",
@@ -31,6 +37,8 @@ TIER1_TOOLS = frozenset({
     "ledger_append",
     "dom_act",
     "robotd_restart",
+    "remediate_control_drift",
+    "run_pstack_gate",
 })
 
 TIER2_TOOLS = frozenset({
@@ -38,6 +46,8 @@ TIER2_TOOLS = frozenset({
     "soft_stand",
     "calibrate_all",
     "servo_assign_joint",
+    "servo_unjam_probe",
+    "servo_harden_protection",
     "imu_flash",
     "sync_robot",
 })
@@ -77,7 +87,17 @@ class AgentToolchain:
         defs = [
             ("get_robot_profile", "Read active RobotProfile (joints, voltage limits, ports, sensors).", {}),
             ("get_version_manifest", "Read Studio/OS version, CH343 driver state, IMU 200 catalog, commissioning state.", {}),
-            ("inspect_eval_map", "Evaluate all 8 Studio/hardware pipelines and deterministic errors.", {"route": {"type": "string"}}),
+            ("inspect_eval_map", "Evaluate all 8 Studio/hardware pipelines, Closed-Loop Control Graph, config parity, and deterministic errors.", {"route": {"type": "string"}}),
+            ("run_passive_loop_test", "Run non-destructive hardware loop audit across parity, power rail, robotd 50Hz RT loop, actuators, IMU 200, Camera & ToF.", {}),
+            ("inspect_servo_health", "Inspect per-servo health matrix, EEPROM limits/protection faults, calibration drift, and stuck-joint diagnostics.", {"servo_id": {"type": "integer"}}),
+            ("servo_evidence_map", "Read correlated Servo Failure Evidence Map (EEPROM protection gaps, offset saturation, calib-commit parity, and backup history).", {}),
+            ("get_pipeline_status", "Evaluate the 7-stage Studio Robotics Engineering Pipeline (0 Flash..6 Sensors/AI), blockers, and next safe action.", {}),
+            ("get_observability_bundle", "Read full Studio observability bundle (profile, version, 7-stage pipeline, Eval Map, Control Graph, Evidence Map, logs, DOM).", {"route": {"type": "string"}}),
+            ("read_skill", "Load a native pstack or Studio skill specification by ID (e.g. sharpen, interrogate, verify, browser-operate).", {"skill_id": {"type": "string"}}),
+            ("run_pstack_gate", "Execute a pstack lifecycle gate (sharpen, interrogate, verify, correct) and record evidence in decisions.tsv.", {"gate": {"type": "string"}, "note": {"type": "string"}}),
+            ("servo_unjam_probe", "Tier-2: Reboot a faulted servo (0x08) and optionally run <=15% torque bounded nudge (<=3 deg) when open.", {"servo_id": {"type": "integer"}, "allow_nudge": {"type": "boolean"}}),
+            ("servo_harden_protection", "Tier-2: Write EEPROM protection (unload=44, overload_torque=120) with torque OFF on unprotected servos.", {}),
+            ("remediate_control_drift", "Run 1-click Auto-Fix (eval.fix_sync_bus_port, eval.fix_clear_imu_lock, eval.fix_restart_robotd, eval.fix_phone_tls).", {"action": {"type": "string"}}),
             ("get_logs", "Read recent Studio logs filtered by level or category.", {"limit": {"type": "integer"}}),
             ("preflight_check", "Check Pi HAT UART/I2C, USB CH343 nodes, camera, ToF, IMU 200, and servos.", {}),
             ("servo_bus_scan", "Read live servo bus online status / IDs.", {}),
@@ -111,6 +131,13 @@ class AgentToolchain:
         expired = [k for k, v in self._pending.items() if now - v["created_at"] > CONFIRM_TTL_S]
         for k in expired:
             self._pending.pop(k, None)
+
+    def list_pending_confirmations(self) -> list[dict[str, Any]]:
+        self._prune_confirmations()
+        return [
+            {k: v[k] for k in ("nonce", "run_id", "tool", "args", "summary")}
+            for v in self._pending.values()
+        ]
 
     def requires_confirmation(self, name: str, args: dict[str, Any]) -> bool:
         if name in TIER2_TOOLS:
@@ -198,9 +225,92 @@ class AgentToolchain:
                 net=None,
                 updates=self.updates,
                 servo=self.servo,
+                sensors=self.sensors,
+                state_dir=self.state_dir,
                 active_route=route,
             )
             return {"ok": True, "eval_map": data}
+
+        if name == "run_passive_loop_test":
+            from ..loop_test import run_passive_loop_test
+
+            data = await asyncio.to_thread(
+                run_passive_loop_test,
+                robotd=self.robotd,
+                servo=self.servo,
+                sensors=self.sensors,
+                log=self.log,
+                state_dir=self.state_dir,
+            )
+            return {"ok": True, "loop_test": data}
+
+        if name == "inspect_servo_health":
+            from ..control_graph import build_control_graph, inspect_config_parity
+
+            par = await asyncio.to_thread(inspect_config_parity, servo=self.servo)
+            cg = await asyncio.to_thread(
+                build_control_graph, robotd=self.robotd, servo=self.servo, sensors=self.sensors,
+                state_dir=self.state_dir, parity=par,
+            )
+            act = next((n for n in cg.get("nodes") or [] if n.get("id") == "actuators"), {})
+            metrics = act.get("metrics") or {}
+            sid = args.get("servo_id")
+            if sid is not None:
+                sid = int(sid)
+                rows = [r for r in (metrics.get("servos") or []) if r.get("id") == sid]
+                faults = [f for f in (metrics.get("faults") or []) if f.get("id") == sid]
+                return {"ok": True, "servo_id": sid, "rows": rows, "faults": faults, "incidents": metrics.get("incidents") or []}
+            return {"ok": True, "status": act.get("status"), "faults": metrics.get("faults") or [],
+                    "servos": metrics.get("servos") or [], "incidents": metrics.get("incidents") or [],
+                    "errors_by_id": metrics.get("errors_by_id") or {}}
+
+        if name == "servo_unjam_probe":
+            if self.servo is None or getattr(self.servo, "state", None) != "open" or getattr(self.servo, "ops", None) is None:
+                return {"ok": False, "error": "Servo bus must be open (#/servos took over) for Tier-2 unjam_probe"}
+            sid = int(args["servo_id"])
+            allow_nudge = bool(args.get("allow_nudge", False))
+            tok = self.servo.op_begin("unjam_probe")
+            try:
+                res = await asyncio.to_thread(
+                    self.servo.ops.handle,
+                    {"op": "unjam_probe", "id": sid, "allow_nudge": allow_nudge, "confirm": True},
+                    tok,
+                )
+                return {"ok": True, "probe": res}
+            finally:
+                self.servo.op_end(tok)
+
+        if name == "servo_evidence_map":
+            from ..eval_map import _build_actuator_evidence_map
+            ev = await asyncio.to_thread(_build_actuator_evidence_map, servo=self.servo, state_dir=self.state_dir)
+            return {"ok": True, "evidence_map": ev}
+
+        if name == "servo_harden_protection":
+            if self.servo is None or getattr(self.servo, "state", None) != "open" or getattr(self.servo, "ops", None) is None:
+                return {"ok": False, "error": "Servo bus must be open (#/servos took over) for Tier-2 harden_protection"}
+            tok = self.servo.op_begin("harden_protection")
+            try:
+                res = await asyncio.to_thread(
+                    self.servo.ops.handle,
+                    {"op": "harden_protection", "ids": args.get("ids"), "unload": int(args.get("unload", 44)), "overload_torque": int(args.get("overload_torque", 120))},
+                    tok,
+                )
+                return {"ok": True, "result": res}
+            finally:
+                self.servo.op_end(tok)
+
+        if name == "remediate_control_drift":
+            from .. import helper
+            from ..loop_test import run_remediation
+
+            action = str(args.get("action") or "")
+            return await asyncio.to_thread(
+                run_remediation,
+                action,
+                helper_mod=helper,
+                flasher=self.flasher,
+                by="Native Agent",
+            )
 
         if name == "get_logs":
             lim = max(1, min(100, int(args.get("limit") or 30)))
@@ -343,5 +453,88 @@ class AgentToolchain:
             target = str(args.get("target") or "radxa@duck-c4ef.local")
             data = await asyncio.to_thread(self.flasher.sync_robot_delta, target=target)
             return {"ok": bool(data.get("ok")), "data": data}
+
+        if name == "get_pipeline_status":
+            from ..eval_map import build_eval_map
+            from .pstack_engine import evaluate_pipeline
+
+            man = await asyncio.to_thread(collect_manifest, state_dir=self.state_dir, robotd=self.robotd, servo=self.servo)
+            prof = profile_summary(active_profile(self.state_dir))
+            emap = await asyncio.to_thread(
+                build_eval_map,
+                log=self.log, flasher=self.flasher, robotd=self.robotd,
+                updates=self.updates, servo=self.servo, sensors=self.sensors,
+                state_dir=self.state_dir, active_route=str(args.get("route") or "/"),
+            )
+            pipe = evaluate_pipeline(
+                profile=prof,
+                manifest=man,
+                eval_map=emap,
+                pending_confirmations=self.list_pending_confirmations(),
+            )
+            return {"ok": True, "pipeline": pipe}
+
+        if name == "get_observability_bundle":
+            from ..eval_map import build_eval_map
+            from .pstack_engine import build_context_bundle
+
+            route = str(args.get("route") or "/")
+            prof = profile_summary(active_profile(self.state_dir))
+            man = await asyncio.to_thread(collect_manifest, state_dir=self.state_dir, robotd=self.robotd, servo=self.servo)
+            emap = await asyncio.to_thread(
+                build_eval_map,
+                log=self.log, flasher=self.flasher, robotd=self.robotd,
+                updates=self.updates, servo=self.servo, sensors=self.sensors,
+                state_dir=self.state_dir, active_route=route,
+            )
+            logs = self.log.recent(limit=25) if (self.log is not None and hasattr(self.log, "recent")) else []
+            bundle = build_context_bundle(
+                profile=prof,
+                manifest=man,
+                eval_map=emap,
+                recent_logs=logs,
+                pending_confirmations=self.list_pending_confirmations(),
+                ledger_audit=self.ledger.audit(),
+                dom_snapshot=self.dom_bridge.cached_snapshot(),
+            )
+            return {"ok": True, "bundle": bundle}
+
+        if name == "read_skill":
+            from .runtime import load_skill
+
+            sid = str(args.get("skill_id") or "").strip()
+            body = load_skill(sid)
+            if not body:
+                return {"ok": False, "error": f"Unknown pstack skill: {sid!r}"}
+            return {"ok": True, "skill_id": sid, "content": body}
+
+        if name == "run_pstack_gate":
+            from ..eval_map import build_eval_map
+            from .pstack_engine import evaluate_pipeline
+
+            gate = str(args.get("gate") or "interrogate").strip().lower()
+            note = str(args.get("note") or "").strip()
+            prof = profile_summary(active_profile(self.state_dir))
+            man = await asyncio.to_thread(collect_manifest, state_dir=self.state_dir, robotd=self.robotd, servo=self.servo)
+            emap = await asyncio.to_thread(
+                build_eval_map,
+                log=self.log, flasher=self.flasher, robotd=self.robotd,
+                updates=self.updates, servo=self.servo, sensors=self.sensors,
+                state_dir=self.state_dir, active_route="/eval",
+            )
+            pipe = evaluate_pipeline(
+                profile=prof, manifest=man, eval_map=emap,
+                pending_confirmations=self.list_pending_confirmations(),
+            )
+            gate_status = pipe["pstack_gates"].get(gate, pipe["overall_status"])
+            self.ledger.append(
+                run_id=run_id,
+                phase=f"pstack:{gate}",
+                skill=gate,
+                decision=f"Gate `{gate}` checked at stage {pipe['current_stage_index']} ({pipe['current_stage_title']})" + (f" · {note}" if note else ""),
+                evidence=pipe["next_safe_action"],
+                status="ok" if gate_status in ("ok", "clear", "active") else "warn",
+            )
+            return {"ok": True, "gate": gate, "gate_status": gate_status, "pipeline": pipe}
 
         return {"ok": False, "error": f"Unknown tool: {name}"}

@@ -1,0 +1,59 @@
+name: Armature Duck 2.0 CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check zero CJK characters across active software and tools
+        run: |
+          python3 run_cjk_check.py
+          python3 -I software/studio/tests/test_no_cjk.py
+
+      - name: Verify cross-machine bootstrap and Studio selfcheck
+        run: |
+          python3 scripts/bootstrap.py --check --python python3
+          cd software/studio && python3 -I run.py --selfcheck
+
+      - name: Check frontend JS syntax and CSS brace balance
+        run: |
+          for f in software/studio/web/*.js; do
+            node --check "$f"
+          done
+          python3 - <<'PY'
+          import pathlib, re
+          for p in sorted(pathlib.Path("software/studio/web").glob("*.css")):
+              s = re.sub(r"/\*.*?\*/", "", p.read_text(encoding="utf-8"), flags=re.S)
+              d = 0
+              for ch in s:
+                  d += (ch == "{")
+                  d -= (ch == "}")
+                  if d < 0:
+                      raise SystemExit(f"Negative brace depth in {p}")
+              if d != 0:
+                  raise SystemExit(f"Unclosed braces ({d}) in {p}")
+          print("CSS brace check OK")
+          PY
+
+      - name: Run full Studio test suite
+        run: |
+          cd software/studio
+          python3 -I run_tests.py

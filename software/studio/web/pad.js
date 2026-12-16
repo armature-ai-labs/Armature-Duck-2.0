@@ -997,7 +997,7 @@ function Remote({ st, pad, link, vp }) {
     if (!b) return null;
     const lit = mirror && ((b.op === 'stand' || b.op === 'walk' || b.op === 'walk_stop') ? lb.start : b.op === 'sit' ? (bindOf('dpad_down') === 'sit_toggle' && lb.dd) : false);
     const off = !b.ok || (b.op !== 'walk_stop' && (locked || busy));
-    return html`<button class=${cx('pd-big', extra, lit && 'pd-lit')} disabled=${off} onClick=${() => press(b)}
+    return html`<button class=${cx('pd-big', extra, lit && 'pd-lit')} data-armature-id=${`pad.btn.${b.op}`} disabled=${off} onClick=${() => press(b)}
       title=${b.ok ? (b.call ? `RPC: ${b.call}` : '') : b.why}>
       <b>${b.label}</b><small>${busy ? 'Waiting…' : b.ok ? (b.note || (b.op === 'walk_stop' ? 'Stop and hold standing' : '')) : b.why}</small></button>`;
   };
@@ -1009,14 +1009,14 @@ function Remote({ st, pad, link, vp }) {
   };
   const skWhy = common(m.skills), actWhy = common(m.actions), comboWhy = common(m.combos);
   const why = (text) => (text ? html`<p class="pd-small-p pd-why">${text}</p>` : null);
-  return html`<section class="board pd-card pd-remote" id="pd-remote" tabIndex="-1">
+  return html`<section class="board pd-card pd-remote" id="pd-remote" tabIndex="-1" data-armature-id="pad.remote" data-armature-role="telemetry" data-armature-value=${m.posture_cn || 'unknown'}>
     <div class="pd-card-h">
       <h3>Remote Control</h3>
-      <span class="pd-pose">Posture: <b>${m.posture_cn || '—'}</b></span>
+      <span class="pd-pose" data-armature-id="pad.posture" data-armature-role="telemetry" data-armature-value=${m.posture_cn || 'unknown'}>Posture: <b>${m.posture_cn || '—'}</b></span>
       <span class="sv-spacer"></span>
       ${d ? html`<span class=${cx('pd-tag', !d.mine && 'pd-warn')}>${d.mine ? 'This tab driving' : `${d.by || 'Another tab'} driving`}</span>` : null}
       ${locked ? html`<button class="btn-light" onClick=${takeOver}>Take Over</button>` : null}
-      <button class="estop pd-relax" title="Disable torque on all 15 servos (E-Stop)"
+      <button class="estop pd-relax" data-armature-id="pad.estop" title="Disable torque on all 15 servos (E-Stop)"
         onClick=${(e) => { e.currentTarget.blur(); vp.estop(); }}>E-Stop</button>
     </div>
     <p class="pd-small-p pd-leave-note">Scrolling away or switching tabs automatically releases all sticks and held actions.</p>

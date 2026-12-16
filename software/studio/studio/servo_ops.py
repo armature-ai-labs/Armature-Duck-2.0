@@ -543,11 +543,24 @@ class ServoOps:
         return {"started": len(goals), "seconds": seconds, "mode": mode}
 
     def _run_move(self, goals, seconds, mode, acc):
+        from .servo_safety import MotionStallGuard
+
+        guard = MotionStallGuard(goals, JOINT)
         try:
             if mode == "profile" and seconds > 0:
                 self._profile(goals, seconds, acc)
-                if self._motion_stop.wait(seconds + 0.4):
-                    return
+                deadline = time.monotonic() + seconds + 0.4
+                while time.monotonic() < deadline:
+                    if self._motion_stop.wait(0.05) or self.s.halted:
+                        return
+                    try:
+                        st_live = self.bus.states(list(goals))
+                        tripped, incident = guard.step(st_live)
+                        if tripped and incident:
+                            self._trip_stall_guard(incident)
+                            return
+                    except Exception:
+                        pass
             else:
                 st = self.bus.states(list(goals))
                 start = {i: (st[i]["pos"] if st.get(i) else p) for i, p in goals.items()}
@@ -562,6 +575,14 @@ class ServoOps:
                     self._stream(g, 0.05)
                     if self._motion_stop.wait(0.05):
                         return
+                    try:
+                        st_live = self.bus.states(list(goals))
+                        tripped, incident = guard.step(st_live)
+                        if tripped and incident:
+                            self._trip_stall_guard(incident)
+                            return
+                    except Exception:
+                        pass
             if not self.s.halted:
                 self.goals_verify(goals)
                 self.release_speed(list(goals))
@@ -571,6 +592,18 @@ class ServoOps:
             pass
         except Exception as e:  # noqa: BLE001
             self.log(f"Motion error: {type(e).__name__}: {e}", "Motion", "error", exc=True)
+
+    def _trip_stall_guard(self, incident):
+        """Immediately relax all servos and record structured safety incident."""
+        self.s.record_incident(incident)
+        self.log(f"Safety Stall Guard tripped: {incident['summary']}", "Safety", "error", raw=json.dumps(incident))
+        try:
+            self.s.relax(f"Stall Guard: {incident['summary']}", sync=True)
+        except Exception:
+            try:
+                self.bus.sync_write(40, 1, [(i, bytes([0])) for i in IDS])
+            except Exception:
+                pass
 
     def _profile(self, want, seconds, acc):
         """Write regs 41..47 (accel, goal, time=0, speed) for onboard trapezoidal profile."""
@@ -629,10 +662,25 @@ class ServoOps:
         d = self.dirs()
         return label, {i: int(round(2048 + a * 4096 / (2 * math.pi) * d.get(i, -1))) for i, a in rad.items()}
 
-    def soft_stand(self, seconds=2.2, mode="profile", acc=15):
-        """Brownout-safe Soft Stand: check bus voltage, stagger torque-on by group, clamp ramp."""
+    def _load_cal_map(self):
+        cal_map = {}
+        cal_path = ROBOT_ETC + "/hd1910-calibration.toml"
+        if os.path.isfile(cal_path):
+            try:
+                import tomllib  # noqa: PLC0415
+                data = tomllib.loads(open(cal_path, "rb").read().decode("utf-8"))
+                for j in data.get("joints") or []:
+                    if isinstance(j, dict) and "id" in j and isinstance(j.get("calibrated"), bool):
+                        cal_map[int(j["id"])] = j["calibrated"]
+            except Exception:
+                pass
+        return cal_map
+
+    def soft_stand(self, seconds=2.2, mode="profile", acc=15, force=False):
+        """Brownout-safe Soft Stand: check voltage, servo alarms/calibration pre-flight, stagger torque, clamp ramp."""
         self.guard()
         from .profiles import active_profile
+        from .servo_safety import preflight_stand_check
 
         prof = active_profile(self.state_dir)
         brownout = float((prof.get("voltage") or {}).get("brownout_v") or 6.5)
@@ -640,6 +688,15 @@ class ServoOps:
         volts = snap.get("avg_volts")
         if volts is not None and volts < brownout:
             raise Refused(f"Bus voltage {volts:.1f} V is below brownout threshold {brownout:.1f} V; charge 2S battery before Stand")
+        _, goals = self.official_goals("stand", for_send=False)
+        cal_map = self._load_cal_map()
+        if not self.s.sim:
+            pf = preflight_stand_check(snap.get("rows") or [], goals=goals, cal_map=cal_map or None, min_v=brownout, force=bool(force))
+            if not pf["ok"] and not force:
+                msg = "Unsafe Stand blocked: " + "; ".join(pf["reasons"][:3])
+                self.s.record_incident({"code": "UNSAFE_STAND_PRECONDITION", "blocked_ids": pf["blocked_ids"], "summary": msg})
+                self.log(msg, "Safety", "error")
+                raise Refused(msg)
         groups = [g.get("ids") or [] for g in (prof.get("stagger_groups") or []) if g.get("ids")]
         if not groups:
             groups = [[20, 21, 22, 23, 24], [10, 11, 12, 13, 14], [30, 31, 32, 33, 34]]
@@ -763,7 +820,8 @@ class ServoOps:
         return fn, rows
 
     def probe_offset_sign(self, i):
-        """Probe offset sign (+1 step) to see whether raw = base + offset or base - offset."""
+        """Probe offset sign (+1/-1 step) to see whether raw = base + offset or base - offset."""
+        self._last_probe_stalled = None
         if self.offset_sign is not None:
             return self.offset_sign
         try:
@@ -774,10 +832,25 @@ class ServoOps:
             self.write_off(i, o0 + 1)
             self.wait_off_change(i, o0)
             r1 = self.read_pos(i)
+            if r1 == r0 and abs(o0 - 1) <= OFFSET_LIMIT:
+                self.write_off(i, o0 - 1)
+                self.wait_off_change(i, o0 + 1)
+                r_neg = self.read_pos(i)
+                self.write_off(i, o0)
+                self.wait_off_change(i, o0 - 1)
+                self.bus.lock(i)
+                if r_neg == r0:
+                    self._last_probe_stalled = (i, r0)
+                    self.log(f"Offset sign probe: #{i} +1/-1 did not change position ({r0}); joint may be mechanically bound", "Calibration", "warn")
+                    return None
+                self.offset_sign = -1 if r_neg > r0 else 1
+                self.log(f"Offset sign probe: #{i} -1 -> {r0}->{r_neg} (raw = base {'+' if self.offset_sign > 0 else '-'} offset)", "Calibration")
+                return self.offset_sign
             self.write_off(i, o0)
             self.wait_off_change(i, o0 + 1)
             self.bus.lock(i)
             if r1 == r0:
+                self._last_probe_stalled = (i, r0)
                 self.log(f"Offset sign probe: #{i} +1 did not change position ({r0}); fallback will test both", "Calibration", "warn")
                 return None
             self.offset_sign = 1 if r1 > r0 else -1
@@ -926,27 +999,64 @@ class ServoOps:
                          "diff_deg": None if pos is None else round((2048 - pos) * 360 / 4096, 1)})
         return {"name": "Official Zero 2048", "rows": rows, "big_deg": CALIB_BIG_DEG, "sim": self.s.sim}
 
-    def calibrate(self, ids):
+    def calibrate(self, ids, force=False):
         """Calibrate selected servos so their current position becomes 2048 (official zero)."""
+        from .servo_safety import check_calibrate_preconditions
         self.guard()
         ids = [i for i in ids if i in IDS]
         if not ids:
             raise Refused("No servos selected for calibration")
+        pre = check_calibrate_preconditions(getattr(self.s, "rows", []) or [], ids)
+        if not pre["ok"] and not force:
+            raise Refused("Calibration blocked: " + "; ".join(pre["blocked"]))
+        for w in pre["warnings"]:
+            self.log(f"Calibration preflight: {w}", "Calibration", "warn")
         self.stop(quiet=True)
         with self.calib_lock:
-            res = self._calibrate(ids)
-            if res["ok"] and not self.s.halted:
-                res["hold"] = self.torque_on_aligned(res["ok"])
+            res = self._calibrate(ids, force=force)
+            skip_set = {int(k) for k in (res.get("big") or {})} | {int(k) for k in (res.get("near_sat") or [])}
+            safe_hold = [i for i in res.get("ok", []) if i not in skip_set]
+            skipped_hold = [i for i in res.get("ok", []) if i not in safe_hold]
+            if skipped_hold:
+                self.log(
+                    f"Skipped auto torque-on for {skipped_hold} after >=30 deg or near-saturation calibration; verify free range first",
+                    "Calibration",
+                    "warn",
+                )
+            if safe_hold and not self.s.halted:
+                res["hold"] = self.torque_on_aligned(safe_hold)
+            res["skipped_hold"] = skipped_hold
             self.s.refresh_static(ids)
         return res
 
-    def _calibrate(self, ids):
+    def _calibrate(self, ids, force=False):
+        from .servo_safety import OFFSET_SATURATION_WARN
         sim = self.s.sim
         self.log(f"Calibrating {len(ids)} servos to zero 2048: {ids}" + (" (sim: temp backup, poses unchanged)" if sim else ""), "Calibration")
         fn, before = self.backup_calibration(ids)
         self.log(f"Backup saved to {self.calib_dir()}{os.sep}{fn}", "Calibration")
-        self.probe_offset_sign(next((i for i in ids if "offset" in before.get(str(i), {})), ids[0]))
-        ok, bad, deltas, big = [], {}, {}, {}
+        probe_id = next((i for i in ids if "offset" in before.get(str(i), {})), ids[0])
+        self.probe_offset_sign(probe_id)
+        ok, bad, deltas, big, near_sat = [], {}, {}, {}, []
+        stalled_probe = getattr(self, "_last_probe_stalled", None)
+        if stalled_probe and not force:
+            sid, r0 = stalled_probe
+            try:
+                st_live = self.bus.state(sid) or {}
+            except Exception:
+                st_live = {}
+            cur_ma = abs(float(st_live.get("current_ma") or 0.0))
+            ld = abs(int(st_live.get("load") or 0))
+            if st_live.get("status_text") or ld >= 100 or cur_ma >= 80.0:
+                msg = f"Offset sign probe (+1/-1) did not move position ({r0}) under load ({ld}, {cur_ma:.0f}mA); joint may be mechanically bound"
+                bad[sid] = msg
+                if hasattr(self.s, "record_incident"):
+                    self.s.record_incident({"code": "CALIB_PROBE_STALL", "id": sid, "joint": JOINT.get(sid, f"ID {sid}"),
+                                            "pos": r0, "summary": f"#{sid} {JOINT.get(sid, sid)}: {msg}"})
+                self.log(f"Calibration aborted for #{sid}: {msg}", "Calibration", "error")
+                if len(ids) == 1:
+                    return {"ok": ok, "bad": {str(k): v for k, v in bad.items()}, "backup": fn, "big": {}, "near_sat": []}
+                ids = [i for i in ids if i != sid]
         for i in ids:
             if self.s.latched:
                 bad[i] = "Torque-off latched, remaining skipped"
@@ -970,6 +1080,12 @@ class ServoOps:
                 deltas[str(i)] = r["target"] - r["pre"]
                 if abs(deltas[str(i)]) * 360 / 4096 > CALIB_BIG_DEG:
                     big[i] = deltas[str(i)] * 360 / 4096
+                try:
+                    cur_off = self.read_off(i)
+                    if abs(cur_off) >= OFFSET_SATURATION_WARN:
+                        near_sat.append(i)
+                except Exception:
+                    pass
             else:
                 bad[i] = r["why"]
         # Persist pose migration plan before mutating pose files
@@ -992,7 +1108,7 @@ class ServoOps:
         self.log(f"Calibration complete: {len(ok)} OK {ok}" + (f"; {len(bad)} failed {sorted(bad)}" if bad else "")
                  + f"; backup {fn}", "Calibration", "warn" if bad or big else "info")
         return {"ok": ok, "bad": {str(k): v for k, v in bad.items()}, "backup": fn,
-                "big": {str(k): round(v, 1) for k, v in big.items()}}
+                "big": {str(k): round(v, 1) for k, v in big.items()}, "near_sat": near_sat}
 
     def undo(self):
         """Restore offsets from latest calibration backup (torque off -> unlock -> write 31 -> lock)."""
@@ -1238,6 +1354,127 @@ class ServoOps:
         self.log(f"#{sid} reboot 0x08 (torque off, returns in ~0.8s)", "Register")
         return {}
 
+    def health_audit(self, ids=None):
+        """Passive (torque-off) register & health classification across servos."""
+        from .servo_safety import classify_all_servos, read_protection_regs
+
+        target_ids = [int(i) for i in (ids or self.present() or IDS) if int(i) in IDS]
+        states = self.bus.states(target_ids)
+        rows = []
+        for sid in target_ids:
+            st = states.get(sid)
+            if not st:
+                continue
+            prot = read_protection_regs(self.bus, sid)
+            rows.append({
+                "id": sid, "en": JOINT.get(sid, f"ID {sid}"),
+                "raw": st["pos"], "volt": st["volt"], "temp": st["temp"],
+                "load": st["load"], "current_ma": st["current_ma"],
+                "status": st["status_text"], "moving": st["moving"], "goal": st["goal"],
+                **prot,
+            })
+        cal_map = self._load_cal_map()
+        res = classify_all_servos(rows, cal_map=cal_map or None)
+        res["audited_ids"] = target_ids
+        return res
+
+    def safe_nudge(self, sid, max_torque_pct=15, deg=3.0, confirm=False):
+        """Gated ultra-low-torque bounded probe (<=15% torque, <=3 deg) to classify stuck servo."""
+        self.guard()
+        if not confirm:
+            raise Refused("Bounded safe nudge requires explicit confirm=True")
+        from .servo_safety import DEG_PER_TICK, NUDGE_CURRENT_ABORT_MA, NUDGE_TORQUE_LIMIT, OPEN_DRIVE_CURRENT_MA, classify_servo_row, read_protection_regs
+
+        sid = int(sid)
+        if sid == IMU_BUS_ID:
+            raise Refused(f"ID {IMU_BUS_ID} is the IMU board, not a servo")
+        if self.bus.ping(sid) is None:
+            raise Refused(f"Servo #{sid} is offline on the bus")
+        prot = read_protection_regs(self.bus, sid)
+        st0 = self.bus.state(sid)
+        pos0 = st0["pos"]
+        lo, hi = prot.get("min_angle"), prot.get("max_angle")
+        if isinstance(lo, int) and isinstance(hi, int) and 0 < hi <= 4095 and (lo > 0 or hi < 4095):
+            if pos0 <= lo + 25 or pos0 >= hi - 25:
+                res = {"id": sid, "verdict": "ANGLE_LIMIT_TRAP", "pos_before": pos0, "pos_after": pos0,
+                       "delta_ticks": 0, "max_current_ma": 0.0, "max_load": 0, "protection": prot}
+                return res
+
+        cap = max(50, min(NUDGE_TORQUE_LIMIT, int(round(max_torque_pct * 10))))
+        step_ticks = max(12, min(40, int(round(abs(float(deg)) / DEG_PER_TICK))))
+        target = min(4095, pos0 + step_ticks) if pos0 + step_ticks <= 4095 else max(0, pos0 - step_ticks)
+        old_limit = prot.get("torque_limit") or 1000
+        max_cur, max_load, aborted = 0.0, 0, False
+        alarm = ""
+        try:
+            self.bus.write_u16(sid, 42, enc_sm(pos0))
+            self.bus.write_u8(sid, 41, 10)
+            self.bus.write_u16(sid, 46, enc_sm(150))
+            if not self._gains_then_torque(sid, []):
+                raise Refused(f"Servo #{sid} gains check failed before bounded nudge")
+            self.bus.write_u16(sid, 48, cap)
+            self.bus.write_u16(sid, 42, enc_sm(target))
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 0.35:
+                time.sleep(0.05)
+                cur = self.bus.state(sid)
+                c_ma = abs(float(cur.get("current_ma") or 0.0))
+                ld = abs(int(cur.get("load") or 0))
+                max_cur = max(max_cur, round(c_ma, 1))
+                max_load = max(max_load, ld)
+                if cur.get("status_text"):
+                    alarm = cur["status_text"]
+                    aborted = True
+                    break
+                if c_ma >= NUDGE_CURRENT_ABORT_MA:
+                    aborted = True
+                    break
+            st_mid = self.bus.state(sid)
+            pos_mid = st_mid["pos"]
+            if not aborted:
+                self.bus.write_u16(sid, 42, enc_sm(pos0))
+                time.sleep(0.25)
+        finally:
+            try:
+                self.bus.write_u8(sid, 40, 0)
+                self.bus.write_u16(sid, 48, int(old_limit))
+                self.release_speed([sid])
+            except Exception:
+                pass
+        delta = abs(pos_mid - pos0)
+        if aborted or (delta <= 2 and (max_cur >= 180.0 or max_load >= 250)):
+            verdict = "MECHANICAL_BIND_OR_STALL"
+        elif delta <= 2 and max_cur < OPEN_DRIVE_CURRENT_MA:
+            verdict = "DEAD_MOTOR_OR_OPEN_DRIVE"
+        elif delta >= max(6, step_ticks // 3):
+            verdict = "FREED_OK"
+        else:
+            verdict = "MECHANICAL_BIND_OR_STALL"
+        res = {"id": sid, "joint": JOINT.get(sid, f"ID {sid}"), "verdict": verdict,
+               "pos_before": pos0, "pos_after": pos_mid, "target": target,
+               "delta_ticks": delta, "max_current_ma": max_cur, "max_load": max_load,
+               "alarm": alarm, "torque_cap": cap, "protection": prot}
+        row = {**st_mid, "raw": pos_mid, "id": sid, "en": JOINT.get(sid), **prot}
+        res["classified"] = classify_servo_row(row, calib_entry=self._load_cal_map().get(sid), nudge_result=res)
+        if verdict != "FREED_OK":
+            self.s.record_incident({"code": verdict, "id": sid, "joint": res["joint"],
+                                    "summary": f"#{sid} {res['joint']} probe: {verdict} (cur={max_cur} mA, delta={delta} ticks)"})
+        self.log(f"Safe nudge #{sid}: {verdict} delta={delta} max_cur={max_cur}mA max_load={max_load}", "Safety",
+                 "info" if verdict == "FREED_OK" else "warn")
+        return res
+
+    def unjam_probe(self, sid, allow_nudge=False, confirm=False):
+        """Reboot servo 0x08 to clear soft overload latch, re-audit registers, and optionally safe_nudge."""
+        self.guard()
+        sid = int(sid)
+        self.reboot(sid)
+        time.sleep(0.95)
+        audit = self.health_audit([sid])
+        if allow_nudge:
+            nudge = self.safe_nudge(sid, confirm=confirm)
+            return {"id": sid, "rebooted": True, "audit": audit, "nudge": nudge}
+        return {"id": sid, "rebooted": True, "audit": audit, "nudge": None}
+
     def set_id(self, old, new):
         self.guard()
         old, new = int(old), int(new)
@@ -1291,13 +1528,53 @@ class ServoOps:
             raise Refused(f"ID {IMU_BUS_ID} is the IMU board, not a servo")
         pos = self.bus.read_u16(sid, 56)
         target = min(4095, pos + 55) if pos + 55 <= 4095 else max(0, pos - 55)
-        self.bus.write_u8(sid, 40, 1)
+        self.bus.write_u16(sid, 42, pos)
+        if not self._gains_then_torque(sid, []):
+            raise Refused(f"Servo #{sid} gains check failed before pulse")
         self.bus.write_u16(sid, 42, target)
         time.sleep(0.22)
         self.bus.write_u16(sid, 42, pos)
         time.sleep(0.22)
         self.bus.write_u8(sid, 40, 0)
         return {"ok": True, "id": sid, "pos": pos}
+
+    def harden_protection(self, ids=None, unload=44, overload_torque=120):
+        """Enforce torque-off and write EEPROM protection (unload=44, overload_torque=120) on unprotected servos."""
+        self.guard()
+        self.stop(quiet=True)
+        target_ids = [int(i) for i in (ids or self.present()) if int(i) in IDS]
+        if not target_ids:
+            raise Refused("No online servos found to harden")
+        ok, skipped, updated = [], [], {}
+        with self.calib_lock:
+            for sid in target_ids:
+                self.bus.write_u8(sid, 40, 0)
+                cur_unload = self.bus.read_u8(sid, 19)
+                cur_ov = self.bus.read_u8(sid, 36)
+                if cur_unload == unload and cur_ov <= overload_torque:
+                    skipped.append(sid)
+                    continue
+                try:
+                    self.bus.unlock(sid)
+                    if cur_unload != unload:
+                        self.bus.write_u8(sid, 19, int(unload))
+                    if cur_ov > overload_torque:
+                        self.bus.write_u8(sid, 36, int(overload_torque))
+                    new_unload = self.bus.read_u8(sid, 19)
+                    new_ov = self.bus.read_u8(sid, 36)
+                    updated[str(sid)] = {
+                        "before": {"unload": cur_unload, "overload_torque": cur_ov},
+                        "after": {"unload": new_unload, "overload_torque": new_ov},
+                    }
+                    ok.append(sid)
+                finally:
+                    try:
+                        self.bus.lock(sid)
+                    except Exception:
+                        pass
+        self.s.refresh_static(target_ids)
+        self.log(f"Hardened EEPROM protection: updated={ok}, already_safe={skipped} (unload={unload}, overload_torque<={overload_torque})", "Safety")
+        return {"ok": ok, "skipped": skipped, "updated": updated, "unload": int(unload), "overload_torque": int(overload_torque)}
 
     def timing(self, n=200):
         """Run sync_read across all online servos n times to measure latency and failures."""
@@ -1396,7 +1673,15 @@ class ServoOps:
         if op == "set_dir":
             return self.set_dir(args["id"], args["dir"])
         if op == "soft_stand":
-            return self.soft_stand(float(args.get("seconds", 2.2)), args.get("mode", "profile"), int(args.get("acc", 15)))
+            return self.soft_stand(float(args.get("seconds", 2.2)), args.get("mode", "profile"), int(args.get("acc", 15)), force=bool(args.get("force", False)))
+        if op == "health_audit":
+            return self.health_audit(args.get("ids"))
+        if op == "safe_nudge":
+            return self.safe_nudge(args["id"], float(args.get("max_torque_pct", 15)), float(args.get("deg", 3.0)), confirm=bool(args.get("confirm", False)))
+        if op == "unjam_probe":
+            return self.unjam_probe(args["id"], allow_nudge=bool(args.get("allow_nudge", False)), confirm=bool(args.get("confirm", False)))
+        if op == "harden_protection":
+            return self.harden_protection(args.get("ids"), int(args.get("unload", 44)), int(args.get("overload_torque", 120)))
         if op == "auto_commission_step":
             return self.auto_commission_step(args.get("target_id"))
         if op == "unlatch":

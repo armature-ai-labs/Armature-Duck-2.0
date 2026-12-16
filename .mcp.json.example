@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "armature-studio": {
+      "command": "python3.12",
+      "args": [
+        "./tools/studio_mcp.py"
+      ],
+      "env": {
+        "ARMATURE_STUDIO_URL": "http://duck-c4ef.local:8000",
+        "ARMATURE_RADXA_HOST": "duck-c4ef.local",
+        "ARMATURE_RADXA_USER": "radxa"
+      }
+    }
+  }
+}

@@ -25,4 +25,14 @@ Thumbs.db
 *.img
 *.img.xz
 *.iso
+*.tar.gz
+
+# Local workstation runtime, MCP, venv, and test scratch outputs
+.venv/
+.uv-python/
+.mcp.json
+software/studio/.deployed/
+software/studio/_testlogs/
+software/studio/state/
+software/studio/logs/
 

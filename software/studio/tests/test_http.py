@@ -1175,7 +1175,7 @@ class ServoSessionBatch3Test(unittest.IsolatedAsyncioTestCase):
         before = (self.servo.port, self.servo.sim)
         r = await self.cmd(c, "p1", "servo.open", {"port": "/dev/ttyS99"})
         self.assertFalse(r["ok"])
-        self.assertIn("Cannot switch serial port", r["reason"])
+        self.assertIn("Release torque (Torque All Off) before switching serial port", r["reason"])
         self.assertEqual(self.servo.state, "open")
         self.assertEqual((self.servo.port, self.servo.sim), before)
         self.assertTrue(self.rd.paused)
