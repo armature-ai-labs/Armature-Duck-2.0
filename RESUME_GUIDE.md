@@ -12,13 +12,17 @@ git clone https://github.com/armature-ai-labs/Armature-Duck-2.0.git
 cd Armature-Duck-2.0
 ```
 
-### 1.2 Python Environment Setup
-We recommend Python 3.11 or newer (Python 3.13 is used on the duck):
+### 1.2 Zero-Config Workstation Bootstrap (Mac / Linux / Windows)
+macOS ships `/usr/bin/python3` (`3.9.x`), which cannot run Studio's Python `3.10+` type syntax. Always run the repo bootstrapper first (compatible with Python `3.9+` out of the box):
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-pip install -r software/studio/deps/requirements-dev.txt 2>/dev/null || true
+python3 scripts/bootstrap.py --verify
 ```
+What this does automatically:
+- Finds or provisions Python `>= 3.10` (`3.12` via `uv`) and creates `.venv` wired to the vendored runtime packages in `software/studio/deps/` (no PyPI install required).
+- Generates a local gitignored `.mcp.json` connecting `tools/studio_mcp.py` to `http://duck-c4ef.local:8000` (pass `--install-antigravity` to also register `armature-studio` in `~/.gemini/antigravity/mcp_config.json`).
+- Runs `run_cjk_check.py`, `test_no_cjk.py`, `run.py --selfcheck`, `node --check web/*.js`, and core Studio tests.
+
+Read [AGENTS.md](AGENTS.md) and [HANDOFF.md](HANDOFF.md) when handing the cloned workspace to any AI coding assistant.
 
 ---
 
@@ -55,11 +59,13 @@ When powered on, the duck connects to your local network or hosts its own hotspo
 - **Microduck Studio Web Console**:
   - HTTP: `http://duck-c4ef.local:8000/` (or `http://192.168.100.245:8000/`)
   - HTTPS (for mobile mic audio): `https://duck-c4ef.local:8000/m`
-- **Service Paths on the Duck**:
+- **Studio Deployment & Verification**:
   - Live Studio installation: `/opt/microduck/software/current/studio`
   - Dev staging area: `/home/radxa/studio-dev`
-  - Systemd service: `microduck-studio.service`
-  - Service restart: `sudo systemctl restart microduck-studio`
+  - Systemd service: `microduck-studio.service` (`sudo systemctl restart microduck-studio`)
+  - Full sync & restart: `python3 tools/deploy_to_duck.py --host duck-c4ef.local`
+  - Gated single-file web hot-deploy (no sudo, drift check + rollback): `tools/gate_deploy.sh <gate> web/<file>`
+  - Live Studio `/mcp` endpoint: `http://duck-c4ef.local:8000/mcp` (mirrored via stdio in `.mcp.json`)
 
 ---
 
@@ -73,19 +79,18 @@ Follow this checklist to complete the remaining build and commissioning steps:
 - Mount the 15 Feetech servos with output shafts centered (raw tick 2048) before attaching joint linkages.
 - Assemble leg linkages, checking for free, unbinding rotation.
 
-### [ ] Step 2: Wiring Harness Installation
+### [ ] Step 2: Wiring Harness & Bench Protection
 - Follow [`docs/HARDWARE_WIRING_GUIDE.md`](docs/HARDWARE_WIRING_GUIDE.md) to route the 17 cables (`CBL-01` to `CBL-17`).
-- Connect `POGO_PIN_1V0A` $\rightarrow$ Power Switch $\rightarrow$ 5A Fuse $\rightarrow$ XT30U $\rightarrow$ Pi Robot HAT power terminals.
+- Connect `POGO_PIN_1V0A` -> Power Switch -> Inline Fuse (`5A` bench / `10A–15A` walking) -> XT30U -> Pi Robot HAT power terminals. When running off a `7.8V–8.0V 10A+` bench PSU, solder the `2200uF 25V` low-ESR bulk capacitor across the XT30U input (`C_BULK` in `BOM/`) to prevent brownout resets.
 - Connect Pi Robot HAT J13/J14 headers to `wire_hub_1V0A`.
 - Connect `wire_hub_1V0A` to Left Leg chain, Right Leg chain, Head chain, and `IMU_TO_DXL V1.0A`.
 - Connect VL53L5CX ToF to Qwiic port (J5–J8) and IMX219 camera to Radxa CSI.
 
-### [ ] Step 3: Servo Bus Scan & Calibration
-1. Open Microduck Studio at `http://duck-c4ef.local:8000/`.
-2. Navigate to the **Servos** tab.
-3. Click **Scan Bus**: confirm all 15 servos (IDs 1 through 15) reply without timeout or checksum errors.
-4. Put the robot in the standard calibration jig posture (legs straight down, feet parallel).
-5. Click **Calibrate All (2048)** and commit calibration to `hd1910-calibration.toml`.
+### [ ] Step 3: Servo Safety Audit, Bus Scan & Calibration
+1. Open Armature Studio at `http://duck-c4ef.local:8000/#/eval` and check the **7-Stage PipelineRail**, **Closed-Loop Control Graph**, and **Servo Failure Evidence Map**.
+2. Navigate to the **Servos** tab and click **Scan Bus**: confirm all 15 Feetech HD-1910 servos reply cleanly across Right Leg (`10–14`), Left Leg (`20–24`), and Neck & Head (`30–34`).
+3. Confirm servo protection registers (`unload == 44`, `overload_torque <= 120`) using **Audit Servo Registers (Safe)** / **Harden Servo Protection** in `#/eval` and inspect any flagged joints before enabling torque.
+4. Put the robot in the standard calibration jig posture (legs straight down, feet square), click **Calibrate All (2048)** (protected by pre-flight interlocks & `20 Hz` `MotionStallGuard`), and commit calibration to `hd1910-calibration.toml`.
 
 ### [ ] Step 4: Bus IMU Verification
 1. In Microduck Studio, go to the **IMU** tab.
@@ -109,11 +114,15 @@ Whenever you edit Studio backend or frontend files on your local computer, use o
 # Deploy changes and restart Studio service on duck
 python3 tools/deploy_to_duck.py
 
+# Or hot-deploy single web files cleanly (no sudo, drift check + rollback)
+tools/gate_deploy.sh <gate-name> web/styles.css web/app.js
+
 # Or specify a different IP / hostname if needed:
-python3 tools/deploy_to_duck.py --host 192.168.100.245
+python3 tools/deploy_to_duck.py --host duck-c4ef.local
 ```
 
 For full details on the wiring harness, bench bring-up, and architecture:
+- 🤖 [AI Agent Onboarding Manifest](AGENTS.md)
 - 🤖 [AI & Developer Handoff Document](HANDOFF.md)
 - 📖 [Hardware Wiring Guide](docs/HARDWARE_WIRING_GUIDE.md)
 - 🔬 [Hardware Bench Bring-Up & Logic Analyzer Guide](docs/HARDWARE_BENCH_BRINGUP_AND_LA_GUIDE.md)
