@@ -32,7 +32,7 @@ VERBS = ("bus-take", "bus-give-back", "bus-abort", "pad-pair", "pad-forget",
          "wifi-hotspot-down", "wifi-hotspot-up", "calib-read", "calib-commit", "ssh-status", "ssh-password",
          "imu-recalibrate", "robotd-update", "sensors-apply", "phone-tls",
          "maintenance-export", "maintenance-preview", "maintenance-restore", "maintenance-shutdown",
-         "skill-table", "robotd-restart")
+         "skill-table", "robotd-restart", "sync-bus-port", "clear-stale-imu-lock")
 
 EXIT_OK, EXIT_ARGS, EXIT_STATE, EXIT_BUSY, EXIT_FAIL, EXIT_RETAKE = 0, 2, 3, 4, 5, 6
 
@@ -1619,6 +1619,118 @@ def verb_robotd_restart(op, args):
     )
 
 
+_SERIAL_PORT_RE = re.compile(r"^/dev/tty(?:CH343USB|S)[0-9]+$")
+
+
+def _read_toml_bus_port(op):
+    raw = imu_profile_safe_file(op, IMU_CONFIG)
+    data = tomllib.loads(raw.decode("utf-8"))
+    port = str((data.get("bus") or {}).get("port") or PORT)
+    if not _SERIAL_PORT_RE.fullmatch(port):
+        raise Stop(EXIT_ARGS, "bad_port", f"Unsupported [bus].port in robotd.toml: {port}")
+    return port
+
+
+def _rewrite_dropin_port(text, port):
+    """Rewrite --port /dev/tty* and DeviceAllow=/dev/tty* rw inside a robotd drop-in."""
+    updated = re.sub(r"(--port(?:=|\s+))\"?/dev/tty[^\s\"']+\"?", rf"\g<1>{port}", text)
+    updated = re.sub(r"(?m)^DeviceAllow=/dev/tty[^\s]+\s+rw\s*$", f"DeviceAllow={port} rw", updated)
+    if "ExecStart=" in updated and f"DeviceAllow={port} rw" not in updated and re.search(r"(?m)^DeviceAllow=", updated):
+        updated = re.sub(r"(?m)(^DeviceAllow=.*$)", rf"\1\nDeviceAllow={port} rw", updated, count=1)
+    return updated
+
+
+def verb_sync_bus_port(op, args):
+    """Align robotd.service.d drop-ins (--port and DeviceAllow) with robotd.toml [bus].port."""
+    check_keys(args, ("by", "port"), "sync-bus-port args")
+    op.by = check_by(args)
+    if exists(op.ctx, FLAG):
+        raise Stop(EXIT_BUSY, "bus_held", "Servo bus held by Studio; hand back to robotd first")
+    target = str(args.get("port") or "").strip() or _read_toml_bus_port(op)
+    if not _SERIAL_PORT_RE.fullmatch(target):
+        raise Stop(EXIT_ARGS, "bad_port", f"Unsupported serial port: {target}")
+    dropin_dir = "/etc/systemd/system/robotd.service.d"
+    if not os.path.isdir(op.ctx.p(dropin_dir)):
+        raise Stop(EXIT_STATE, "no_dropin_dir", f"Missing {dropin_dir}")
+    changed_files = []
+    for name in sorted(os.listdir(op.ctx.p(dropin_dir))):
+        if not name.endswith(".conf") or name in (DROPIN_NAME, os.path.basename(IMU_REDO_DROPIN)):
+            continue
+        path = f"{dropin_dir}/{name}"
+        raw = imu_profile_safe_file(op, path)
+        text = raw.decode("utf-8")
+        new_text = _rewrite_dropin_port(text, target)
+        if new_text != text:
+            meta, _ = file_meta(op.ctx, path)
+            _write_preserving(op, path, new_text.encode("utf-8"), meta, 0o644)
+            changed_files.append(path)
+    if changed_files:
+        op.ctx.run(["systemctl", "daemon-reload"])
+    ok_r = restart_robotd(op, f"Synced robotd drop-ins to {target}")
+    up, rst = wait_robotd(op, "restarted robotd") if ok_r else (False, None)
+    return op.finish(
+        EXIT_OK if (ok_r and up) else EXIT_FAIL,
+        "ok" if (ok_r and up) else "sync_failed",
+        f"Synced robotd drop-ins to {target}" if (ok_r and up) else f"Updated {len(changed_files)} file(s), robotd restart incomplete",
+        {"port": target, "changed_files": changed_files, "robotd_up": bool(up), "robotd": rst},
+    )
+
+
+def _is_imu_lock_stale(op):
+    has_dropin = exists(op.ctx, IMU_REDO_DROPIN)
+    has_manifest = exists(op.ctx, IMU_REDO_MANIFEST)
+    if not has_dropin and not has_manifest:
+        return False, "no_lock"
+    if has_dropin and not has_manifest:
+        return True, "orphan_dropin"
+    if has_manifest and not has_dropin:
+        try:
+            m = json.loads(imu_redo_file(op, IMU_REDO_MANIFEST))
+        except Exception:
+            return True, "corrupt_manifest"
+        return (True, "active_manifest_missing_dropin") if m.get("active") else (False, "inactive_manifest")
+    try:
+        m = json.loads(imu_redo_file(op, IMU_REDO_MANIFEST))
+    except Exception:
+        return True, "corrupt_manifest"
+    expected_hash = m.get("override_sha256")
+    actual_hash = _sha256(imu_redo_file(op, IMU_REDO_DROPIN))
+    if expected_hash != actual_hash:
+        return True, "dropin_sha256_mismatch"
+    if not m.get("active"):
+        return True, "dropin_present_inactive_manifest"
+    return False, "valid_active_session"
+
+
+def verb_clear_stale_imu_lock(op, args):
+    """Remove externally drifted or orphaned IMU recalibration drop-in/manifest locks."""
+    check_keys(args, ("by", "force"), "clear-stale-imu-lock args")
+    op.by = check_by(args)
+    if exists(op.ctx, FLAG):
+        raise Stop(EXIT_BUSY, "bus_held", "Servo bus held by Studio; hand back to robotd first")
+    stale, reason = _is_imu_lock_stale(op)
+    force = args.get("force") is True
+    if not stale and not force:
+        if reason == "no_lock":
+            return op.finish(EXIT_OK, "clean", "No stale IMU recalibration lock present", {"removed": [], "reason": reason})
+        raise Stop(EXIT_STATE, "active_session", "IMU recalibration session lock is valid and active; pass force=true to override")
+    removed = []
+    for path in (IMU_REDO_DROPIN, IMU_REDO_MANIFEST):
+        if exists(op.ctx, path):
+            remove(op.ctx, path)
+            removed.append(path)
+    if IMU_REDO_DROPIN in removed:
+        op.ctx.run(["systemctl", "daemon-reload"])
+    ok_r = restart_robotd(op, "Restart robotd after clearing stale IMU lock")
+    up, rst = wait_robotd(op, "restarted robotd") if ok_r else (False, None)
+    return op.finish(
+        EXIT_OK if (ok_r and up) else EXIT_FAIL,
+        "ok" if (ok_r and up) else "restart_failed",
+        f"Cleared stale IMU lock ({reason}) and restarted robotd",
+        {"removed": removed, "reason": reason, "robotd_up": bool(up), "robotd": rst},
+    )
+
+
 def _restore_one(op, backup_dir, row, errors):
     path = row.get("path") if isinstance(row, dict) else None
     if not isinstance(path, str):
@@ -2270,7 +2382,8 @@ def imu_profile_restore(op, m):
     errors = []
     directory = IMU_REDO_DIR + "/" + m["session_id"]
     for row in m["files"] + m["config_files"]:
-        imu_profile_safe_file(op, row["path"])
+        if exists(op.ctx, row["path"]):
+            imu_profile_safe_file(op, row["path"])
         if not _restore_one(op, directory, row, errors):
             raise Stop(EXIT_FAIL, "rollback_failed", "; ".join(errors))
     # Startup recovery never returns to control automatically, even on cancellation.
@@ -3677,6 +3790,10 @@ def run(argv, ctx):
             return verb_skill_table(op, args)
         if verb == "robotd-restart":
             return verb_robotd_restart(op, args)
+        if verb == "sync-bus-port":
+            return verb_sync_bus_port(op, args)
+        if verb == "clear-stale-imu-lock":
+            return verb_clear_stale_imu_lock(op, args)
         return verb_abort(op, args)
     except Stop as s:
         # bad_verb is used for probing; do not overwrite last-result.json

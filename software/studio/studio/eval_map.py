@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import time
 from typing import Any, Optional
@@ -390,6 +392,234 @@ ERROR_CATALOG = [
         "recovery_steps": ["Deploy updated Studio via #/flash (Deploy Studio & Fix HTTPS on Robot) or rebuild the image."],
         "actions": [{"id": "robot.tweak_handoff", "label": "Deploy Studio to Robot", "kind": "primary"}],
     },
+    {
+        "code": "SYSTEMD_BUS_PORT_DRIFT",
+        "pattern": re.compile(r"SYSTEMD_BUS_PORT_DRIFT|systemd ExecStart forces --port|systemd DeviceAllow", re.I),
+        "pipeline": "servos",
+        "stage": "bus_port",
+        "severity": "error",
+        "what_went_wrong": "robotd systemd unit overrides robotd.toml [bus].port with a mismatched --port or DeviceAllow.",
+        "why_it_happened": (
+            "robotd.service.d drop-ins (such as zzzz-r17-0151.conf or zzzz-zz-microduck-commissioning.conf) pass --port on ExecStart, "
+            "which takes precedence over [bus].port in /etc/robot/feetech-ft5/robotd.toml."
+        ),
+        "user_doubts": [
+            "USB Bus Adapters use /dev/ttyCH343USB0 while the Pi HAT UART uses /dev/ttyS2.",
+        ],
+        "recovery_steps": [
+            "Click 'Sync Systemd Bus Port' below to align --port and DeviceAllow with robotd.toml passwordlessly via microduck-helper.",
+        ],
+        "actions": [
+            {"id": "eval.fix_sync_bus_port", "label": "Sync Systemd Bus Port", "kind": "primary"},
+            {"id": "eval.copy_report", "label": "Copy AI Error Report", "kind": "secondary"},
+        ],
+    },
+    {
+        "code": "STALE_IMU_LOCK",
+        "pattern": re.compile(r"STALE_IMU_LOCK|IMU session mode drop-in modified externally|Stale IMU recalibration lock", re.I),
+        "pipeline": "imu",
+        "stage": "mount_verified",
+        "severity": "error",
+        "what_went_wrong": "Stale or externally modified IMU recalibration lock blocks #/servos bus takeover and Cancel & Restore.",
+        "why_it_happened": (
+            "zzzzzz-studio-imu-recalibrate.conf checksum drifted or orphaned against /var/lib/microduck-helper/imu-recalibrate/manifest.json."
+        ),
+        "user_doubts": [
+            "Clearing the stale lock preserves your configured [bus].imu_profile (e.g. qinmo) in robotd.toml.",
+        ],
+        "recovery_steps": [
+            "Click 'Clear Stale IMU Lock' below to remove the stale override and restart robotd passwordlessly.",
+        ],
+        "actions": [
+            {"id": "eval.fix_clear_imu_lock", "label": "Clear Stale IMU Lock", "kind": "primary"},
+            {"id": "open_route:/imu", "label": "Open IMU Page", "kind": "secondary"},
+        ],
+    },
+    {
+        "code": "ROBOTD_STUCK_WAITING",
+        "pattern": re.compile(r"ROBOTD_STUCK_WAITING|Feetech Sync Read timeout|Waiting for servo bus response", re.I),
+        "pipeline": "robotd",
+        "stage": "health_loop",
+        "severity": "warn",
+        "what_went_wrong": "robotd is stuck waiting for the servo/IMU bus after startup or handback.",
+        "why_it_happened": (
+            "Either robotd polled the bus before 7.4V servo power settled or after handback, or another client held /dev/tty*."
+        ),
+        "user_doubts": [
+            "Once 7.4V servo power and USB Bus Adapter are connected, restarting robotd re-runs bus initialization in <1s.",
+        ],
+        "recovery_steps": [
+            "Confirm 7.4V servo power and USB Bus Adapter cable, then click 'Restart robotd (Passwordless)'.",
+        ],
+        "actions": [
+            {"id": "eval.fix_restart_robotd", "label": "Restart robotd (Passwordless)", "kind": "primary"},
+            {"id": "open_route:/servos", "label": "Open Servo Calibration", "kind": "secondary"},
+        ],
+    },
+    {
+        "code": "FEETECH_SERVO_STATUS_FAULT",
+        "pattern": re.compile(r"Feetech ID\s+\d+.*status error 0x[0-9a-f]+|FEETECH_SERVO_STATUS_FAULT", re.I),
+        "pipeline": "servos",
+        "stage": "calib_offset",
+        "severity": "error",
+        "what_went_wrong": "A Feetech HD-1910 servo reported a hardware status error bit (0x01 Voltage, 0x02 Angle Limit, 0x04 Overheat, 0x08 Range/Overload).",
+        "why_it_happened": (
+            "Commonly triggered during commissioning when a joint (e.g. ID 30 Neck Pitch) is still uncalibrated around 2048 and hits a mechanical limit."
+        ),
+        "user_doubts": [
+            "Check that no cable is pinched and run Zero Pose (2048) calibration on #/servos before Enable Stance.",
+        ],
+        "recovery_steps": [
+            "Open #/servos, inspect the joint's raw angle & temperature, verify free motion, and run Zero Pose Calibration.",
+        ],
+        "actions": [
+            {"id": "open_route:/servos", "label": "Open Servo Calibration", "kind": "primary"},
+        ],
+    },
+    {
+        "code": "IMU_PROFILE_REGISTER_MISMATCH",
+        "pattern": re.compile(r"unsupported Qinmo IMU status/reserved byte|IMU_PROFILE_REGISTER_MISMATCH", re.I),
+        "pipeline": "imu",
+        "stage": "quaternion_valid",
+        "severity": "error",
+        "what_went_wrong": "Selected Bus IMU Profile ('qinmo') does not match the IMU 200 board's register layout.",
+        "why_it_happened": (
+            "robotd is querying Qinmo registers (24..43), whereas imu_to_dxl v0.2.0 ('MD' 0x4D44) streams gyro/accel/SFLP "
+            "data at Feetech Legacy registers (56..87)."
+        ),
+        "user_doubts": [
+            "Your IMU 200 hardware is responding cleanly; only the configured IMU profile ('qinmo' vs 'legacy') disagrees.",
+        ],
+        "recovery_steps": [
+            "Open #/imu and switch Bus IMU Profile to Auto-detect (Standard Boards) / legacy, then Save Profile & Reconnect.",
+        ],
+        "actions": [
+            {"id": "open_route:/imu", "label": "Open IMU Page", "kind": "primary"},
+        ],
+    },
+    {
+        "code": "SERVO_STALL_OR_JAM",
+        "pattern": re.compile(r"SERVO_STALL_OR_JAM|MECHANICAL_BIND_OR_STALL|Safety Stall Guard tripped|stalled during bounded", re.I),
+        "pipeline": "servos",
+        "stage": "calib_offset",
+        "severity": "error",
+        "what_went_wrong": "A servo stalled or hit a mechanical bind with high load/current; live Stall Guard triggered Auto-Relax.",
+        "why_it_happened": (
+            "The joint could not move toward its target due to horn interference, pinched wiring, gear bind, or uncalibrated Zero Pose hitting a mechanical stop."
+        ),
+        "user_doubts": [
+            "Motion was halted automatically to prevent gear stripping or coil overheating.",
+        ],
+        "recovery_steps": [
+            "Inspect the listed joint ID physically while relaxed, run 'Audit Servo Registers (Safe)' in #/eval, or open #/servos to calibrate Zero Pose.",
+        ],
+        "actions": [
+            {"id": "eval.servo_audit", "label": "Audit Servo Registers (Safe)", "kind": "primary"},
+            {"id": "open_route:/servos", "label": "Open Servo Calibration", "kind": "secondary"},
+        ],
+    },
+    {
+        "code": "OVERLOAD_OR_CURRENT_LATCH",
+        "pattern": re.compile(r"OVERLOAD_OR_CURRENT_LATCH|latched reg-65 protection alarm|Unload Condition disabled", re.I),
+        "pipeline": "servos",
+        "stage": "calib_offset",
+        "severity": "error",
+        "what_went_wrong": "A servo tripped its Feetech overload/current protection latch (reg 65) or has thermal/overcurrent unload protection disabled.",
+        "why_it_happened": (
+            "Feetech HD-1910 servos latch torque off in reg 65 when Overload Torque (reg 36) / Protection Current (reg 28) thresholds are exceeded until rebooted."
+        ),
+        "user_doubts": [
+            "A soft overload latch can often be cleared safely with a torque-off 0x08 reboot after checking mechanical freedom.",
+        ],
+        "recovery_steps": [
+            "Verify the joint moves freely by hand while relaxed, then run Safe Unjam & Register Audit on #/eval.",
+        ],
+        "actions": [
+            {"id": "eval.servo_audit", "label": "Audit Servo Registers (Safe)", "kind": "primary"},
+            {"id": "open_route:/servos", "label": "Open Servo Calibration", "kind": "secondary"},
+        ],
+    },
+    {
+        "code": "DEAD_MOTOR_OR_OPEN_DRIVE",
+        "pattern": re.compile(r"DEAD_MOTOR_OR_OPEN_DRIVE|open motor/H-bridge fault", re.I),
+        "pipeline": "servos",
+        "stage": "calib_offset",
+        "severity": "error",
+        "what_went_wrong": "Servo MCU responds to ping and encoder reads cleanly, but draws zero current and does not move on a bounded torque nudge.",
+        "why_it_happened": (
+            "Indicates an open motor winding, damaged H-bridge driver, or disconnected internal motor lead inside the servo."
+        ),
+        "user_doubts": [
+            "Serial comms and 3-pin bus wiring to this servo are OK; the fault is inside the actuator power drive.",
+        ],
+        "recovery_steps": [
+            "Replace or bench-service the affected servo unit after confirming it is free mechanically.",
+        ],
+        "actions": [
+            {"id": "open_route:/servos", "label": "Open Servo Calibration", "kind": "secondary"},
+        ],
+    },
+    {
+        "code": "ANGLE_LIMIT_TRAP",
+        "pattern": re.compile(r"ANGLE_LIMIT_TRAP|pinned against EEPROM angle limits|calibration offset=.*saturated", re.I),
+        "pipeline": "servos",
+        "stage": "calib_offset",
+        "severity": "error",
+        "what_went_wrong": "Servo horn is pinned against EEPROM Min/Max Angle Limits (regs 9..12) or saturated calibration offset (reg 31).",
+        "why_it_happened": (
+            "Horn spline offset exceeds calibrated range or narrow EEPROM angle limits block the joint from reaching HOME/Zero."
+        ),
+        "user_doubts": [
+            "Re-seating the horn near Zero Pose (2048) or auditing regs 9..12 / 31 resolves angle-limit traps.",
+        ],
+        "recovery_steps": [
+            "Run Passive Servo Register Audit on #/eval to inspect Min/Max Angle Limits and Calibration Offset.",
+        ],
+        "actions": [
+            {"id": "eval.servo_audit", "label": "Audit Servo Registers (Safe)", "kind": "primary"},
+            {"id": "open_route:/servos", "label": "Open Servo Calibration", "kind": "secondary"},
+        ],
+    },
+    {
+        "code": "UNCALIBRATED_JOINT_DRIFT",
+        "pattern": re.compile(r"UNCALIBRATED_JOINT_DRIFT|UNSAFE_STAND_PRECONDITION|Unsafe Stand blocked|Unsafe Enable Stance blocked|uncalibrated and .* off Zero", re.I),
+        "pipeline": "servos",
+        "stage": "calib_offset",
+        "severity": "warn",
+        "what_went_wrong": "One or more servos are uncalibrated in hd1910-calibration.toml or sit far (>45 deg) from Zero Pose (2048).",
+        "why_it_happened": (
+            "Standing up with uncalibrated joints or large raw offsets slams uncentered servos (such as Neck Pitch, Left Knee, or Mouth) into hard stops."
+        ),
+        "user_doubts": [
+            "Calibrate Zero Pose (2048) and commit calibration to robotd before Soft Stand or Enable Stance.",
+        ],
+        "recovery_steps": [
+            "Open #/servos, place joints in Zero Pose, run Calibrate All (2048), and Write Calibration to robotd.",
+        ],
+        "actions": [
+            {"id": "open_route:/servos", "label": "Open Servo Calibration", "kind": "primary"},
+        ],
+    },
+    {
+        "code": "UNLOAD_PROTECTION_WEAK",
+        "pattern": re.compile(r"UNLOAD_PROTECTION_WEAK|unload=4\b|Current\+Load unload disabled", re.I),
+        "pipeline": "servos",
+        "stage": "calib_offset",
+        "severity": "warn",
+        "what_went_wrong": "One or more servos have EEPROM Unload Condition (reg 19) set to Temp-only (4) with Overload Torque maxed (255).",
+        "why_it_happened": (
+            "Factory/unhardened EEPROM defaults leave Current (8) and Overload (32) auto-unload disabled, so a stalled servo keeps pushing against a hard stop."
+        ),
+        "user_doubts": [
+            "Hardening EEPROM protection to unload=44 (Temp+Current+Overload) and overload_torque=120 protects healthy servos from gearbox damage.",
+        ],
+        "recovery_steps": [
+            "Click Harden Servo Protection (unload=44) on #/eval while torque is OFF.",
+        ],
+        "actions": [
+            {"id": "eval.harden_servos", "label": "Harden Servo Protection (unload=44)", "kind": "primary"},
+        ],
+    },
 ]
 
 
@@ -443,7 +673,10 @@ def build_eval_map(
     net=None,
     updates=None,
     servo=None,
+    sensors=None,
+    state_dir: Optional[str] = None,
     active_route: str = "/",
+    parity_root: str = "/",
 ) -> dict[str, Any]:
     """Build the full pstack-inspired live Eval Map across all 8 Studio pipelines."""
     recent_logs = log.recent(limit=200) if log is not None else []
@@ -502,6 +735,7 @@ def build_eval_map(
                 "live_servo_bus",
             )
     from .version_manifest import detect_ch343_status
+    from .control_graph import build_control_graph, inspect_config_parity
 
     ch343_st = detect_ch343_status(servo)
     if ch343_st.get("cdc_acm_hijacked"):
@@ -509,11 +743,42 @@ def build_eval_map(
             classify_error("CDC_ACM_HIJACKED /dev/ttyACM0 bound instead of ch343", default_pipeline="servos", default_stage="bus_port"),
             "udev_probe",
         )
+    parity = inspect_config_parity(servo=servo, root=parity_root)
+    for drift in parity.get("drifts") or []:
+        if drift.get("kind") in ("port_drift", "device_allow_missing"):
+            add_error(
+                classify_error(f"SYSTEMD_BUS_PORT_DRIFT {drift.get('summary', '')}", default_pipeline="servos", default_stage="bus_port"),
+                "config_parity",
+            )
+        elif drift.get("kind") == "stale_imu_lock":
+            add_error(
+                classify_error(f"STALE_IMU_LOCK {drift.get('summary', '')}", default_pipeline="imu", default_stage="mount_verified"),
+                "config_parity",
+            )
 
-    for entry in reversed(recent_logs[-120:]):
+    bus_err = str((bus_val or {}).get("error") or (health_val or {}).get("reason") or "").strip()
+    if bus_err and not (servo is not None and getattr(servo, "state", None) == "open"):
+        add_error(
+            classify_error(bus_err, default_pipeline="imu" if "imu" in bus_err.lower() else "servos", default_stage="bus_port"),
+            "robotd_ipc",
+        )
+
+    # Find latest robotd recovery entry so earlier transient probe/handback disconnects do not linger when robotd is back up
+    recent_slice = list(recent_logs[-120:])
+    last_robotd_recovery_idx = -1
+    if hello_val:
+        for idx, e in enumerate(recent_slice):
+            emsg = str(e.get("msg") or "")
+            if "Connected to robotd" in emsg or "robotd is back up" in emsg or "Restored poll connection to controller" in emsg:
+                last_robotd_recovery_idx = idx
+
+    for idx in range(len(recent_slice) - 1, -1, -1):
+        entry = recent_slice[idx]
         if entry.get("level") in ("error", "warn"):
             msg_txt = str(entry.get("msg") or "")
             if "Dev mode: localhost requests bypass login" in msg_txt:
+                continue
+            if idx < last_robotd_recovery_idx and ("Cannot connect to robotd" in msg_txt or "Connection lost" in msg_txt):
                 continue
             if is_bench_or_flasher and (
                 "Cannot connect to /run/padd/pad.sock" in msg_txt
@@ -594,6 +859,46 @@ def build_eval_map(
         })
 
     overall = "failed" if failed_count > 0 else ("warn" if warn_count > 0 else "ok")
+    control_graph = build_control_graph(
+        robotd=robotd,
+        servo=servo,
+        sensors=sensors,
+        state_dir=state_dir,
+        parity=parity,
+        eval_errors=detected_errors,
+    )
+    act_node = next((n for n in control_graph.get("nodes") or [] if n.get("id") == "actuators"), None)
+    if act_node:
+        for fault in (act_node.get("metrics") or {}).get("faults") or []:
+            mapped = classify_error(
+                f"{fault.get('code', '')} {fault.get('summary', '')}",
+                default_pipeline="servos",
+                default_stage="calib_offset",
+            )
+            if mapped:
+                mapped["what_went_wrong"] = fault.get("summary", mapped["what_went_wrong"])
+                add_error(mapped, f"servo_health:#{fault.get('id')}")
+        for inc in (act_node.get("metrics") or {}).get("incidents") or []:
+            mapped = classify_error(
+                f"{inc.get('code', '')} {inc.get('summary', '')}",
+                default_pipeline="servos",
+                default_stage="calib_offset",
+            )
+            if mapped:
+                mapped["what_went_wrong"] = inc.get("summary", mapped["what_went_wrong"])
+                add_error(mapped, f"servo_incident:{inc.get('at_utc', '')}")
+
+    evidence_map = _build_actuator_evidence_map(servo=servo, state_dir=state_dir, act_node=act_node)
+    if (evidence_map.get("summary") or {}).get("unprotected_unload_ids"):
+        u_ids = evidence_map["summary"]["unprotected_unload_ids"]
+        mapped = classify_error(
+            f"UNLOAD_PROTECTION_WEAK: {len(u_ids)} servos have unload=4 ({u_ids})",
+            default_pipeline="servos",
+            default_stage="calib_offset",
+        )
+        if mapped:
+            add_error(mapped, "actuator_evidence_map")
+
     return {
         "schema": "armature-eval-map/1",
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -608,12 +913,62 @@ def build_eval_map(
         },
         "pipelines": pipelines_out,
         "detected_errors": detected_errors,
+        "control_graph": control_graph,
+        "config_parity": parity,
+        "actuator_evidence_map": evidence_map,
         "flasher": {
             "enabled": flash_enabled,
             "latest_job": latest_job,
             "last_inspection": last_inspect,
         },
     }
+
+
+def _load_calib_backups(state_dir: Optional[str], limit: int = 8) -> list[dict[str, Any]]:
+    if not state_dir:
+        return []
+    calib_dir = os.path.join(state_dir, "servo-calib")
+    if not os.path.isdir(calib_dir):
+        return []
+    files = sorted(f for f in os.listdir(calib_dir) if f.startswith("eeprom-") and f.endswith(".json"))
+    out: list[dict[str, Any]] = []
+    for fn in files[-limit:]:
+        try:
+            with open(os.path.join(calib_dir, fn), encoding="utf-8") as fh:
+                data = json.load(fh)
+            if isinstance(data, dict):
+                data["file"] = fn
+                out.append(data)
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def _build_actuator_evidence_map(*, servo=None, state_dir: Optional[str] = None, act_node: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    from .control_graph import build_control_graph
+    from .servo_safety import build_evidence_map
+
+    if act_node is None:
+        cg = build_control_graph(servo=servo, state_dir=state_dir)
+        act_node = next((n for n in (cg.get("nodes") or []) if n.get("id") == "actuators"), None)
+
+    sv_snap = servo.snapshot() if servo is not None else {}
+    rows = list((sv_snap or {}).get("rows") or [])
+    incidents = list((sv_snap or {}).get("last_incidents") or [])
+    errors_by_id = dict((sv_snap or {}).get("errors_by_id") or {})
+    cal_map = {
+        int(s["id"]): bool(s["calibrated"])
+        for s in ((act_node or {}).get("metrics") or {}).get("servos") or []
+        if isinstance(s, dict) and s.get("id") is not None and s.get("calibrated") is not None
+    }
+    backups = _load_calib_backups(state_dir)
+    return build_evidence_map(
+        rows,
+        cal_map=cal_map,
+        calib_backups=backups,
+        incidents=incidents,
+        errors_by_id=errors_by_id,
+    )
 
 
 def build_agent_report(eval_map: dict[str, Any], *, recent_logs: Optional[list[dict[str, Any]]] = None, fmt: str = "json") -> Any:
@@ -625,6 +980,9 @@ def build_agent_report(eval_map: dict[str, Any], *, recent_logs: Optional[list[d
         "mode": eval_map.get("mode"),
         "summary": eval_map.get("summary"),
         "detected_errors": eval_map.get("detected_errors", []),
+        "control_graph": eval_map.get("control_graph", {}),
+        "config_parity": eval_map.get("config_parity", {}),
+        "actuator_evidence_map": eval_map.get("actuator_evidence_map", {}),
         "flasher": eval_map.get("flasher", {}),
         "recent_logs": clean_logs,
     }
@@ -639,6 +997,12 @@ def build_agent_report(eval_map: dict[str, Any], *, recent_logs: Optional[list[d
         f"(failed stages: {payload['summary']['failed_stages']}, warnings: {payload['summary']['warning_stages']})",
         "",
     ]
+    cgraph = payload.get("control_graph") or {}
+    if cgraph.get("nodes"):
+        lines.append("## Control System Map")
+        for node in cgraph["nodes"]:
+            lines.append(f"- **{node['title']}** (`{node['status']}`): {node['summary']}")
+        lines.append("")
     errs = payload["detected_errors"]
     if not errs:
         lines.append("No active errors or warnings detected across the 8 Studio pipelines.")
