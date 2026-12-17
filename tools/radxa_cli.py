@@ -91,7 +91,7 @@ def _acquire_bus(port: str = "/dev/ttyS2", timeout_ms: int = 15):
     finally:
         if took:
             with contextlib.suppress(Exception):
-                _run(["sudo", "-n", HELPER, "bus-give-back"], timeout=12.0, input_text="{}")
+                _run(["sudo", "-n", HELPER, "bus-give-back"], timeout=12.0, input_text=json.dumps({"by": "radxa_cli", "soft": True}))
 
 
 def cmd_preflight(port: str = "/dev/ttyS2") -> dict:

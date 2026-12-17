@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from .ai_connections import AiError, base_url
 
 BODY_LIMIT = 65536
+ANTHROPIC_VERSION = '2023-06-01'
 OUTPUT_LIMIT = 4000
 
 
@@ -77,12 +78,87 @@ def validate_messages(messages):
     return messages
 
 
+def _blocks(content):
+    """Normalize Anthropic message content to a list of blocks."""
+    if isinstance(content, list):
+        return list(content)
+    return [{'type': 'text', 'text': str(content)}] if str(content or '').strip() else []
+
+
+def to_anthropic(messages, tools=None, max_tokens=512, model=''):
+    """Translate OpenAI-style chat messages/tools into an Anthropic Messages API payload."""
+    system_parts, out = [], []
+
+    def push(role, blocks):
+        if not blocks:
+            return
+        if out and out[-1]['role'] == role:
+            out[-1]['content'] = _blocks(out[-1]['content']) + blocks
+        else:
+            out.append({'role': role, 'content': blocks})
+
+    for m in messages:
+        role, content = m.get('role'), m.get('content')
+        if role == 'system':
+            if isinstance(content, str) and content.strip():
+                system_parts.append(content)
+        elif role == 'user':
+            push('user', _blocks(content))
+        elif role == 'assistant':
+            blocks = _blocks(content)
+            for tc in m.get('tool_calls') or []:
+                fn = tc.get('function') or {}
+                raw = fn.get('arguments') or '{}'
+                try:
+                    args = json.loads(raw) if isinstance(raw, str) else dict(raw)
+                except (ValueError, TypeError):
+                    args = {}
+                if not isinstance(args, dict):
+                    args = {}
+                blocks.append({'type': 'tool_use', 'id': str(tc.get('id') or fn.get('name') or 'call'),
+                               'name': str(fn.get('name') or ''), 'input': args})
+            push('assistant', blocks)
+        elif role == 'tool':
+            push('user', [{'type': 'tool_result', 'tool_use_id': str(m.get('tool_call_id') or ''),
+                           'content': str(content or '')}])
+    payload = {'model': model, 'max_tokens': max_tokens, 'messages': out}
+    if system_parts:
+        payload['system'] = '\n\n'.join(system_parts)
+    if tools:
+        payload['tools'] = [{'name': t['function']['name'],
+                             'description': t['function'].get('description', ''),
+                             'input_schema': t['function'].get('parameters') or {'type': 'object', 'properties': {}}}
+                            for t in tools if isinstance(t, dict) and t.get('function')]
+        payload['tool_choice'] = {'type': 'auto'}
+    return payload
+
+
+def from_anthropic(data):
+    """Translate an Anthropic Messages response into an OpenAI-style message dict."""
+    if not isinstance(data, dict) or not isinstance(data.get('content'), list):
+        raise AiError('malformed', 'Provider did not return valid agent message', 502)
+    text, calls = [], []
+    for b in data['content']:
+        if not isinstance(b, dict):
+            continue
+        if b.get('type') == 'text' and isinstance(b.get('text'), str):
+            text.append(b['text'])
+        elif b.get('type') == 'tool_use':
+            calls.append({'id': str(b.get('id') or ''), 'type': 'function',
+                          'function': {'name': str(b.get('name') or ''),
+                                       'arguments': json.dumps(b.get('input') or {}, ensure_ascii=False)}})
+    msg = {'content': ''.join(text)}
+    if calls:
+        msg['tool_calls'] = calls
+    return msg
+
+
 class CompatibleClient:
     def __init__(self, timeout=15):
         self.timeout = timeout
         self._gate = threading.BoundedSemaphore(2)
 
-    def _post_chat(self, config, payload, cancel=None):
+    def _post_chat(self, config, payload, cancel=None, path='/chat/completions'):
         control = cancel if cancel is not None else RequestControl()
         if not self._gate.acquire(blocking=False):
             raise AiError('busy', 'AI request already in progress; retry shortly', 429)
@@ -98,13 +174,17 @@ class CompatibleClient:
             watchdog.start()
             body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
             headers = {'Content-Type':'application/json', 'Accept':'application/json'}
-            if config['auth_mode'] == 'bearer':
+            if config.get('provider') == 'anthropic':
+                headers['anthropic-version'] = ANTHROPIC_VERSION
+                if config['auth_mode'] == 'bearer':
+                    headers['x-api-key'] = config['api_key']
+            elif config['auth_mode'] == 'bearer':
                 headers['Authorization'] = 'Bearer ' + config['api_key']
             connection.connect()
             control.bind(connection.sock)
             if time.monotonic() >= deadline:
                 raise TimeoutError()
-            connection.request('POST', (url.path.rstrip('/') or '') + '/chat/completions', body, headers)
+            connection.request('POST', (url.path.rstrip('/') or '') + path, body, headers)
             response = connection.getresponse()
             control.check()
             if response.status != 200:
@@ -164,7 +244,11 @@ class CompatibleClient:
 
     def complete(self, config, messages, *, max_tokens=512, cancel=None):
         validate_messages(messages)
-        data = self._post_chat(config, {'model':config['model'], 'messages':messages, 'stream':False, 'max_tokens':max_tokens}, cancel=cancel)
+        if config.get('provider') == 'anthropic':
+            data = {'choices': [{'message': from_anthropic(self._post_chat(
+                config, to_anthropic(messages, max_tokens=max_tokens, model=config['model']), cancel=cancel, path='/messages'))}]}
+        else:
+            data = self._post_chat(config, {'model':config['model'], 'messages':messages, 'stream':False, 'max_tokens':max_tokens}, cancel=cancel)
         try:
             result = data['choices'][0]['message']['content']
             if not isinstance(result,str) or not result.strip():
@@ -178,11 +262,15 @@ class CompatibleClient:
 
     def complete_agent(self, config, messages, *, tools=None, max_tokens=2048, cancel=None):
         """Run an agent chat completion supporting system/tool messages and OpenAI tool_calls."""
-        payload = {'model': config['model'], 'messages': messages, 'stream': False, 'max_tokens': max_tokens}
-        if tools:
-            payload['tools'] = tools
-            payload['tool_choice'] = 'auto'
-        data = self._post_chat(config, payload, cancel=cancel)
+        if config.get('provider') == 'anthropic':
+            payload = to_anthropic(messages, tools=tools, max_tokens=max_tokens, model=config['model'])
+            data = {'choices': [{'message': from_anthropic(self._post_chat(config, payload, cancel=cancel, path='/messages'))}]}
+        else:
+            payload = {'model': config['model'], 'messages': messages, 'stream': False, 'max_tokens': max_tokens}
+            if tools:
+                payload['tools'] = tools
+                payload['tool_choice'] = 'auto'
+            data = self._post_chat(config, payload, cancel=cancel)
         try:
             msg = data['choices'][0]['message']
         except (TypeError, KeyError, IndexError):

@@ -1309,8 +1309,14 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
                     if vis != me["visible"]:
                         me["visible"] = vis
                     update_viewers()
+                elif t == "agent.target":
+                    tid = str(msg.get("tab_id") or "")[:64]
+                    if dom_bridge.register_target(tid, dispatch_dom, desktop=bool(msg.get("desktop"))):
+                        if me.get("tab_id") and me["tab_id"] != tid:
+                            dom_bridge.unregister_target(me["tab_id"], dispatch_dom)
+                        me["tab_id"] = tid
                 elif t == "dom.snapshot":
-                    dom_bridge.update_snapshot(msg.get("dom"))
+                    dom_bridge.update_snapshot(msg.get("dom"), me.get("tab_id"))
                 elif t == "agent.dom.result" and msg.get("req_id"):
                     dom_bridge.resolve_exec(str(msg.get("req_id")), msg)
                 elif t == "cmd":
@@ -1437,6 +1443,7 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
                 verification.cancel()
             log.unsubscribe(logq)
             clients.pop(ws, None)
+            dom_bridge.unregister_target(me.get("tab_id"), dispatch_dom)
             if pad is not None:
                 pad.mark_gone(pad_conn)
                 asyncio.get_running_loop().run_in_executor(None, pad.drop_client, pad_conn, by)
@@ -2290,8 +2297,23 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
             playbook=body.get("playbook"),
             harness=str(body.get("harness") or "studio"),
             use_browser=bool(body.get("use_browser", False)),
+            control_mode=str(body.get("control_mode") or "auto"),
+            tab_id=str(body.get("tab_id") or "") or None,
+            max_steps=int(body.get("max_steps") or 6) if str(body.get("max_steps") or "6").isdigit() else 6,
         )
         return JSONResponse({"ok": True, "data": res}, headers=no_store)
+
+    async def api_agent_stop(request):
+        no_store = {"Cache-Control": "no-store"}
+        ok, msg, code = _agent_authorized(request)
+        if not ok:
+            return JSONResponse({"ok": False, "error": msg}, code, headers=no_store)
+        body = json.loads(await limited_body(request, 2048) or "{}")
+        sid = str(body.get("session_id") or "").strip()[:80]
+        if not sid:
+            return JSONResponse({"ok": False, "error": "Missing session_id"}, 400, headers=no_store)
+        agent_runtime.request_stop(sid)
+        return JSONResponse({"ok": True, "data": {"session_id": sid, "stopping": True}}, headers=no_store)
 
     async def api_mcp(request):
         no_store = {"Cache-Control": "no-store"}
@@ -2682,6 +2704,7 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         Route("/api/agent/context", api_agent_context),
         Route("/api/agent/pipeline", api_agent_pipeline),
         Route("/api/agent/ask", api_agent_ask, methods=["POST"]),
+        Route("/api/agent/stop", api_agent_stop, methods=["POST"]),
         Route("/api/agent/run", api_agent_run, methods=["POST"]),
         Route("/api/agent/confirm", api_agent_confirm, methods=["POST"]),
         Route("/mcp", api_mcp, methods=["GET", "POST"]),
