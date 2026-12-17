@@ -4,6 +4,8 @@ Welcome to **Armature Duck 2.0 (Indie Duck)**! This repository contains everythi
 
 Whether you are starting from scratch or resuming an existing build, follow this guide step-by-step.
 
+> **Using Studio's chat agent?** See [Studio Chat and the Desktop App](docs/studio-chat-and-desktop-app.md) for installing the app, connecting to a duck, adding an AI key and the safety modes.
+
 ---
 
 ## Architecture Overview

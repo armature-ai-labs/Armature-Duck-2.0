@@ -1,7 +1,7 @@
 import { html, useEffect, useRef, useState } from './vendor/preact-htm.module.js';
 import { Maintenance } from './maintenance.js';
 import { CertificateDownload } from './certificate-download.js';
-import { ARK_URL, blankDraft, draftFrom, isDirty, missingFields, requestMessages } from './ai-ui-state.js';
+import { PRESET_URLS, PROVIDER_LABELS, blankDraft, draftFrom, isDirty, missingFields, requestMessages } from './ai-ui-state.js';
 
 const CSS = `.ai-settings{padding:18px 20px;min-width:0}.ai-settings h2{margin:0 0 8px;font-size:20px}.ai-settings p{font-size:13px;line-height:1.65;color:var(--text-2);margin:8px 0}.ai-settings .ai-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.ai-settings label{display:flex;flex-direction:column;gap:5px;font-size:13px;min-width:0}.ai-settings input,.ai-settings select,.ai-settings textarea{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--hair-strong);border-radius:var(--radius);background:var(--panel);color:var(--ink);padding:9px;font:inherit}.ai-settings .ai-wide{grid-column:1/-1}.ai-settings .ai-check{flex-direction:row;align-items:center}.ai-settings .ai-check input{width:auto}.ai-settings .btn{border:1px solid var(--hair);border-radius:var(--radius);padding:9px 15px;min-height:38px;font:inherit;font-size:14px;background:var(--panel-2);color:var(--ink);cursor:pointer}.ai-settings .btn.primary{background:var(--accent);color:var(--paper);border-color:var(--accent);font-weight:600}.ai-settings .btn:disabled{opacity:.4;cursor:default}.ai-settings .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ai-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.ai-settings .ai-result{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.ai-settings .ai-chat{border-top:1px solid var(--hair);margin-top:18px;padding-top:12px}.ai-settings .ai-message{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:var(--radius);padding:9px 11px;margin:7px 0;background:var(--panel-2);border:1px solid var(--hair-subtle);font-size:14px}.ai-settings .ai-message strong{font-size:12px;display:block;margin-bottom:3px;color:var(--accent)}.ai-settings [role=alert]{color:var(--danger)}@media(max-width:480px){.ai-settings{padding:16px 12px}.ai-settings .ai-fields{grid-template-columns:1fr}.ai-settings .btn{max-width:100%;white-space:normal}}`;
 if (!document.getElementById('ai-settings-css')) {
@@ -68,7 +68,7 @@ export function AiSettings({ api }) {
     <${CertificateDownload} />
     <${Maintenance} api=${api} />
     <h2>AI Chat</h2>
-    <p>Configure a provider and model for text testing. Audio/voice pipelines are configured separately and do not drive motion here.</p>
+    <p>Configure the AI provider that powers the Chat sidebar, Co-Pilot and Agent page. The API key stays on the robot and is never shown again after saving. Audio/voice pipelines are configured separately.</p>
     ${error ? html`<p role="alert">${error}</p>` : null}
     ${!data ? html`<p>${busy ? 'Loading AI settings...' : 'AI settings unavailable. Set a web login password and refresh.'}</p>` : html`
     <label>Saved Connections<select aria-label="Saved connections" value=${selected} disabled=${busy} onChange=${e=>choose(e.target.value)}>
@@ -80,8 +80,8 @@ export function AiSettings({ api }) {
       <div class="ai-fields">
         <label>Connection Name<input aria-label="Connection name" maxlength="80" value=${form.name} onInput=${e=>edit('name',e.target.value)} placeholder="e.g. Doubao Text" /></label>
         <label>Provider<select aria-label="Provider" value=${form.provider} onChange=${e=>{
-          const provider=e.target.value;setForm({...form,provider,base_url:provider === 'doubao_ark' ? ARK_URL : '',api_key:'',clear_key:false});setError('');clearConversation();
-        }}><option value="doubao_ark">Doubao Ark (Text)</option><option value="openai_compatible">OpenAI-Compatible API</option></select></label>
+          const provider=e.target.value;setForm({...form,provider,base_url:PRESET_URLS[provider] ?? '',api_key:'',clear_key:false});setError('');clearConversation();
+        }}>${PROVIDER_LABELS.map(([value,label])=>html`<option value=${value}>${label}</option>`)}</select></label>
         <label class="ai-wide">Base URL<input aria-label="Base URL" maxlength="500" value=${form.base_url} onInput=${e=>edit('base_url',e.target.value)} placeholder="https://api.example.com/v1" spellcheck="false" /></label>
         <label class="ai-wide">Model ID<input aria-label="Model ID" maxlength="200" value=${form.model} onInput=${e=>edit('model',e.target.value)} placeholder="Model ID or endpoint ID" spellcheck="false" /></label>
         <label class="ai-wide">API Key<input type="password" aria-label="API Key" value=${form.api_key} maxlength="4096" autocomplete="new-password" onInput=${e=>edit('api_key',e.target.value)} placeholder=${saved?.key_configured ? 'Saved; leave blank to keep existing key' : 'Not configured (drafts can be saved)'} /></label>

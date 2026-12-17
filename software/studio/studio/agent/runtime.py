@@ -91,6 +91,16 @@ class AgentRuntime:
             "`inspect_eval_map`, and `servo_evidence_map` first, log findings via `ledger_append`, "
             "and respect Tier-2 confirmation gates."
         )
+        parts.append(
+            "Studio computer use: you operate the live Studio web UI through `dom_navigate` (open a route such as "
+            "/servos, /imu, /eval), `dom_describe` (read the page's alerts, telemetry and controls with their "
+            "data-armature-id) and `dom_act` (click or set one control by data-armature-id). Always `dom_describe` "
+            "before acting and again after, to verify the result. Work in short numbered steps and say what each "
+            "step will do. Anything that writes servo memory, moves a servo, flashes, or hands the bus back pauses "
+            "for the user's Approve: when a tool returns needs_confirmation, stop, explain exactly what the pending "
+            "action does and its risk, and never claim it happened. If a tool returns blocked, do not retry it. "
+            "Keep replies short and concrete; never print API keys or passwords."
+        )
         return "\n\n---\n\n".join(p for p in parts if p)
 
     async def run(
@@ -251,7 +261,16 @@ class AgentRuntime:
             "ledger_rows": self.ledger.read(run_id=run_id, limit=50),
         }
 
-    async def converse(
+    async def converse(self, *, tab_id: str | None = None, **kwargs) -> dict[str, Any]:
+        """Run a conversation bound to one Studio tab / desktop window for DOM tools."""
+        from .browser_skill import DOM_TARGET, TAB_ID_RE
+        token = DOM_TARGET.set(tab_id if isinstance(tab_id, str) and TAB_ID_RE.match(tab_id) else None)
+        try:
+            return await self._converse(**kwargs)
+        finally:
+            DOM_TARGET.reset(token)
+
+    async def _converse(
         self,
         *,
         message: str,
@@ -261,9 +280,14 @@ class AgentRuntime:
         harness: str = "orchestrator",
         use_browser: bool = False,
         max_steps: int = 6,
+        control_mode: str = "auto",
     ) -> dict[str, Any]:
         """Multi-turn conversational interface for external orchestrators & Studio Co-Pilot Drawer."""
         sid = (session_id or "").strip() or f"sess-{uuid.uuid4().hex[:8]}"
+        control_mode = control_mode if control_mode in ("watch", "ask", "auto") else "ask"
+        stops = self.__dict__.setdefault("_stops", set())
+        stops.discard(sid)
+        stopped = False
         history = self._sessions.setdefault(sid, [])
         history.append({"role": "user", "content": message[:2000]})
         if len(history) > 12:
@@ -302,11 +326,15 @@ class AgentRuntime:
                 "content": json.dumps({
                     "question": message,
                     "context_route": context_route,
+                    "control_mode": control_mode,
                     "observability_bundle": bundle,
                 }, ensure_ascii=False)[:11000],
             })
             tools = self.toolchain.tool_schemas()
-            for _ in range(max(1, min(6, int(max_steps)))):
+            for _ in range(max(1, min(10, int(max_steps)))):
+                if sid in stops:
+                    stopped = True
+                    break
                 try:
                     reply = await self.ai_service.complete_agent(messages, tools=tools)
                 except Exception as exc:  # noqa: BLE001
@@ -325,12 +353,24 @@ class AgentRuntime:
                         parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
                     except ValueError:
                         parsed_args = {}
-                    out = await self.toolchain.call(run_id, fn, parsed_args)
+                    if sid in stops:
+                        stopped = True
+                        out = {"ok": False, "blocked": True, "error": "Stopped by the user"}
+                    else:
+                        out = await self.toolchain.call(run_id, fn, parsed_args, mode=control_mode)
                     steps.append({"tool": fn, "args": parsed_args, "result": out})
                     if out.get("needs_confirmation") and out.get("pending"):
                         pending_confirmations.append(out["pending"])
                     messages.append({"role": "tool", "tool_call_id": tc.get("id") or fn, "content": json.dumps(out, ensure_ascii=False)[:3000]})
+                if stopped or any(s.get("result", {}).get("needs_confirmation") for s in steps[-len(tcs):]):
+                    break
 
+        if stopped:
+            reply_text = (reply_text + "\n\n" if reply_text else "") + "Stopped. Nothing further will run until you ask again."
+            stops.discard(sid)
+        if pending_confirmations and not reply_text:
+            reply_text = "This step needs your Approve before it runs: " + "; ".join(
+                str(p.get("summary") or p.get("tool")) for p in pending_confirmations[-3:])
         if not reply_text:
             # Grounded, pstack `unslop` deterministic synthesis from live Studio telemetry
             blockers = pipeline.get("blockers") or []
@@ -374,6 +414,17 @@ class AgentRuntime:
             },
             "steps": steps,
             "pending_confirmations": pending_confirmations,
+            "control_mode": control_mode,
+            "stopped": stopped,
+            "ai_connected": bool(ai_view.get("current_id")),
             "ledger_audit": self.ledger.audit(),
             "ledger_rows": self.ledger.read(limit=40),
         }
+
+    def request_stop(self, session_id: str) -> bool:
+        """Ask a running conversation to stop before its next model call or tool step."""
+        sid = (session_id or "").strip()
+        if not sid:
+            return False
+        self.__dict__.setdefault("_stops", set()).add(sid)
+        return True

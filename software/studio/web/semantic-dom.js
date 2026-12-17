@@ -141,6 +141,61 @@ export function actOnSemanticDom(root, armatureId, value) {
   return { ok: true, id: armatureId, clicked: true };
 }
 
+
+// ---------------- Agent targeting + visible computer use ----------------
+
+let TAB_ID = null;
+export function getTabId() {
+  if (TAB_ID) return TAB_ID;
+  try { TAB_ID = sessionStorage.getItem('armature-tab-id'); } catch { /* storage blocked */ }
+  if (!TAB_ID) {
+    const rnd = (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+    TAB_ID = `${isDesktopApp() ? 'desk' : 'tab'}-${rnd}`;
+    try { sessionStorage.setItem('armature-tab-id', TAB_ID); } catch { /* storage blocked */ }
+  }
+  return TAB_ID;
+}
+
+export function isDesktopApp() {
+  return typeof window !== 'undefined' && (window.__ARMATURE_DESKTOP__ === true || /ArmatureStudioDesktop/.test(navigator.userAgent || ''));
+}
+
+const REDUCED = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function emitActivity(detail) {
+  try { window.dispatchEvent(new CustomEvent('armature:agent-activity', { detail })); } catch { /* old browser */ }
+}
+
+function showAgentTarget(el, label) {
+  if (!el || typeof document === 'undefined' || !el.getBoundingClientRect) return () => {};
+  try { el.scrollIntoView?.({ block: 'center', behavior: REDUCED() ? 'auto' : 'smooth' }); } catch { /* ignore */ }
+  const r = el.getBoundingClientRect();
+  const box = document.createElement('div');
+  box.className = 'agent-target-box';
+  box.setAttribute('aria-hidden', 'true');
+  Object.assign(box.style, { left: `${r.left - 4}px`, top: `${r.top - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px` });
+  const cur = document.createElement('div');
+  cur.className = 'agent-cursor';
+  cur.setAttribute('aria-hidden', 'true');
+  cur.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 3l7 17 2-7 7-2z" fill="var(--accent,#e0703a)" stroke="#120c08" stroke-width="1.5"/></svg><span></span>';
+  cur.querySelector('span').textContent = label || 'Claude';
+  Object.assign(cur.style, { left: `${r.left + Math.min(r.width * 0.6, r.width - 6)}px`, top: `${r.top + r.height * 0.6}px` });
+  document.body.append(box, cur);
+  return () => { box.remove(); cur.remove(); };
+}
+
+async function visibleAct(id, value) {
+  const esc = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(id) : String(id).replace(/"/g, '\\"');
+  const el = document.body.querySelector(`[data-armature-id="${esc}"]`);
+  emitActivity({ op: 'act', id, phase: 'start' });
+  const clear = showAgentTarget(el, 'Claude');
+  await new Promise((res) => setTimeout(res, REDUCED() ? 150 : 650));
+  const out = actOnSemanticDom(document.body, id, value);
+  setTimeout(clear, REDUCED() ? 300 : 900);
+  emitActivity({ op: 'act', id, phase: 'done', ok: !!out.ok });
+  return out;
+}
+
 export function installSemanticDom(link) {
   let lastHash = '';
   let lastPushAt = 0;
@@ -179,16 +234,22 @@ export function installSemanticDom(link) {
     window.addEventListener('hashchange', () => setTimeout(() => pushSnapshot(true), 120));
   }
 
+  if (link?.status === 'open') link.send({ t: 'agent.target', tab_id: getTabId(), desktop: isDesktopApp() });
   if (link?.on) {
     link.on((m) => {
-      if (m.t === '_status' && m.status === 'open') setTimeout(() => pushSnapshot(true), 200);
+      if (m.t === '_status' && m.status === 'open') {
+        link.send({ t: 'agent.target', tab_id: getTabId(), desktop: isDesktopApp() });
+        setTimeout(() => pushSnapshot(true), 200);
+      }
       if (m.t === 'agent.dom.exec' && m.req_id) {
-        let out;
-        if (m.op === 'navigate') out = apiObj.navigate(String(m.args?.route || '/'));
-        else if (m.op === 'describe') out = { ok: true, dom: apiObj.describe(m.args || { compact: true }) };
-        else if (m.op === 'act') out = actOnSemanticDom(document.body, String(m.args?.id || ''), m.args?.value);
-        else out = { ok: false, error: `Unknown dom.exec op: ${m.op}` };
-        link.send({ t: 'agent.dom.result', req_id: m.req_id, ...out });
+        (async () => {
+          let out;
+          if (m.op === 'navigate') { emitActivity({ op: 'navigate', route: m.args?.route }); out = apiObj.navigate(String(m.args?.route || '/')); }
+          else if (m.op === 'describe') { emitActivity({ op: 'describe' }); out = { ok: true, dom: apiObj.describe(m.args || { compact: true }) }; }
+          else if (m.op === 'act') out = await visibleAct(String(m.args?.id || ''), m.args?.value);
+          else out = { ok: false, error: `Unknown dom.exec op: ${m.op}` };
+          link.send({ t: 'agent.dom.result', req_id: m.req_id, ...out });
+        })();
       }
     });
   }

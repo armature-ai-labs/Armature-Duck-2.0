@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import re
 import time
 import uuid
 from typing import Any
@@ -22,6 +24,11 @@ TIER2_CONTROL_IDS = frozenset({
 })
 
 
+# The Studio tab (or desktop window) a conversation belongs to. Set per request by the agent runtime.
+DOM_TARGET: contextvars.ContextVar = contextvars.ContextVar("armature_dom_target", default=None)
+TAB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+
+
 class BrowserDomBridge:
     """Routes Semantic DOM queries and actions to connected Studio browsers, with headless fallback."""
 
@@ -31,12 +38,47 @@ class BrowserDomBridge:
         self._ws_sender = None
         self._pending: dict[str, asyncio.Future] = {}
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._targets: dict[str, dict[str, Any]] = {}
+        self._snapshots: dict[str, dict[str, Any]] = {}
 
     def attach_ws_dispatcher(self, loop: asyncio.AbstractEventLoop, sender) -> None:
         self._loop = loop
         self._ws_sender = sender
 
-    def update_snapshot(self, snapshot: dict[str, Any]) -> None:
+    def register_target(self, tab_id: str, sender, *, desktop: bool = False) -> bool:
+        """Register one Studio tab / desktop window as an addressable agent target."""
+        if not isinstance(tab_id, str) or not TAB_ID_RE.match(tab_id):
+            return False
+        self._targets[tab_id] = {"sender": sender, "desktop": bool(desktop), "at": time.monotonic()}
+        return True
+
+    def unregister_target(self, tab_id: str | None, sender=None) -> None:
+        entry = self._targets.get(tab_id or "")
+        if entry is not None and (sender is None or entry["sender"] is sender):
+            self._targets.pop(tab_id, None)
+            self._snapshots.pop(tab_id, None)
+        if sender is not None and self._ws_sender is sender:
+            self._ws_sender = None
+
+    def targets(self) -> list[dict[str, Any]]:
+        return [{"tab_id": k, "desktop": v["desktop"]} for k, v in self._targets.items()]
+
+    def _pick_sender(self):
+        """Strict routing: a conversation's own tab only; never 'whichever tab connected last'."""
+        target = DOM_TARGET.get()
+        if target:
+            entry = self._targets.get(target)
+            return entry["sender"] if entry else None
+        desktops = sorted((v for v in self._targets.values() if v["desktop"]), key=lambda v: v["at"])
+        if desktops:
+            return desktops[-1]["sender"]
+        if len(self._targets) == 1:
+            return next(iter(self._targets.values()))["sender"]
+        return self._ws_sender if len(self._targets) <= 1 else None
+
+    def update_snapshot(self, snapshot: dict[str, Any], tab_id: str | None = None) -> None:
+        if isinstance(snapshot, dict) and tab_id:
+            self._snapshots[tab_id] = snapshot
         if isinstance(snapshot, dict):
             self._latest_snapshot = snapshot
             self._latest_at = time.monotonic()
@@ -48,13 +90,14 @@ class BrowserDomBridge:
 
     async def dispatch_to_browser(self, op: str, args: dict[str, Any], timeout: float = 4.0) -> dict[str, Any] | None:
         """Dispatch agent.dom.exec over WS to an active browser client if available."""
-        if self._ws_sender is None or self._loop is None:
+        sender = self._pick_sender()
+        if sender is None or self._loop is None:
             return None
         req_id = uuid.uuid4().hex[:12]
         fut: asyncio.Future = self._loop.create_future()
         self._pending[req_id] = fut
         try:
-            sent = await self._ws_sender({"t": "agent.dom.exec", "req_id": req_id, "op": op, "args": args})
+            sent = await sender({"t": "agent.dom.exec", "req_id": req_id, "op": op, "args": args})
             if not sent:
                 self._pending.pop(req_id, None)
                 return None
@@ -111,6 +154,9 @@ class BrowserDomBridge:
         }
 
     def cached_snapshot(self, max_age_s: float = 30.0) -> dict[str, Any] | None:
+        target = DOM_TARGET.get()
+        if target:
+            return self._snapshots.get(target)
         if self._latest_snapshot is None:
             return None
         if (time.monotonic() - self._latest_at) > max_age_s:

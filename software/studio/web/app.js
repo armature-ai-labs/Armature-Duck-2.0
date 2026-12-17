@@ -26,6 +26,7 @@ import { ActionsPage } from './actions.js';
 import { FlasherPage } from './flash.js';
 import { EvalMapPage } from './eval-map.js';
 import { AgentPage, AgentCoPilotDrawer } from './agent-drawer.js';
+import { ChatSidebar } from './chat-sidebar.js';
 import { PipelineRail } from './pipeline-rail.js';
 import { installAgentBridge, copyErrorReport } from './agent-bridge.js';
 import { installSemanticDom } from './semantic-dom.js';
@@ -1030,6 +1031,7 @@ function Main({ duck, flasherEnabled }) {
       ${overview}${page}
     </main>
     <${AgentCoPilotDrawer} api=${api} open=${copilotOpen} onClose=${() => { setCopilotOpen(false); setCopilotPrompt(''); }} initialPrompt=${copilotPrompt} />
+    <${ChatSidebar} api=${api} />
     <${TabBar} route=${route} padInView=${padInView} onSame=${onSame} />
   </div>`;
 }

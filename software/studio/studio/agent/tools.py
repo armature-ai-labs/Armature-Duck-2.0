@@ -9,9 +9,20 @@ from typing import Any
 
 from ..profiles import active_profile, profile_summary
 from ..version_manifest import collect_manifest, read_imu_version_from_bus
-from .browser_skill import TIER2_CONTROL_IDS
+from .browser_skill import DOM_TARGET, TIER2_CONTROL_IDS
 
 CONFIRM_TTL_S = 300.0
+
+CONTROL_MODES = ("watch", "ask", "auto")
+# Words in a data-armature-id that mean the control writes servo memory, moves hardware,
+# flashes, or hands the bus back. These always need a human Approve, in every mode.
+WRITE_CONTROL_WORDS = (
+    "zero", "calib", "torque", "assign", "harden", "handback", "hand_back", "stand", "tuck",
+    "flash", "sync_robot", "commit", "write", "reboot", "set_id", "auto_commission", "move", "pose",
+    "fold", "sit", "walk", "unjam", "restore", "undo", "import", "upload",
+)
+# Tools that only read; allowed in every mode (including watch).
+READ_ONLY_TOOLS = frozenset({"ledger_append", "run_pstack_gate"})
 
 TIER0_TOOLS = frozenset({
     "get_robot_profile",
@@ -139,12 +150,45 @@ class AgentToolchain:
             for v in self._pending.values()
         ]
 
-    def requires_confirmation(self, name: str, args: dict[str, Any]) -> bool:
+    @staticmethod
+    def is_write_control(control_id: str) -> bool:
+        cid = (control_id or "").lower()
+        return cid in TIER2_CONTROL_IDS or any(w in cid for w in WRITE_CONTROL_WORDS)
+
+    def requires_confirmation(self, name: str, args: dict[str, Any], mode: str = "auto") -> bool:
         if name in TIER2_TOOLS:
             return True
-        if name == "dom_act" and str(args.get("id") or "") in TIER2_CONTROL_IDS:
+        if name == "dom_act" and self.is_write_control(str(args.get("id") or "")):
+            return True
+        if mode == "ask" and (name == "dom_act" or (name in TIER1_TOOLS and name not in READ_ONLY_TOOLS)):
             return True
         return False
+
+    def describe_action(self, name: str, args: dict[str, Any]) -> str:
+        """Plain-language summary shown on the Approve card."""
+        if name == "dom_act":
+            cid = str(args.get("id") or "?")
+            val = args.get("value")
+            risk = " (writes servo memory or moves hardware)" if self.is_write_control(cid) else ""
+            return f"Click {cid} on the Studio page" + (f", set to {val}" if val not in (None, "") else "") + risk
+        fixed = {
+            "calibrate_all": "Calibrate all online servos so the current pose becomes zero (writes servo memory)",
+            "soft_stand": "Stand the robot up (moves all 15 servos)",
+            "torque_on": "Switch servo torque on (servos will hold and may move)",
+            "servo_harden_protection": "Write servo protection settings (servo memory)",
+            "servo_assign_joint": f"Change a servo ID {args}",
+            "servo_unjam_probe": f"Reboot and nudge servo #{args.get('servo_id')}",
+            "imu_flash": "Flash IMU firmware",
+            "sync_robot": "Sync software to the robot",
+            "servo_pulse": f"Pulse servo #{args.get('id')} briefly (small movement)",
+            "robotd_restart": "Restart robotd (servos relax briefly)",
+            "remediate_control_drift": f"Run auto-fix {args.get('action') or ''}".strip(),
+        }
+        return fixed.get(name, f"Run {name} {args}" if args else f"Run {name}")
+
+    @staticmethod
+    def blocked_in_watch(name: str) -> bool:
+        return (name in TIER2_TOOLS or name in TIER1_TOOLS) and name not in READ_ONLY_TOOLS
 
     def create_confirmation(self, run_id: str, name: str, args: dict[str, Any], summary: str) -> dict[str, Any]:
         self._prune_confirmations()
@@ -156,6 +200,7 @@ class AgentToolchain:
             "args": dict(args),
             "summary": summary,
             "created_at": time.monotonic(),
+            "target": DOM_TARGET.get(),
         }
         self._pending[nonce] = entry
         return {"nonce": nonce, "tool": name, "args": args, "summary": summary}
@@ -175,7 +220,11 @@ class AgentToolchain:
                 status="rejected",
             )
             return {"ok": True, "approved": False, "tool": entry["tool"]}
-        res = await self._execute_unlocked(entry["run_id"], entry["tool"], entry["args"])
+        token = DOM_TARGET.set(entry.get("target"))
+        try:
+            res = await self._execute_unlocked(entry["run_id"], entry["tool"], entry["args"])
+        finally:
+            DOM_TARGET.reset(token)
         self.ledger.append(
             run_id=entry["run_id"],
             phase="gate",
@@ -186,15 +235,18 @@ class AgentToolchain:
         )
         return {"ok": True, "approved": True, "tool": entry["tool"], "result": res}
 
-    async def call(self, run_id: str, name: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def call(self, run_id: str, name: str, args: dict[str, Any] | None = None, mode: str = "auto") -> dict[str, Any]:
         args = dict(args or {})
-        if self.requires_confirmation(name, args):
-            pending = self.create_confirmation(
-                run_id,
-                name,
-                args,
-                f"Approve Tier-2 action `{name}` with {args}",
-            )
+        mode = mode if mode in CONTROL_MODES else "ask"
+        if mode == "watch" and self.blocked_in_watch(name):
+            return {
+                "ok": False,
+                "blocked": True,
+                "error": "Control is set to Watch only: Studio actions are disabled. "
+                         "Describe the steps instead, or ask the user to switch Control to 'Ask before each action'.",
+            }
+        if self.requires_confirmation(name, args, mode):
+            pending = self.create_confirmation(run_id, name, args, self.describe_action(name, args))
             return {"ok": False, "needs_confirmation": True, "pending": pending}
         return await self._execute_unlocked(run_id, name, args)
 
@@ -364,6 +416,8 @@ class AgentToolchain:
             res = await self.dom_bridge.dispatch_to_browser("navigate", {"route": route})
             if res is not None:
                 return {"ok": True, "via": "browser", **res}
+            if DOM_TARGET.get():
+                return {"ok": False, "error": "The Studio window this chat belongs to is not connected; page not opened"}
             return {"ok": True, "via": "headless_fallback", "route": route}
 
         if name == "dom_describe":
@@ -396,6 +450,8 @@ class AgentToolchain:
             res = await self.dom_bridge.dispatch_to_browser("act", {"id": cid, "value": val})
             if res is not None:
                 return {"ok": True, "via": "browser", **res}
+            if DOM_TARGET.get():
+                return {"ok": False, "error": "The Studio window this chat belongs to is not connected; nothing was clicked"}
             return {"ok": False, "error": "No active Studio browser tab connected to execute dom_act"}
 
         if name == "servo_pulse":

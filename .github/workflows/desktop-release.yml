@@ -1,0 +1,86 @@
+name: Desktop app release
+
+# Builds the Armature Studio desktop app for macOS, Windows and Linux and
+# attaches the installers to a GitHub release.
+# Run it from the Actions tab (Run workflow), or push a tag like desktop-v0.1.0.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create or update"
+        required: true
+        default: "desktop-v0.1.0"
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            args: "--target aarch64-apple-darwin"
+            rust_targets: aarch64-apple-darwin
+          - platform: macos-latest
+            args: "--target x86_64-apple-darwin"
+            rust_targets: x86_64-apple-darwin
+          - platform: windows-latest
+            args: ""
+            rust_targets: ""
+          - platform: ubuntu-22.04
+            args: ""
+            rust_targets: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux build dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: software/desktop/src-tauri -> target
+
+      - name: Install Tauri CLI
+        working-directory: software/desktop
+        run: npm ci --include=dev
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: software/desktop
+          tagName: ${{ github.event.inputs.tag || github.ref_name }}
+          releaseName: "Armature Studio desktop ${{ github.event.inputs.tag || github.ref_name }}"
+          releaseBody: |
+            Armature Studio desktop app: one window for your duck's Studio and its chat agent.
+
+            Download the file for your computer below:
+            - Mac with Apple chip (M1 and later): the `aarch64.dmg`
+            - Older Intel Mac: the `x64.dmg`
+            - Windows: the `.msi` or `-setup.exe`
+            - Linux: the `.AppImage` or `.deb`
+
+            These builds are not code-signed yet. On a Mac, right-click the app and choose Open the first time.
+            On Windows, choose More info, then Run anyway.
+
+            Setup guide: docs/studio-chat-and-desktop-app.md
+          prerelease: true
+          args: ${{ matrix.args }}

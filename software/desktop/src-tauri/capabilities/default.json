@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Only the app's own local connect screen may call native commands. Studio pages served by the duck get no native access.",
+  "windows": ["main"],
+  "local": true,
+  "permissions": ["core:default"]
+}

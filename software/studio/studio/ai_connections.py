@@ -10,7 +10,16 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ARK_URL = 'https://ark.cn-beijing.volces.com/api/v3'
-PROVIDERS = ('doubao_ark', 'openai_compatible')
+PROVIDERS = ('doubao_ark', 'openai_compatible', 'anthropic', 'openai', 'gemini', 'openrouter')
+# Default Base URL per provider preset. 'anthropic' speaks the native Messages API;
+# every other preset speaks OpenAI-style Chat Completions.
+DEFAULT_URLS = {
+    'doubao_ark': ARK_URL,
+    'anthropic': 'https://api.anthropic.com/v1',
+    'openai': 'https://api.openai.com/v1',
+    'gemini': 'https://generativelanguage.googleapis.com/v1beta/openai',
+    'openrouter': 'https://openrouter.ai/api/v1',
+}
 
 
 class AiError(ValueError):
@@ -114,7 +123,10 @@ class Connections:
         mode = value.get('auth_mode', 'bearer')
         if provider not in PROVIDERS or mode not in ('bearer', 'none'):
             raise AiError('validation', 'Unsupported AI provider or auth mode')
-        url = base_url(value.get('base_url', ARK_URL if provider == 'doubao_ark' else ''))
+        raw_url = value['base_url'] if 'base_url' in value else ''
+        if raw_url == '':
+            raw_url = DEFAULT_URLS.get(provider, '')
+        url = base_url(raw_url)
         if mode == 'none' and (not url or not local_host(urlsplit(url).hostname)):
             raise AiError('validation', 'No-key auth is only permitted for local services')
         if 'clear_key' in value and type(value['clear_key']) is not bool:

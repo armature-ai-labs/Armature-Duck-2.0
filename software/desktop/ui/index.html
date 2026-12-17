@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armature Studio</title>
+<style>
+  :root { color-scheme: dark; --bg: #0f0f10; --panel: #161618; --hair: #2c2c2f; --ink: #f2f2f0; --fg2: #a3a3a0; --accent: #e0703a; --danger: #ed927c; --ok: #7fd49a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Space Grotesk", system-ui, sans-serif; }
+  main { width: min(460px, 92vw); display: flex; flex-direction: column; gap: 18px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  .status { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--panel); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: 0 0 10px; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--danger); }
+  @media (prefers-reduced-motion: no-preference) { .dot.busy { animation: pulse 1.2s ease-in-out infinite; } }
+  @keyframes pulse { 50% { opacity: .35; } }
+  form { display: flex; flex-direction: column; gap: 8px; }
+  label { font-size: 13px; color: var(--fg2); }
+  .row { display: flex; gap: 8px; }
+  input { flex: 1; min-width: 0; background: var(--panel); color: var(--ink); border: 1px solid #333336; border-radius: 10px; padding: 11px 12px; font: inherit; }
+  button { min-height: 44px; padding: 0 18px; border-radius: 10px; border: 0; background: var(--accent); color: #120c08; font: inherit; font-weight: 600; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid #333336; font-weight: 500; }
+  button:disabled { opacity: .5; cursor: default; }
+  .hint { font-size: 13px; color: var(--fg2); margin: 0; }
+  details.guide { border: 1px solid var(--hair); border-radius: 12px; background: var(--panel); padding: 12px 16px; }
+  details.guide summary { cursor: pointer; font-weight: 600; }
+  details.guide ol { margin: 10px 0 2px; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+  details.guide li b { display: block; }
+  details.guide li span { color: var(--fg2); font-size: 13px; }
+  code { font: 12px/1.4 ui-monospace, Menlo, monospace; background: #222225; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#e0703a" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"></path></svg>
+    <h1>Armature Studio</h1>
+  </div>
+  <div class="status" role="status" aria-live="polite"><span id="dot" class="dot busy"></span><span id="msg">Looking for your duck…</span></div>
+  <form id="manual">
+    <label for="host">Robot address</label>
+    <div class="row">
+      <input id="host" name="host" placeholder="duck-c4ef.local or 10.42.0.1" autocomplete="off" spellcheck="false">
+      <button type="submit" id="go">Connect</button>
+    </div>
+  </form>
+  <div class="row"><button type="button" class="ghost" id="retry">Search again</button></div>
+  <details class="guide" id="guide">
+    <summary>First time here? Setup in 4 steps</summary>
+    <ol>
+      <li><b>Power on the duck and join its network</b>
+        <span>Put your computer on the same Wi-Fi as the duck, or join the duck's own hotspot. Give it about a minute after power-on.</span></li>
+      <li><b>Connect</b>
+        <span>This screen searches automatically. If it finds nothing, type <code>duck-c4ef.local</code>, or <code>10.42.0.1</code> on the hotspot, and press Connect. Each duck has its own name; ask whoever set it up.</span></li>
+      <li><b>Sign in and add an AI key</b>
+        <span>Sign in with the Studio password. Then open Settings → AI, choose Anthropic (Claude), paste an API key, and press Save, Test, Set Active. One key per duck is enough.</span></li>
+      <li><b>Use the Chat panel on the right</b>
+        <span>Start in "Ask before each action". It shows every click first and waits for your Approve. Esc or Stop halts it. Robot moves and servo writes always need Approve.</span></li>
+    </ol>
+  </details>
+  <p class="hint">Menu: Switch Robot (Cmd or Ctrl+Shift+K) brings you back here. Full guide: docs/studio-chat-and-desktop-app.md in the repo.</p>
+  <p class="hint">The duck runs Studio, the chat agent and your AI keys. This app is the one window it acts in, so the agent never clicks in the wrong tab.</p>
+</main>
+<script>
+  const invoke = window.__TAURI__?.core?.invoke;
+  const dot = document.getElementById('dot'), msg = document.getElementById('msg');
+  const hostInput = document.getElementById('host'), go = document.getElementById('go'), retry = document.getElementById('retry');
+  const say = (text, state) => { msg.textContent = text; dot.className = 'dot ' + (state || ''); };
+
+  async function open(host) {
+    say(`Connecting to ${host}…`, 'busy');
+    await invoke('save_host', { host });
+    await invoke('open_studio', { host });
+  }
+
+  async function search() {
+    if (!invoke) { say('This page must run inside the Armature Studio app.', 'bad'); return; }
+    retry.disabled = go.disabled = true;
+    say('Looking for your duck on this network…', 'busy');
+    try {
+      const host = await invoke('discover');
+      if (host) { hostInput.value = host; say(`Found ${host}`, 'ok'); await open(host); return; }
+      say('No duck found. Check it is powered on and on the same Wi-Fi or hotspot, then search again or type its address.', 'bad');
+    } catch (e) {
+      say('Search failed: ' + e, 'bad');
+    } finally {
+      retry.disabled = go.disabled = false;
+    }
+  }
+
+  document.getElementById('manual').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const host = hostInput.value.trim();
+    if (!host) return;
+    go.disabled = true;
+    say(`Checking ${host}…`, 'busy');
+    try {
+      if (await invoke('probe_host', { host })) await open(host);
+      else say(`${host} is not answering as Armature Studio on port 8000.`, 'bad');
+    } catch (err) { say(String(err), 'bad'); } finally { go.disabled = false; }
+  });
+  retry.addEventListener('click', search);
+  try {
+    if (!localStorage.getItem('armature-onboarded')) { document.getElementById('guide').open = true; localStorage.setItem('armature-onboarded', '1'); }
+  } catch { document.getElementById('guide').open = true; }
+  search();
+</script>
+</body>
+</html>
