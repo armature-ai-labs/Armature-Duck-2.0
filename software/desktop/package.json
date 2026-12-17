@@ -4,6 +4,7 @@
   "private": true,
   "description": "Armature Studio desktop app (Tauri)",
   "scripts": {
+    "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
     "icons": "tauri icon icon-source.png"
