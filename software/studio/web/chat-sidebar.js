@@ -41,6 +41,47 @@ function stepView(s) {
 const ICON = { ok: '✓', wait: '●', blocked: '⊘', fail: '✕' };
 const route = () => ((typeof location !== 'undefined' ? (location.hash || '#/').replace(/^#/, '') : '/') || '/');
 
+const MODE_HELP = {
+  watch: 'It reads pages, logs and servo health, but never clicks or changes anything.',
+  ask: 'It shows each click or command first and waits for your Approve. Best while you are learning.',
+  auto: 'It clicks safe things (tabs, refresh, reading) on its own. Moves, servo writes, zeroing and hand-backs still wait for Approve.',
+};
+const STARTERS = [
+  'Check every servo and tell me if anything looks wrong',
+  'What is this page for, and what should I do here?',
+  'Read the recent logs and explain any errors in plain words',
+];
+
+function Onboarding({ conn, mode, setMode, onTry, busy }) {
+  const keyDone = !!conn;
+  return html`<div class="chat-onboard" data-armature-id="chat.onboarding">
+    <div class="chat-onboard-title">Getting started</div>
+    <ol class="chat-onboard-steps">
+      <li class=${keyDone ? 'done' : ''}>
+        <b>${keyDone ? '✓ ' : ''}Connect an AI model</b>
+        ${keyDone
+          ? html`<span>Using ${conn.model || conn.name}. Change it any time in Settings → AI.</span>`
+          : html`<span>Open <a href="#/settings">Settings → AI</a>, pick Anthropic (Claude), paste your API key from console.anthropic.com, then press Save, Test and Set Active. The key stays on this duck. Without a key, chat still answers simple questions with built-in rules.</span>`}
+      </li>
+      <li>
+        <b>Choose how much it may do</b>
+        <span class="chat-onboard-modes">
+          ${MODES.map(([v, l]) => html`<button type="button" class=${'chat-onboard-mode' + (mode === v ? ' on' : '')} aria-pressed=${mode === v} onClick=${() => setMode(v)}>${l}</button>`)}
+        </span>
+        <span>${MODE_HELP[mode]}</span>
+      </li>
+      <li>
+        <b>Ask something</b>
+        <span>Ask about the duck, or tell it what to do on the page you are looking at. Try one:</span>
+        <span class="chat-onboard-try">
+          ${STARTERS.map((t) => html`<button type="button" disabled=${busy} onClick=${() => onTry(t)}>${t}</button>`)}
+        </span>
+      </li>
+    </ol>
+    <div class="chat-onboard-foot">An outline and a "Claude" label show what it is about to click. Press Esc or Stop to halt it at any time.</div>
+  </div>`;
+}
+
 export function ChatSidebar({ api }) {
   const wide = typeof matchMedia === 'function' ? matchMedia('(min-width: 1100px)').matches : true;
   const [open, setOpen] = useState(() => store.get('armature-chat-open', wide));
@@ -166,7 +207,7 @@ export function ChatSidebar({ api }) {
     </header>
 
     <div class="chat-list" ref=${listRef} aria-live="polite">
-      ${messages.length ? null : html`<div class="chat-empty">Ask about the duck, or tell it what to do on this page. Moves, servo writes and hand-backs always wait for your Approve.</div>`}
+      ${messages.length ? null : html`<${Onboarding} conn=${conn} mode=${mode} setMode=${setMode} onTry=${(t) => ask(t)} busy=${busy} />`}
       ${messages.map((m, i) => m.role === 'user'
         ? html`<div key=${i} class="chat-msg user">${m.text}</div>`
         : m.role === 'note' ? html`<div key=${i} class="chat-note">${m.text}</div>`

@@ -813,3 +813,17 @@ body.chat-docked .shell { padding-right: 380px; }
   .agent-banner { transform: translateX(-50%); bottom: 90px; }
 }
 @media (prefers-reduced-motion: reduce) { .chat-list { scroll-behavior: auto; } }
+
+/* Chat onboarding */
+.chat-onboard { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.5; color: var(--fg-2); }
+.chat-onboard-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+.chat-onboard-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 12px; }
+.chat-onboard-steps li > b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
+.chat-onboard-steps li > span { display: block; }
+.chat-onboard-steps li.done > b { color: var(--ok, #7fd49a); }
+.chat-onboard-steps a { color: var(--accent); }
+.chat-onboard-modes, .chat-onboard-try { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.chat-onboard-mode, .chat-onboard-try button { font: inherit; font-size: 12px; text-align: left; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--hair); background: transparent; color: var(--ink); cursor: pointer; }
+.chat-onboard-mode.on { border-color: var(--accent); color: var(--accent); }
+.chat-onboard-try button:disabled { opacity: .5; cursor: default; }
+.chat-onboard-foot { font-size: 12px; border-left: 2px solid var(--hair); padding-left: 8px; }

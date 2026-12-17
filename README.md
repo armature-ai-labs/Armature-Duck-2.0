@@ -18,6 +18,8 @@ An open-source autonomous bipedal robot duck replica project based on [Pollen Ro
 >
 > 🚀 **Resuming this project on a new computer? Read the [Resumption Guide (RESUME_GUIDE.md)](RESUME_GUIDE.md) and run `python3 scripts/bootstrap.py` to pick up exactly where we left off!**
 >
+> 💬 **Working on a duck and want help from Claude? Install the desktop app and follow [Studio Chat and the Desktop App](docs/studio-chat-and-desktop-app.md).**
+>
 > 📖 **First-time builder? Read the [Getting Started Guide (GETTING_STARTED.md)](GETTING_STARTED.md) and [Hardware Wiring Guide](docs/HARDWARE_WIRING_GUIDE.md).**
 
 
