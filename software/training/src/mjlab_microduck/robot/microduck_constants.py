@@ -96,6 +96,16 @@ HOME_FRAME = EntityCfg.InitialStateCfg(
     joint_vel={".*": 0.0},
 )
 
+# ZERO pose: every servo joint at 0 rad, i.e. the Studio "Zero Pose (2048)"
+# (legs straight, head level, beak closed). Used by the *-ZeroPose HD1910
+# tasks so a policy can be trained around the zero pose instead of STAND2.
+# robotd's DEFAULT_POSITION (deployment.rs) must match the policy's default
+# pose on hardware; see docs/zero-pose-retrain.md.
+ZERO_HOME_FRAME = EntityCfg.InitialStateCfg(
+    joint_pos={".*": 0.0},
+    joint_vel={".*": 0.0},
+)
+
 FULL_COLLISION = CollisionCfg(
     geom_names_expr=[".*_collision"],
     condim={r"^(left|right)_foot_collision$": 3, ".*_collision": 1},
