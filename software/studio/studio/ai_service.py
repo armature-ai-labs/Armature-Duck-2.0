@@ -9,6 +9,7 @@ class AiService:
     def __init__(self, state_dir):
         self.store = Connections(state_dir)
         self.client = CompatibleClient()
+        self.vision_client = CompatibleClient(timeout=55)   # Photos take longer to upload and read
 
     async def view(self):
         return await asyncio.to_thread(self.store.view)
@@ -75,3 +76,28 @@ class AiService:
         if isinstance(result.get('text'), str) and result['text']:
             result['text'] = await asyncio.to_thread(self.store.finish, generation, result['text'])
         return result
+
+    async def complete_vision(self, messages, *, max_tokens=700, timeout=60):
+        """One-shot completion whose user message carries images (OpenAI image_url parts). Active connection only."""
+        view = await self.view()
+        ident = view.get('current_id')
+        if not ident:
+            raise AiError('incomplete', 'Add and activate an AI connection in Settings -> AI first (Claude can read photos)')
+        current = next((c for c in view.get('connections', []) if c.get('id') == ident), None)
+        if not current:
+            raise AiError('incomplete', 'Active AI connection not found')
+        config, generation = await asyncio.to_thread(self.store.private, ident, current['revision'])
+        control = RequestControl()
+        try:
+            result = await asyncio.wait_for(asyncio.to_thread(
+                self.vision_client.complete_agent, config, messages, tools=None, max_tokens=max_tokens, cancel=control), timeout)
+        except asyncio.CancelledError:
+            control.cancel()
+            raise
+        except asyncio.TimeoutError:
+            control.cancel()
+            raise AiError('timeout', 'Photo check timed out; retry shortly', 504) from None
+        text = result.get('text') or ''
+        if text:
+            text = await asyncio.to_thread(self.store.finish, generation, text)
+        return {'text': text, 'model': current.get('model'), 'provider': current.get('provider')}

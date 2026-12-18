@@ -1016,7 +1016,7 @@ function Main({ duck, flasherEnabled }) {
   else if (route === '/agent') page = html`<${AgentPage} api=${api} />`;
   else if (route === '/imu') page = html`<${ImuPage} st=${st}
     imu=${imu && st?.imu?.diagnostic ? { ...imu, diagnostic: st.imu.diagnostic } : imu}
-    link=${link} live=${live} age=${age} diagnosticElapsed=${now - (st?.imu?.diagnostic ? stAt : imuAt)} pd=${pd} />`;
+    link=${link} live=${live} age=${age} diagnosticElapsed=${now - (st?.imu?.diagnostic ? stAt : imuAt)} pd=${pd} api=${api} />`;
   else page = html`<${Later} what="Page" />`;
 
   document.title = `${duck?.label || 'Microduck'} · Armature Studio`;

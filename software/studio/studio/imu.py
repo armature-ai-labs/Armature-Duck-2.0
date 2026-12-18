@@ -9,7 +9,8 @@ import math
 import os
 import time
 
-from . import helper, imu_calib
+from . import helper, imu_calib, imu_home, imu_setup
+from .imu_quality import Quality
 from .robotd import fresh_calib
 from .rpc import RpcError, Timeout, Unreachable, call_once
 from .startup_status import imu_context_current, imu_diagnostic
@@ -158,6 +159,9 @@ class ImuBackend:
         self.commit = None           # CommitService backend for commissioning stand-hold
         self._health = ImuHealth()
         self._values_age = EvidenceAge()
+        self.ai = None               # AiService for the photo check (wired by app)
+        self.quality = Quality(state_dir, log)
+        self._setup_cache = (None, None)
 
     # ---- UI View ----
 
@@ -219,7 +223,70 @@ class ImuBackend:
             "detected": self.detected, "stand_calib_at": self._stand_calib_at(), "job": self.job,
             "redo": redo,
             "coarse_sampling": self._motion_sampling(bus, source, redo),
+            **self._guided_view(bus, mount, stream),
         }
+
+    # ---- Guided setup / quality (additive; never blocks the core view) ----
+
+    def _posture(self, bus=None):
+        from .state import posture
+        rd = self.rd
+        val = lambda name: getattr(getattr(rd, name, None), "value", None)
+        return posture(getattr(rd, "present", None), bus if bus is not None else val("bus"), val("policies"), val("state"))
+
+    def _home_live(self, stream):
+        joints = stream.get("joints") if isinstance(stream, dict) else None
+        grav = (stream.get("safety") or {}).get("gravity") if isinstance(stream, dict) else None
+        exp = imu_home.expected(joints) if joints else None
+        return {"expected": exp, "residual": imu_home.residual(grav, exp) if exp else None}
+
+    def _guided_view(self, bus, mount, stream):
+        try:
+            quat = (mount or {}).get("quat")
+            setup = imu_setup.view(self.state_dir, quat if isinstance(quat, list) else None)
+            pose = self._posture(bus)
+            return {"setup": setup, "home_live": {**self._home_live(stream), "posture": pose},
+                    "acceptance": {"last": self.quality.last, "running": self.quality.test_view(),
+                                   "seconds": 30, "residual_max_deg": 1.0},
+                    "drift": self.quality.drift_view(),
+                    "ready_for_policy": self.quality.ready(quat, bool((mount or {}).get("verified")))}
+        except Exception as e:  # noqa: BLE001 -- guided extras must never break the IMU page
+            self.log.error("IMU guided setup view failed", cat="IMU", raw=f"{type(e).__name__}: {e}", exc=True,
+                           hint="Studio internal error; the calibration cards still work")
+            return {"setup": None}
+
+    def tick(self):
+        """~10 Hz from the app: feeds the acceptance test and drift watch from robotd's stream."""
+        bus = self.rd.bus.value if isinstance(self.rd.bus.value, dict) else {}
+        state = getattr(getattr(self.rd, "state", None), "value", None)
+        _source, mount = mount_of(bus, fresh_calib(self.rd))
+        self.quality.tick(state, self._posture(bus), (mount or {}).get("quat"))
+
+    def _home_reference(self):
+        """Server-side expected HOME gravity for the standing solve (never taken from the browser, audit A3)."""
+        state = getattr(getattr(self.rd, "state", None), "value", None)
+        if self._posture() != "holding" or not isinstance(state, dict):
+            return None
+        exp = imu_home.expected(state.get("joints"))
+        return exp if exp and exp["ok"] else None
+
+    def _placement_notes(self, res):
+        """Explain the solved mount against the board placement the user picked (photos + tip check)."""
+        chk = imu_setup.mount_check(self.state_dir, res.get("mount"))
+        if not chk:
+            return
+        res["placement_check"] = chk
+        flip = [c for c in res.get("confirm") or [] if c.startswith(("Heading changed by", "Orientation differs by"))]
+        rest = [c for c in res.get("confirm") or [] if c not in flip]
+        if chk["matches"]:
+            if flip:
+                rest.append(f"Orientation differs from robotd's current mount, as expected: it matches the board placement "
+                            f"you picked ({chk['picked']}). Confirm to save")
+        else:
+            rest.append(f"Measured orientation ({chk['measured']}) does not match the board placement you picked "
+                        f"({chk['picked']}). Check Step 1 (photos and picker) before saving")
+            rest.extend(flip)
+        res["confirm"] = rest
 
     def _sampling_basis(self, bus):
         source, mount = mount_of(bus, fresh_calib(self.rd))
@@ -954,8 +1021,16 @@ class ImuBackend:
                     self.last_result = None
                     raise Refused("Previous IMU orientation changed during sampling: re-sample standing calibration")
             old_verified = bool((view["mount"] or {}).get("verified"))
+            home_ref = self._home_reference() if mode == "full" else None
+            home_g = tuple(home_ref["gravity"]) if home_ref else imu_calib.DOWN
             res = await asyncio.to_thread(lambda: imu_calib.solve(
-                samples, frame="body", old_mount=old, mode=mode, old_verified=old_verified))
+                samples, frame="body", old_mount=old, mode=mode, old_verified=old_verified, home_gravity=home_g))
+            if res.get("ok"):
+                res["home_reference"] = ({"kind": "kinematic", "lean_deg": home_ref["lean_deg"], "pitch_deg": home_ref["pitch_deg"],
+                                          "roll_deg": home_ref["roll_deg"], "feet_deg": home_ref["feet_deg"]}
+                                         if home_ref else {"kind": "level",
+                                                           "why": "Joint angles unavailable or not a HOME stance: assumed a level trunk"})
+                self._placement_notes(res)
             self.view()
             if (self._seen_context != context or self._context_generation != generation
                     or solve_basis is not None and self._sampling_basis(self.rd.bus.value) != solve_basis):
@@ -986,6 +1061,8 @@ class ImuBackend:
                               ctx={"by": by, "source": view["source"], "mode": mode},
                               hint="Follow the on-screen prompt to redo that step; export diagnostics if it still fails")
             return res
+        if op in ("setup-place", "setup-tip", "photo-delete", "photo-check", "accept-start", "accept-cancel", "drift-dismiss"):
+            return await self._guided_op(op, args, by)
         if op == "hold":
             return await self._hold(by)
         if op == "coarse-capture":
@@ -1038,3 +1115,82 @@ class ImuBackend:
         else:
             self.log.info(f"IMU orientation did not pass check: {why}", cat="IMU", ctx={"by": by, "source": view["source"]})
         return out
+
+
+    async def _guided_op(self, op, args, by):
+        """IMU Setup wizard operations. None of these write to robotd."""
+        try:
+            if op == "setup-place":
+                data = await asyncio.to_thread(imu_setup.set_placement, self.state_dir, args.get("board"),
+                                               args.get("face"), args.get("connector"), by, args.get("how") or "picked")
+                self.log.info(f"IMU board placement set: {imu_setup.describe(data['face'], data['connector'])} "
+                              f"({imu_setup.BOARDS[data['board']]['label']})", cat="IMU", ctx={"by": by, "how": data.get("how")})
+                return imu_setup.view(self.state_dir)
+            if op == "setup-tip":
+                samples = args.get("samples")
+                if not isinstance(samples, list) or not samples or len(samples) > MAX_SAMPLES:
+                    raise Refused("No tip samples received")
+                view = self.view()
+                setup = imu_setup.view(self.state_dir)
+                board = setup.get("board") or args.get("board") or imu_setup.DEFAULT_BOARD
+                tip = await asyncio.to_thread(imu_setup.tip_solve, samples, (view.get("mount") or {}).get("quat"), board)
+                out = {"tip": tip}
+                if setup.get("picked") and not args.get("detect_only"):
+                    out["tip"] = await asyncio.to_thread(imu_setup.record_tip, self.state_dir, tip, by)
+                self.log.info(f"IMU tip check: measured {tip.get('standard', {}).get('text', '?')}", cat="IMU",
+                              raw=json.dumps(out["tip"])[:800], ctx={"by": by})
+                return out
+            if op == "photo-delete":
+                await asyncio.to_thread(imu_setup.delete_photo, self.state_dir, args.get("id"))
+                return imu_setup.view(self.state_dir)
+            if op == "photo-check":
+                return await self._photo_check(by)
+            if op == "accept-start":
+                view = self.view()
+                mount = view.get("mount") or {}
+                if not mount.get("verified"):
+                    raise Refused("robotd has not verified the IMU mount yet: finish Step 3 (save) first")
+                if self._posture() != "holding":
+                    raise Refused("Stand the duck at HOME first (Enable Stance), on a flat floor, hands off")
+                self.quality.start(mount.get("quat"), by)
+                self.log.info("IMU acceptance test started (30 s still at HOME)", cat="IMU", ctx={"by": by})
+                return {"started": True}
+            if op == "accept-cancel":
+                self.quality.cancel()
+                return {"cancelled": True}
+            if op == "drift-dismiss":
+                self.quality.dismiss()
+                return {"dismissed": True}
+        except imu_setup.SetupError as e:
+            raise Refused(str(e)) from None
+        raise Refused(f"Unknown command: {op}")
+
+    async def _photo_check(self, by):
+        from .ai_connections import AiError
+        if self.ai is None:
+            raise Refused("AI is not available in this Studio build")
+        setup = imu_setup.load(self.state_dir)
+        if not all(setup.get(k) for k in ("board", "face", "connector")):
+            raise Refused("Pick the board and its placement first, then ask Claude to check the photos")
+        messages, ids = await asyncio.to_thread(imu_setup.photo_messages, self.state_dir, setup)
+        self.job = {"kind": "photo", "title": "Claude is checking your IMU photos", "msg": f"{len(ids)} photo(s)"}
+        try:
+            reply = await self.ai.complete_vision(messages)
+        except AiError as e:
+            msg = str(getattr(e, "message", "") or e)
+            if getattr(e, "code", "") == "provider":
+                msg = "The AI provider refused the photos: pick a model that can read images (Claude does) in Settings -> AI"
+            self.job = {"kind": "photo", "title": "Photo check failed", "failed": True, "msg": msg}
+            raise Refused(msg) from None
+        try:
+            verdict = imu_setup.parse_photo_answer(reply.get("text"))
+        except imu_setup.SetupError as e:
+            self.job = {"kind": "photo", "title": "Photo check failed", "failed": True, "msg": str(e)}
+            raise Refused(str(e)) from None
+        verdict["model"] = reply.get("model")
+        rec = await asyncio.to_thread(imu_setup.record_photo_check, self.state_dir, verdict, ids, setup, by)
+        self.job = {"kind": "photo", "title": "Photo check done", "done": True,
+                    "msg": "Matches your pick" if rec["agrees"] else "Claude sees it differently: review below"}
+        self.log.info(f"IMU photo check by {reply.get('model')}: face {verdict['face']}, connector {verdict['connector']}, "
+                      f"agrees={rec['agrees']}", cat="IMU", raw=json.dumps(rec)[:1200], ctx={"by": by})
+        return rec

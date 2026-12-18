@@ -144,3 +144,87 @@
   .imu-pad { width: 168px; height: 168px; }
   .imu-big { flex-basis: 100%; }
 }
+
+/* ---- IMU Setup wizard ---- */
+.imu-rail { padding: 12px 16px; }
+.imu-rail-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.imu-rail ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.imu-rail li button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 8px; line-height: 1.25; border-radius: 10px; border: 1px solid var(--board-edge);
+  background: transparent; color: var(--text-2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; min-height: 44px; }
+.imu-rail li.next button { border-color: var(--brand); color: var(--text); }
+.imu-rail li.done button { color: var(--text); }
+.imu-rail-n, .imu-step-n { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700;
+  box-shadow: inset 0 0 0 1.5px currentColor; }
+.imu-rail li.done .imu-rail-n, .imu-step-n.done { background: var(--ok); color: var(--page); box-shadow: none; }
+.imu-rail li.next .imu-rail-n { color: var(--brand); }
+.imu-card[data-imu-step] { scroll-margin-top: 80px; }
+.imu-sub-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 16px 0 4px; font-size: 14px; }
+.imu-ok { color: var(--ok); }
+.imu-why { margin: 8px 0 0; padding-left: 18px; }
+
+.imu-place { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: start; }
+.imu-place .imu-sketch { max-width: 240px; justify-self: center; }
+.imu-card .imu-actions button { white-space: nowrap; }
+.imu-place-pick { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.imu-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); }
+.imu-field select { height: 36px; border-radius: var(--radius); border: 1px solid var(--board-edge); background: var(--board); color: var(--text); padding: 0 10px; font: inherit; font-size: 14px; }
+.imu-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.imu-chipbtn { min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--board-edge); background: transparent; color: var(--text);
+  font: inherit; font-size: 13px; cursor: pointer; }
+.imu-chipbtn.on { border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.imu-chipbtn:disabled { opacity: .35; cursor: default; }
+
+.imu-sketch { width: 100%; height: auto; }
+.imu-sketch .bs-face { stroke: var(--text-2); stroke-width: 1; stroke-linejoin: round; fill: var(--board); }
+.imu-sketch .bs-face.forward { fill: color-mix(in srgb, var(--board) 85%, var(--text) 15%); }
+.imu-sketch .bs-face.up { fill: color-mix(in srgb, var(--board) 92%, var(--text) 8%); }
+.imu-sketch .bs-board polygon { fill: var(--ok); fill-opacity: .85; stroke: var(--text); stroke-width: 1; stroke-linejoin: round; }
+.imu-sketch .bs-board .bs-plug { fill: #e9dcc0; fill-opacity: 1; }
+.imu-sketch .bs-board .bs-chip { fill: #111110; fill-opacity: 1; stroke: none; }
+.imu-sketch .bs-board .bs-edge { stroke: var(--brand); stroke-width: 3; stroke-linecap: round; }
+.imu-sketch .bs-board.hidden polygon { fill-opacity: .25; stroke-dasharray: 4 3; }
+.imu-sketch .bs-board.hidden .bs-edge { stroke-dasharray: 5 4; }
+.imu-sketch .bs-axis { stroke: var(--brand); stroke-width: 2; }
+.imu-sketch .bs-arrowhead { fill: var(--brand); }
+.imu-sketch .bs-lbl { fill: var(--text); font-size: 12px; font-weight: 600; font-family: var(--font); }
+.imu-sketch .bs-note { fill: var(--text-2); font-size: 11px; font-family: var(--font); }
+
+.imu-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.imu-thumb { position: relative; margin: 0; width: 96px; height: 96px; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--board-edge); }
+.imu-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.imu-thumb-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .6); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+.imu-thumb.add { display: grid; place-items: center; cursor: pointer; color: var(--text-2); font-size: 13px; border: 1px dashed var(--board-edge); box-shadow: none; }
+.imu-thumb.add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.imu-thumb.add.off { opacity: .5; pointer-events: none; }
+.imu-verdict { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14px;
+  box-shadow: inset 0 0 0 1px var(--board-edge); }
+.imu-verdict.ok { box-shadow: inset 0 0 0 1px var(--ok); }
+.imu-verdict.warn { box-shadow: inset 0 0 0 1px var(--warn); }
+.imu-verdict.stale { opacity: .7; }
+.imu-verdict ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.imu-verdict li.bad { color: var(--danger); }
+.imu-verdict button { align-self: flex-start; }
+.imu-tip { margin-top: 4px; }
+.imu-tip-live { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 8px; padding: 10px 12px; border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--brand); font-size: 14px; font-weight: 600; }
+
+.imu-level { display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: center; margin-top: 6px; }
+.imu-bubble { width: 120px; height: 120px; }
+.imu-bubble .lv-rim { fill: var(--board); stroke: var(--board-edge); stroke-width: 2; }
+.imu-bubble .lv-target { fill: none; stroke: var(--ok); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.imu-bubble .lv-cross { stroke: var(--board-edge); stroke-width: 1; }
+.imu-bubble .lv-bubble { fill: var(--text-2); }
+.imu-bubble .lv-bubble.ok { fill: var(--ok); }
+.imu-bubble .lv-bubble.warn { fill: var(--warn); }
+.imu-bubble .lv-bubble.bad { fill: var(--danger); }
+.imu-bubble .lv-lbl { fill: var(--text-2); font-size: 8px; font-family: var(--font); }
+.imu-level-txt { display: flex; flex-direction: column; gap: 4px; }
+.imu-preview pre { max-height: 240px; overflow: auto; font-size: 11px; }
+.imu-advanced { border-radius: var(--radius-board); }
+.imu-advanced > summary { cursor: pointer; padding: 10px 4px; color: var(--text-2); font-size: 14px; }
+.imu-advanced[open] { display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 760px) {
+  .imu-place { grid-template-columns: 1fr; }
+  .imu-rail ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .imu-level { grid-template-columns: 1fr; justify-items: start; }
+}

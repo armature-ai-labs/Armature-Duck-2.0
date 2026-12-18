@@ -1,6 +1,7 @@
 """Bounded, non-streaming Chat Completions adapter. No retries or redirects."""
 import http.client
 import json
+import re
 import socket
 import ssl
 import threading
@@ -78,10 +79,27 @@ def validate_messages(messages):
     return messages
 
 
+def _image_block(part):
+    """OpenAI-style image_url part with a base64 data URL -> Anthropic image block (None if not convertible)."""
+    url = ((part.get('image_url') or {}).get('url') if isinstance(part.get('image_url'), dict) else part.get('image_url')) or ''
+    m = re.match(r'^data:(image/(?:jpeg|png|gif|webp));base64,(.+)$', str(url), re.S)
+    if not m:
+        return None
+    return {'type': 'image', 'source': {'type': 'base64', 'media_type': m.group(1), 'data': m.group(2)}}
+
+
 def _blocks(content):
-    """Normalize Anthropic message content to a list of blocks."""
+    """Normalize Anthropic message content to a list of blocks (OpenAI image_url parts become image blocks)."""
     if isinstance(content, list):
-        return list(content)
+        out = []
+        for part in content:
+            if isinstance(part, dict) and part.get('type') == 'image_url':
+                block = _image_block(part)
+                if block:
+                    out.append(block)
+            else:
+                out.append(part)
+        return out
     return [{'type': 'text', 'text': str(content)}] if str(content or '').strip() else []
 
 
