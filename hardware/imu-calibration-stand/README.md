@@ -5,9 +5,12 @@ The duck stands at HOME on a two-axis tilt table. Printed pins lock each axis at
 The stand does not depend on where the IMU board sits; nothing touches the trunk except the strap you place.
 
 - Model: `stand.py` (CadQuery, parametric). Run `python3 stand.py`; it writes `out/*.stl`, `out/stand.step` and `out/stand.glb`.
-- Duck dimensions come from the training MJCF at STAND: soles at x -19..33 mm and |y| 22..62 mm; trunk at x -47..35 mm, 76..162 mm above the soles; height 272 mm; mass 0.74 kg.
-- Overall size: about 330 × 250 × 386 mm. Both tilt axes are 75 mm above the base. Every part fits a 200 × 200 mm bed.
-- Collision check: no part touches another at any detent combination (pitch ±25 with roll ±25), including the duck outline against the column and boom.
+- Overall size: about 330 × 250 × 456 mm. Both tilt axes are 100 mm above the base, and every detent hangs below its axis, so nothing tall stands beside the duck when it tilts. Every part fits a 200 × 200 mm bed.
+- **Checked against the real duck.** The clearances use the v2.2 Feetech (HD-1910) CAD assembly from [fanhao375/microduck-replica-cad](https://github.com/fanhao375/microduck-replica-cad), modelled by 机械行者Robo: 72 parts, including the IMU, HUB, POGO, HAT and Zero boards.
+  - That assembly is in the joint-zero pose. `duck/pose_duck.py` aligns it to the training MJCF (median error about 1 mm), assigns each part to its leg, neck or head link, and moves it to the HOME pose. The result is 272.6 mm tall (the MJCF says 272).
+  - At every one of the 49 detent combinations nothing touches the duck. The closest approach is 10.9 mm, at beak-up 25° with right-side-down 25°; single-axis tilts leave 15 to 26 mm.
+  - The posed duck mesh is not committed, because that repository has no license file. Run the script to regenerate `out/duck_home.glb`.
+- **Where the IMU board sits (per the CAD).** Vertically at the back of the trunk, 81 to 112 mm above the soles, chip side facing forward and connector edge pointing up. In Studio's IMU Setup, Step 1, pick: chip side faces **Forward**, connector edge points **Up**. Confirm it on each real duck with photos and the tip check.
 
 ## Print list (PLA or PETG, 0.2 mm layers)
 
@@ -16,16 +19,16 @@ The stand does not depend on where the IMU board sits; nothing touches the trunk
 | `base_left`, `base_right` | 1 each | Flat, top face up, 4 walls, 25% infill |
 | `base_tail` | 1 | Flat |
 | `pedestal_left`, `pedestal_right` | 1 each | On the side so the triangle stands up, no supports, 4 walls, 30% infill |
-| `tilt_frame` | 1 | As modelled (open side down), 4 walls, 30% infill |
-| `foot_plate` | 1 | As modelled (tabs up), 4 walls, 30% infill |
-| `column_lower`, `column_upper` | 1 each | Lying down, 4 walls, 25% infill |
+| `tilt_frame` | 1 | Upside down (ring top on the bed, tabs up), 4 walls, 30% infill |
+| `foot_plate` | 1 | Upside down (top face on the bed, tabs up), 4 walls, 30% infill |
+| `column_1`, `column_2`, `column_3` | 1 each | Lying down, 4 walls, 25% infill |
 | `boom` | 1 | As modelled |
 | `pivot_pin` | 4 | Head down, 100% infill |
 | `pin_clip` | 4 | Flat; PETG preferred so it springs |
 | `detent_pin` | 2 | Ring flat |
 | `peg_6x11` | 13 | Upright, 100% infill; press fit, add a drop of glue if loose |
-| `column_pin` | 3 | Upright, 100% infill |
-| `shim_0.4`, `shim_0.8`, `shim_1.6`, `shim_3.2` | 3 each | Flat; they stack under the three feet |
+| `column_pin` | 4 | Upright, 100% infill |
+| `shim_0.4`, `shim_0.8`, `shim_1.6`, `shim_3.2` | 4 each | Flat; they stack under the three feet |
 
 Bought parts: an elastic cord (about 3 mm, 40 cm) and a hook-and-loop strap (20 to 25 mm wide) around the trunk.
 
@@ -38,7 +41,7 @@ Holes are modelled with 0.4 mm clearance (`CL` in `stand.py`). If pins are tight
 3. **Gimbal.**
    - Put `foot_plate` inside `tilt_frame` and fit two pivot pins through the front and back walls into the plate tabs (the roll axis). Add the clips.
    - Lower the frame between the pedestals and fit two pivot pins through the pedestals into the frame's side tabs (the pitch axis). Add the clips.
-4. **Column.** Insert `column_lower` into the tail socket and add a column pin. Join `column_upper` to it with a column pin, then slide on `boom` and pin it.
+4. **Column.** Insert `column_1` into the tail socket and add a column pin. Stack `column_2` and `column_3` on it, pinning each joint, then slide on `boom` and pin it.
 5. **Tether.** Thread the cord down through the boom hole and tie it to the strap at the back of the trunk. Pinch it in the V-cleat to set the length: slack by about 2 cm when the duck stands.
 
 ## Levelling
@@ -61,10 +64,10 @@ How the engraved labels map to tilts:
 - **Pitch** (on the pedestals): `dn` = beak down, `up` = beak up.
 - **Roll** (on the frame's front wall): `L` = duck's left side down, `R` = right side down.
 
-Only one pin per axis goes in at a time. The 0 and ±15/±25 holes sit on the outer arc; ±20 is on the inner arc.
+Only one pin per axis goes in at a time. The detent arcs sit below each pivot: 0 and ±15/±25 on the outer arc, ±20 on the inner arc.
 
 ## Open points
 
-- Confirm where the IMU board sits on each duck, so the strap stays clear of it.
+- Confirm on each duck that the IMU board sits where the CAD puts it, so the strap stays clear of it.
 - Test-fit the pivot and detent pins on one printer before printing a batch.
 - The sole pockets follow the MJCF sole outline plus 2 mm. If your printed soles differ, adjust them in `foot_plate()`.
