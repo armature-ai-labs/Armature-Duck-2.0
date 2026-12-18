@@ -1,6 +1,6 @@
 [package]
 name = "armature-studio-desktop"
-version = "0.1.0"
+version = "0.1.1"
 description = "Armature Studio desktop app: one reliable window for the duck's Studio and its agent"
 edition = "2021"
 publish = false
