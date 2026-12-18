@@ -15,10 +15,8 @@ Download the latest build from the repo's **Releases** page (look for "Armature 
 | Windows | `.msi` or `-setup.exe` |
 | Linux | `.AppImage` or `.deb` |
 
-The builds are not code-signed yet:
-
-- **Mac:** drag the app to Applications. The first time, right-click it and choose **Open**, then **Open** again.
-- **Windows:** if SmartScreen appears, choose **More info**, then **Run anyway**.
+- **Mac:** open the `.dmg` and drag the app to Applications. From desktop-v0.1.1 on, the Mac builds are signed with Armature's Developer ID and notarised by Apple, so they open like any other app. (desktop-v0.1.0 was not: right-click it and choose **Open** the first time.)
+- **Windows:** not code-signed yet. If SmartScreen appears, choose **More info**, then **Run anyway**.
 
 If there's no release yet, a maintainer can make one from GitHub: **Actions → Desktop app release → Run workflow**. To build the app on your own machine instead, see "Building it yourself" below.
 
@@ -86,7 +84,7 @@ While the agent works, an orange outline and a "Claude" label show what it is ab
 | Chat chip says "No AI key" | Do step 3 on that duck. |
 | "Connection to the robot lost" | Wi-Fi dropped or Studio restarted. Wait a few seconds and resend. |
 | Agent says the window isn't connected | Reload Studio from the app menu (Cmd or Ctrl + R). Close any extra Studio browser tabs. |
-| Mac says the app is damaged or can't be opened | Right-click and choose Open. If that fails, run `xattr -dr com.apple.quarantine "/Applications/Armature Studio.app"` |
+| Mac says the app is damaged or can't be opened | Download desktop-v0.1.1 or later (signed and notarised). With desktop-v0.1.0, right-click and choose Open, or run `xattr -dr com.apple.quarantine "/Applications/Armature Studio.app"` |
 
 ## Building it yourself
 
@@ -99,6 +97,25 @@ npm run build
 ```
 
 The installers end up in `software/desktop/src-tauri/target/release/bundle/`.
+
+## Releasing (maintainers)
+
+Push a tag `desktop-vX.Y.Z` whose version matches `software/desktop/src-tauri/tauri.conf.json`, or run **Actions → Desktop app release → Run workflow**. The workflow:
+
+- builds the Mac app for Apple silicon and Intel;
+- signs every binary with the Developer ID (hardened runtime, secure timestamp);
+- notarises and staples the `.app` and the `.dmg`;
+- checks the result with `spctl` and `stapler validate`, and fails unless Apple answered "Accepted";
+- builds Windows and Linux with tauri-action.
+
+It needs seven repository secrets. Set them yourself, from a Mac with the certificate in its keychain; each script asks for its secrets with hidden input:
+
+```bash
+scripts/set-apple-secrets.sh "$HOME/Downloads/Armature Lab/.geas-signing"   # APPLE_CERTIFICATE, _PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_TEAM_ID
+scripts/set-apple-api-key.sh ~/Downloads/AuthKey_<KEYID>.p8                  # APPLE_API_KEY_P8, APPLE_API_KEY_ID, APPLE_API_ISSUER
+```
+
+The notary key is an App Store Connect Team Key with Developer access. Studio has its own key, separate from Geas, so either can be revoked on its own.
 
 ## Deploying the chat to a duck
 
