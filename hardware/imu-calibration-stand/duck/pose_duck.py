@@ -7,18 +7,22 @@ joint-zero pose (straight legs, feet behind the trunk). This script:
   2. turns the CAD frame (z up, beak toward -y) into the stand frame (x beak, y duck's left, z up),
   3. aligns it to the training MJCF at its zero pose (translation fit, median error about 1 mm),
   4. assigns every part to the MJCF link it overlaps most (hip, thigh, shank, foot, neck, head),
-  5. moves each link from the MJCF INIT (zero) pose to the STAND (HOME) pose,
-  6. sets the soles 1 mm into the foot-plate pockets and writes out/duck_home.glb (stand frame, mm),
-  7. checks clearances against the stand at every detent combination (needs python-fcl).
+  5. moves each link from the MJCF INIT (zero) pose to the STAND (HOME) pose, then fits each link (rotation +
+     translation) onto that link's own MJCF meshes at STAND (median 0.2 to 0.6 mm),
+  6. stands the soles at stand.FLOOR_Z (the HOME fixture nests) and writes duck/cache/duck_home.pkl (for
+     fixture.py) and out/duck_home.glb (stand frame, mm),
+  7. checks clearances against the stand (needs python-fcl; skip with --no-check, fixture.py does the full check).
 
 Usage (repo root):
   git clone --depth 1 https://github.com/fanhao375/microduck-replica-cad /tmp/microduck-replica-cad
   pip install mujoco trimesh python-fcl fast-simplification
-  python3 hardware/imu-calibration-stand/duck/pose_duck.py /tmp/microduck-replica-cad
+  python3 hardware/imu-calibration-stand/duck/pose_duck.py /tmp/microduck-replica-cad --no-check
+  python3 hardware/imu-calibration-stand/fixture.py
 """
 import base64
 import json
 import os
+import pickle
 import sys
 
 import mujoco
@@ -103,10 +107,16 @@ def main(cad_repo):
         _, idx = tree.query(s)
         body = int(np.bincount(lab[idx], minlength=m.nbody).argmax())
         p["link"] = names[body]
-        w = (np.c_[p["v"] + t, np.ones(len(p["v"]))] @ moves[body].T)[:, :3] * 1000.0
-        p["home"] = w
+        p["body"] = body
+        p["home"] = (np.c_[p["v"] + t, np.ones(len(p["v"]))] @ moves[body].T)[:, :3] * 1000.0
+    refine(m, d, parts, names)
     zmin = min(p["home"][:, 2].min() for p in parts)
-    dz = S.PLATE_TOP - 1.0 - zmin
+    cache = os.path.join(HERE, "cache")
+    os.makedirs(cache, exist_ok=True)
+    with open(os.path.join(cache, "duck_home.pkl"), "wb") as f:     # Sole frame (z = 0 at the lowest sole point)
+        pickle.dump([{k: p[k] for k in ("id", "name", "kind", "color", "src", "link", "f")}
+                     | {"v": p["home"] - [0, 0, zmin]} for p in parts], f)
+    dz = S.FLOOR_Z - zmin
     scene, imu = trimesh.Scene(), None
     os.makedirs(os.path.join(STAND, "out"), exist_ok=True)
     for p in parts:
@@ -125,10 +135,62 @@ def main(cad_repo):
     if imu is not None:
         lo, hi = imu.bounds
         print(f"IMU board at HOME (stand frame, mm): x {lo[0]:.1f}..{hi[0]:.1f}, y {lo[1]:.1f}..{hi[1]:.1f}, "
-              f"z {lo[2] - S.PLATE_TOP:.1f}..{hi[2] - S.PLATE_TOP:.1f} above the soles")
+              f"z {lo[2] - S.FLOOR_Z:.1f}..{hi[2] - S.FLOOR_Z:.1f} above the soles")
     with open(os.path.join(HERE, "part_links.json"), "w", encoding="utf-8") as f:
         json.dump([{"id": p["id"], "name": p["name"], "link": p["link"]} for p in parts], f, ensure_ascii=False, indent=1)
-    clearance_check(trimesh.util.concatenate([trimesh.Trimesh(p["home"] + [0, 0, dz], p["f"]) for p in parts]))
+    if "--no-check" not in sys.argv:
+        clearance_check(trimesh.util.concatenate([trimesh.Trimesh(p["home"] + [0, 0, dz], p["f"]) for p in parts]))
+
+
+def kabsch(a, b):
+    ca, cb = a.mean(0), b.mean(0)
+    u, _, vt = np.linalg.svd((a - ca).T @ (b - cb))
+    r = (u @ vt).T
+    if np.linalg.det(r) < 0:
+        vt[-1] *= -1
+        r = (u @ vt).T
+    return r, cb - ca @ r.T
+
+
+def refine(m, d, parts, names):
+    """Per-link rigid fit (rotation + translation) of the CAD parts onto that link's MJCF meshes at STAND.
+    The single translation fit above leaves up to ~2 deg of tilt on some links (CAD and MJCF zero poses differ
+    slightly); a 0.5 mm fixture needs better, so each link is snapped onto the training model's own geometry."""
+    mujoco.mj_resetDataKeyframe(m, d, m.key("STAND").id)
+    d.qpos[:3] = 0
+    d.qpos[3:7] = [1, 0, 0, 0]
+    mujoco.mj_kinematics(m, d)
+    target = {}
+    for g in range(m.ngeom):
+        b = m.geom_bodyid[g]
+        if b == 0 or m.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH:
+            continue
+        mid = m.geom_dataid[g]
+        a, n = m.mesh_vertadr[mid], m.mesh_vertnum[mid]
+        target.setdefault(b, []).append((m.mesh_vert[a:a + n] @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g]) * 1000)
+    print("Per-link fit to the MJCF at STAND (median distance before -> after, correction):")
+    for b, tl in sorted(target.items()):
+        ps = [p for p in parts if p["body"] == b]
+        if not ps:
+            continue
+        tgt = np.vstack(tl)
+        tree = cKDTree(tgt)
+        src = np.vstack([p["home"][::max(1, len(p["home"]) // 600)] for p in ps])
+        R, t = np.eye(3), np.zeros(3)
+        before = np.median(tree.query(src)[0])
+        for _ in range(60):
+            cur = src @ R.T + t
+            dist, idx = tree.query(cur)
+            keep = dist < max(np.percentile(dist, 70), 0.3)
+            dR, dt = kabsch(cur[keep], tgt[idx[keep]])
+            R, t = dR @ R, dR @ t + dt
+        after = np.median(tree.query(src @ R.T + t)[0])
+        ang = np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1)))
+        if after < before:
+            for p in ps:
+                p["home"] = p["home"] @ R.T + t
+        print(f"  {names[b]:18s} {before:5.2f} -> {after:5.2f} mm, {ang:4.2f} deg {np.linalg.norm(t):5.2f} mm"
+              + ("" if after < before else "  (kept)"))
 
 
 def clearance_check(duck):
@@ -155,4 +217,5 @@ def clearance_check(duck):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "/tmp/microduck-replica-cad")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(args[0] if args else "/tmp/microduck-replica-cad")

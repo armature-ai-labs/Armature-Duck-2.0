@@ -3,8 +3,8 @@
 The duck stands at HOME on a two-axis tilt table, levelled with printed shims. Printed pins lock the table at
 0, +-15, +-20 and +-25 deg in pitch (beak down / up) and roll (left / right side down). Both axes sit 100 mm up and
 every detent hangs below them, so nothing tall stands beside the duck when it tilts. A rear column and boom carry
-a slack elastic tether to a strap round the trunk: it only catches a fall, and for commissioning (torque off) a
-shorter tether lets the duck hang.
+an optional slack tether. The duck itself stands in the HOME fixture (fixture.py): an L of base + back wall
+whose pads are cut from the real duck CAD, pegged onto the foot plate.
 
 Clearances are checked against the real duck: the v2.2 Feetech (HD-1910) assembly from fanhao375/microduck-replica-cad
 (72 parts incl. the IMU, HUB, POGO, HAT and Zero boards), re-posed from its joint-zero pose to HOME with the training
@@ -25,6 +25,9 @@ CL = 0.4                  # Hole clearance
 H = 100.0                 # Height of both tilt axes above the base top
 PX, PY, PT = 130.0, 164.0, 8.0     # Foot plate size
 PLATE_TOP = H + 14.0      # Plate sits above the axes; every detent hangs below them, clear of the duck
+FIX_UNDER = 3.0           # HOME fixture (fixture.py) base below its pocket floor
+FLOOR_Z = PLATE_TOP + FIX_UNDER   # Soles of the duck, standing in the fixture pockets
+FIX_PEGS = ((-40.0, 64.0), (-40.0, -64.0), (-8.0, 0.0))   # Fixture locating pegs (6 mm) into the foot plate
 T = 8.0                   # Wall / plate thickness of the gimbal parts
 R1, R2 = 40.0, 55.0       # Detent radii below the axis
 DET_R1 = (-20, 20)        # Angles on the inner radius
@@ -42,9 +45,9 @@ PED_TOP = H + 12.0
 
 BASE_X, BASE_Y, BASE_T = 100.0, 125.0, 8.0   # Base halves: x -100..100, y 0..+-125
 LAP = 15.0
-TAIL_X0 = -225.0
+TAIL_X0 = -235.0
 COL = 24.0                # Column section
-COL_X = -190.0            # Clears the head when the beak is tilted 25 deg up
+COL_X = -200.0            # Clears the fixture head piece and the head at 25 deg beak up
 COL_SPLITS = (0.0, 150.0, 300.0, 440.0)
 COL_TOP = COL_SPLITS[-1]
 BOOM_END_X = -55.0        # Tether drops just behind the trunk (trunk back at x = -47)
@@ -96,8 +99,8 @@ def foot_plate():
         p = hole_x(p, 0, H, PIN + CL, x0 - 1, x0 + T + 1)
         for r in (R1, R2):
             p = hole_x(p, 0, H - r, DPIN + CL, x0 - 1, x0 + T + 1)
-    for sy in (-1, 1):                              # Sole pockets (1.5 mm), fitted to the CAD soles at HOME + 2-3 mm
-        p = p.cut(cq.Workplane("XY").workplane(offset=PLATE_TOP - 1.5).center(7, sy * 42).rect(56, 44).extrude(2))
+    for x, y in FIX_PEGS:                           # The HOME fixture (fixture.py) sits on three pegs
+        p = p.cut(cq.Workplane("XY").workplane(offset=PLATE_TOP - T - 1).center(x, y).circle((6.0 + CL) / 2).extrude(T + 2))
     arrow = (cq.Workplane("XY").workplane(offset=PLATE_TOP - 0.8)
              .polyline([(38, -10), (58, 0), (38, 10)]).close().extrude(1))
     p = p.cut(arrow)
@@ -287,7 +290,8 @@ PRINTS = {   # name: (builder, count, note)
     "pivot_pin": (pivot_pin, 4, "head down, 100% infill"),
     "pin_clip": (pin_clip, 4, "flat; PETG if possible"),
     "detent_pin": (detent_pin, 2, "ring flat"),
-    "peg_6x11": (peg, 13, "upright, 100% infill"),
+    "peg_6x11": (peg, 16, "upright, 100% infill"),
+    "peg_6x13": (lambda: peg(13.0), 4, "upright, 100% infill (fixture head piece)"),
     "column_pin": (col_pin, 4, "upright, 100% infill"),
     "shim_0.4": (lambda: shim(0.4), 4, "flat"),
     "shim_0.8": (lambda: shim(0.8), 4, "flat"),

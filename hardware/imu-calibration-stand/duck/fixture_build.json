@@ -1,0 +1,165 @@
+{
+ "nest_depth_mm": 4.0,
+ "rim_fit_mm": 0.3,
+ "sole_area_resting_cm2": 18.8,
+ "wall_front_x": -52.0,
+ "wall_back_x": -59.0,
+ "base_front_x": 42.0,
+ "seat_top_z": 117.99,
+ "pads": [
+  {
+   "pad": "trunk_left",
+   "kind": "firm",
+   "gap_mm": 0.2,
+   "area_cm2": 4.1,
+   "gap_along_x_mm_median_p90": [
+    0.28,
+    0.5
+   ],
+   "depth_from_wall_mm": [
+    5.1,
+    12.4
+   ]
+  },
+  {
+   "pad": "trunk_right",
+   "kind": "firm",
+   "gap_mm": 0.2,
+   "area_cm2": 4.1,
+   "gap_along_x_mm_median_p90": [
+    0.28,
+    0.53
+   ],
+   "depth_from_wall_mm": [
+    5.0,
+    12.5
+   ]
+  },
+  {
+   "pad": "thigh_left",
+   "kind": "check",
+   "gap_mm": 0.5,
+   "area_cm2": 9.9,
+   "gap_along_x_mm_median_p90": [
+    0.61,
+    1.24
+   ],
+   "depth_from_wall_mm": [
+    10.5,
+    34.0
+   ]
+  },
+  {
+   "pad": "thigh_right",
+   "kind": "check",
+   "gap_mm": 0.5,
+   "area_cm2": 9.9,
+   "gap_along_x_mm_median_p90": [
+    0.61,
+    1.25
+   ],
+   "depth_from_wall_mm": [
+    10.4,
+    34.4
+   ]
+  },
+  {
+   "pad": "knee_left",
+   "kind": "check",
+   "gap_mm": 0.5,
+   "area_cm2": 6.0,
+   "gap_along_x_mm_median_p90": [
+    0.61,
+    1.12
+   ],
+   "depth_from_wall_mm": [
+    14.7,
+    28.0
+   ]
+  },
+  {
+   "pad": "knee_right",
+   "kind": "check",
+   "gap_mm": 0.5,
+   "area_cm2": 6.0,
+   "gap_along_x_mm_median_p90": [
+    0.61,
+    1.25
+   ],
+   "depth_from_wall_mm": [
+    14.6,
+    28.0
+   ]
+  },
+  {
+   "pad": "shin_left",
+   "kind": "check",
+   "gap_mm": 0.5,
+   "area_cm2": 7.8,
+   "gap_along_x_mm_median_p90": [
+    0.61,
+    1.15
+   ],
+   "depth_from_wall_mm": [
+    29.6,
+    42.0
+   ]
+  },
+  {
+   "pad": "shin_right",
+   "kind": "check",
+   "gap_mm": 0.5,
+   "area_cm2": 7.8,
+   "gap_along_x_mm_median_p90": [
+    0.61,
+    1.25
+   ],
+   "depth_from_wall_mm": [
+    29.6,
+    42.1
+   ]
+  },
+  {
+   "pad": "heel_left",
+   "kind": "check",
+   "gap_mm": 0.5,
+   "area_cm2": 6.2,
+   "gap_along_x_mm_median_p90": [
+    0.55,
+    0.66
+   ],
+   "depth_from_wall_mm": [
+    32.8,
+    35.1
+   ]
+  },
+  {
+   "pad": "heel_right",
+   "kind": "check",
+   "gap_mm": 0.5,
+   "area_cm2": 5.9,
+   "gap_along_x_mm_median_p90": [
+    0.55,
+    0.68
+   ],
+   "depth_from_wall_mm": [
+    31.5,
+    33.8
+   ]
+  },
+  {
+   "pad": "head",
+   "kind": "check",
+   "gap_mm": 0.5,
+   "area_cm2": 12.7,
+   "gap_along_x_mm_median_p90": [
+    0.57,
+    0.63
+   ],
+   "depth_from_wall_mm": [
+    3.8,
+    11.4
+   ]
+  }
+ ]
+}
