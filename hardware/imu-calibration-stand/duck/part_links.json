@@ -1,0 +1,362 @@
+[
+ {
+  "id": 0,
+  "name": "IMU 惯性传感板",
+  "link": "trunk_base"
+ },
+ {
+  "id": 1,
+  "name": "POGO 电池触点板",
+  "link": "trunk_base"
+ },
+ {
+  "id": 2,
+  "name": "HUB 分线板",
+  "link": "trunk_base"
+ },
+ {
+  "id": 3,
+  "name": "电池板锁扣",
+  "link": "trunk_base"
+ },
+ {
+  "id": 4,
+  "name": "右髋偏航舵机",
+  "link": "trunk_base"
+ },
+ {
+  "id": 5,
+  "name": "左髋偏航舵机",
+  "link": "trunk_base"
+ },
+ {
+  "id": 6,
+  "name": "躯干左壳",
+  "link": "trunk_base"
+ },
+ {
+  "id": 7,
+  "name": "M2 铜柱",
+  "link": "trunk_base"
+ },
+ {
+  "id": 8,
+  "name": "NP-F970 电池",
+  "link": "trunk_base"
+ },
+ {
+  "id": 9,
+  "name": "电源支架",
+  "link": "trunk_base"
+ },
+ {
+  "id": 10,
+  "name": "躯干右壳 · 开关版",
+  "link": "trunk_base"
+ },
+ {
+  "id": 11,
+  "name": "躯干底座",
+  "link": "trunk_base"
+ },
+ {
+  "id": 12,
+  "name": "左髋偏航轴承",
+  "link": "trunk_base"
+ },
+ {
+  "id": 13,
+  "name": "右髋偏航轴承",
+  "link": "trunk_base"
+ },
+ {
+  "id": 14,
+  "name": "左髋轴承滚轮",
+  "link": "yaw2roll"
+ },
+ {
+  "id": 15,
+  "name": "左髋横滚舵机",
+  "link": "yaw2roll"
+ },
+ {
+  "id": 16,
+  "name": "左髋偏航连接件",
+  "link": "yaw2roll"
+ },
+ {
+  "id": 17,
+  "name": "左髋横滚轴承",
+  "link": "yaw2roll"
+ },
+ {
+  "id": 18,
+  "name": "左髋连接件",
+  "link": "hip_l"
+ },
+ {
+  "id": 19,
+  "name": "左髋俯仰轴承",
+  "link": "hip_l"
+ },
+ {
+  "id": 20,
+  "name": "左上腿加固板",
+  "link": "upper_leg_left"
+ },
+ {
+  "id": 21,
+  "name": "左膝舵机",
+  "link": "upper_leg_left"
+ },
+ {
+  "id": 22,
+  "name": "左髋俯仰舵机",
+  "link": "upper_leg_left"
+ },
+ {
+  "id": 23,
+  "name": "左上腿",
+  "link": "upper_leg_left"
+ },
+ {
+  "id": 24,
+  "name": "左膝轴承",
+  "link": "leg"
+ },
+ {
+  "id": 25,
+  "name": "左踝舵机",
+  "link": "leg"
+ },
+ {
+  "id": 26,
+  "name": "左小腿",
+  "link": "leg"
+ },
+ {
+  "id": 27,
+  "name": "左脚踝",
+  "link": "ankle_left"
+ },
+ {
+  "id": 28,
+  "name": "左踝轴承",
+  "link": "ankle_left"
+ },
+ {
+  "id": 29,
+  "name": "左脚骨架",
+  "link": "ankle_left"
+ },
+ {
+  "id": 30,
+  "name": "左脚底",
+  "link": "ankle_left"
+ },
+ {
+  "id": 31,
+  "name": "颈部双轴舵机 · 上",
+  "link": "neck"
+ },
+ {
+  "id": 32,
+  "name": "颈部双轴舵机 · 下",
+  "link": "neck"
+ },
+ {
+  "id": 33,
+  "name": "颈部连接件 A",
+  "link": "neck"
+ },
+ {
+  "id": 34,
+  "name": "颈部连接件 B",
+  "link": "neck"
+ },
+ {
+  "id": 35,
+  "name": "颈部俯仰支架",
+  "link": "neck_pitch"
+ },
+ {
+  "id": 36,
+  "name": "颈部俯仰轴承",
+  "link": "neck_pitch"
+ },
+ {
+  "id": 37,
+  "name": "头部偏航连接件",
+  "link": "yaw_roll_motion"
+ },
+ {
+  "id": 38,
+  "name": "头部偏航舵机",
+  "link": "yaw_roll_motion"
+ },
+ {
+  "id": 39,
+  "name": "头部前轴承",
+  "link": "yaw_roll_motion"
+ },
+ {
+  "id": 40,
+  "name": "头部后轴承",
+  "link": "yaw_roll_motion"
+ },
+ {
+  "id": 41,
+  "name": "头部下壳",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 42,
+  "name": "下颌轴承",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 43,
+  "name": "HAT 扩展板",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 44,
+  "name": "面板",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 45,
+  "name": "下颌舵机",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 46,
+  "name": "头部横滚舵机",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 47,
+  "name": "软下巴",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 48,
+  "name": "下巴",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 49,
+  "name": "镜头",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 50,
+  "name": "头部舵机支架",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 51,
+  "name": "眼圈",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 52,
+  "name": "Zero 主控板",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 53,
+  "name": "上嘴软胶件",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 54,
+  "name": "头部上壳",
+  "link": "jaw_soft"
+ },
+ {
+  "id": 55,
+  "name": "右髋轴承滚轮",
+  "link": "bearing_roll"
+ },
+ {
+  "id": 56,
+  "name": "右髋横滚舵机",
+  "link": "bearing_roll"
+ },
+ {
+  "id": 57,
+  "name": "右髋偏航连接件",
+  "link": "bearing_roll"
+ },
+ {
+  "id": 58,
+  "name": "右髋横滚轴承",
+  "link": "bearing_roll"
+ },
+ {
+  "id": 59,
+  "name": "右髋连接件",
+  "link": "hip_l_2"
+ },
+ {
+  "id": 60,
+  "name": "右髋俯仰轴承",
+  "link": "hip_l_2"
+ },
+ {
+  "id": 61,
+  "name": "右上腿加固板",
+  "link": "upper_leg_right"
+ },
+ {
+  "id": 62,
+  "name": "右髋俯仰舵机",
+  "link": "upper_leg_right"
+ },
+ {
+  "id": 63,
+  "name": "右膝舵机",
+  "link": "upper_leg_right"
+ },
+ {
+  "id": 64,
+  "name": "右上腿",
+  "link": "upper_leg_right"
+ },
+ {
+  "id": 65,
+  "name": "右膝轴承",
+  "link": "upper_leg_right"
+ },
+ {
+  "id": 66,
+  "name": "右踝舵机",
+  "link": "leg_2"
+ },
+ {
+  "id": 67,
+  "name": "右小腿",
+  "link": "leg_2"
+ },
+ {
+  "id": 68,
+  "name": "右脚踝",
+  "link": "ankle_right"
+ },
+ {
+  "id": 69,
+  "name": "右踝轴承",
+  "link": "ankle_right"
+ },
+ {
+  "id": 70,
+  "name": "右脚骨架",
+  "link": "ankle_right"
+ },
+ {
+  "id": 71,
+  "name": "右脚底",
+  "link": "ankle_right"
+ }
+]
