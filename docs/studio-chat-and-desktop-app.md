@@ -69,6 +69,8 @@ While the agent works, an orange outline and a "Claude" label show what it is ab
 - "Read the recent logs and explain any errors in plain words."
 - "Walk me through calibrating the left knee."
 
+**Calibrating the IMU for policy training?** Studio's IMU page has a guided four-step setup with photo checks by Claude: see [IMU Setup](imu-setup.md).
+
 ## 5. Safety notes
 
 - Keep the duck on its stand, or held, before approving any move.

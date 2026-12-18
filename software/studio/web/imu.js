@@ -4,6 +4,7 @@ import { html, useState, useEffect, useLayoutEffect, useRef } from './vendor/pre
 import { Duck3D } from './duck3d.js';
 import { TwoStep } from './confirm.js';
 import { imuDiagnosticCopy } from './startup-status.js';
+import { SetupRail, PlacementCard, HomeLevelCard, WriteCard, AcceptCard, DriftBanner, StepHead, setupSteps, qMul, qConj } from './imu-setup.js';
 
 const RULES = {
   // ---- Must match studio/imu_calib.py RULES verbatim (verified by E2E tests) ----
@@ -397,7 +398,7 @@ function DuckView({ g, joints, stale, arrow, plumb, view = 'front34', children }
   </div>`;
 }
 
-function ImuStage({ st, stale, corr, parts, collecting, arrow, cue }) {
+function ImuStage({ st, stale, corr, parts, collecting, arrow, cue, afterLabel = 'After', afterNote = 'New mount · unsaved', previewMode = false }) {
   const g = okVec(st?.gravity) ? st.gravity : null;
   const joints = st?.joints;
   const after = g && corr ? qRotate(corr, g) : null;
@@ -415,11 +416,13 @@ function ImuStage({ st, stale, corr, parts, collecting, arrow, cue }) {
         ${corr ? html`<span class="imu-note">Current mount</span>` : noteLive}
       <//>
       ${corr ? html`<${DuckView} key="after" g=${after} joints=${joints} stale=${old} plumb=${true} view=${view}>
-        <div class="imu-stage-read num after"><span>After</span><b>${fmt(ta)}°</b></div>
-        <span class="imu-note">New mount · unsaved</span>
+        <div class="imu-stage-read num after"><span>${afterLabel}</span><b>${fmt(ta)}°</b></div>
+        <span class="imu-note">${afterNote}</span>
       <//>` : null}
     </div>
-    ${corr ? html`<p class="imu-diff num">Standing tilt: Before <b>${fmt(tb)}°</b> → After <b>${fmt(ta)}°</b> (delta <b>${fmt(g && after ? angle(g, after) : null)}°</b>).
+    ${corr && previewMode ? html`<p class="imu-diff">If the placement you picked in Step 1 is right, the duck on the right stands upright
+      (its dashed line vertical). Before: <b>${fmt(tb)}°</b> · Picked: <b>${fmt(ta)}°</b>. If the right-hand duck is lying over instead, recheck the pick and photos.</p>` : null}
+    ${corr && !previewMode ? html`<p class="imu-diff num">Standing tilt: Before <b>${fmt(tb)}°</b> → After <b>${fmt(ta)}°</b> (delta <b>${fmt(g && after ? angle(g, after) : null)}°</b>).
       Dashed line is vertical; ${sideways ? 'side view (primary pitch offset)' : 'front view (primary roll offset)'}.</p>` : null}
   </div>`;
 }
@@ -751,9 +754,8 @@ function ResultCard({ res, imu, link, live, onRedo }) {
       setOut({ ok: r.ok, text: r.ok ? r.data?.note || 'Mount orientation saved' : r.reason || r.error || 'Verification failed' });
       return;
     }
-    setOut({ ok: true, text: 'Orientation staged in Studio: go to Onboarding Step 3 to commit to robotd.' });
-    location.hash = '#/';
-    setTimeout(() => document.querySelector('[data-step="commit"]')?.scrollIntoView({ block: 'center' }), 300);
+    setOut({ ok: true, text: 'Orientation staged in Studio: write it to robotd in Step 3 below.' });
+    setTimeout(() => document.querySelector('[data-imu-step="write"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 100);
   };
   const detail = html`<table class="imu-table num">
       <thead><tr><th>Step</th><th class="r">Tilt</th><th class="r">Skew</th><th class="r">Spread</th><th></th></tr></thead>
@@ -781,6 +783,12 @@ function ResultCard({ res, imu, link, live, onRedo }) {
     ${res.check ? html`<p class=${res.check.ok ? 'sv-small imu-check' : 'sv-warn imu-check'}>${res.check.ok
       ? `✓ Within ${fmt(res.check.diff_deg)}° of active mount (standing tilt ${fmt(res.check.tilt_deg)}°): ${res.check.recorded ? 'recorded as Verified in Onboarding' : 'not recorded (see Logs)'}`
       : `Not recorded as verified: ${res.check.why}`}</p>` : null}
+    ${res.home_reference ? html`<p class="sv-small">· HOME reference: ${res.home_reference.kind === 'kinematic'
+      ? `joint angles put the trunk at ${fmt(res.home_reference.lean_deg)}° lean (pitch ${sgn(res.home_reference.pitch_deg)}°, roll ${sgn(res.home_reference.roll_deg)}°); only the rest is treated as IMU error`
+      : res.home_reference.why}</p>` : null}
+    ${res.placement_check ? html`<p class=${res.placement_check.matches ? 'sv-small imu-ok' : 'sv-warn'}>${res.placement_check.matches
+      ? `✓ Matches the board placement from Step 1 (${res.placement_check.picked})`
+      : `Measured ${res.placement_check.measured}, but Step 1 says ${res.placement_check.picked}`}</p>` : null}
     ${(res.notes || []).map((n) => html`<p class="sv-small">· ${n}</p>`)}
     ${res.ok ? html`<details class="imu-details"><summary>Detailed Breakdown</summary>${detail}</details>` : detail}
     ${confirms.map((c, i) => html`<label class="imu-confirm"><input type="checkbox" checked=${!!checks[i]} onChange=${(e) => setChecks({ ...checks, [i]: e.target.checked })} /> ${c}</label>`)}
@@ -789,8 +797,8 @@ function ResultCard({ res, imu, link, live, onRedo }) {
         onClick=${save}>${busy ? 'Verifying…' : out?.ok ? 'Saved' : 'Verify & Save Mount'}</button>
       <span class="sv-small">Hold HOME. Level robot first, click Verify, then tilt torso forward 15–30° within 20s.</span>
     </div>` : res.ok ? html`<div class="imu-save">
-      <button class="btn-dark" disabled=${!res.mount} onClick=${save}>Go to Onboarding Step 3</button>
-      <span class="sv-small">Staged locally; Step 3 "Commit to robotd" restarts into Motion mode.</span>
+      <button class="btn-dark" disabled=${!res.mount} onClick=${save}>Continue to Step 3 (save)</button>
+      <span class="sv-small">Staged on the duck; Step 3 writes it to robotd.</span>
     </div>` : null}
     ${!res.mount && res.ok ? html`<p class="sv-warn">Cannot compute new mount (current orientation unknown)</p>` : null}
     ${out ? html`<div class=${'banner ' + (out.ok ? 'warn' : 'bad')} role="status"><b>${out.ok ? 'Saved' : 'Save Failed'}</b><span class="more">${out.text}</span></div>` : null}
@@ -1046,7 +1054,14 @@ export const _test = { RULES, STEPS, TILTS, feed, freshWizard, startCollect, end
 
 // ---------------- Page ----------------
 
-export function ImuPage({ st, imu, link, live, age, diagnosticElapsed = 0, pd }) {
+export function ImuPage({ st, imu, link, live, age, diagnosticElapsed = 0, pd, api }) {
+  const [aiConnected, setAiConnected] = useState(false);
+  useEffect(() => {
+    if (!api) return undefined;
+    let dead = false;
+    api('/api/ai').then((r) => { if (!dead) { const v = (r && (r.data || r)) || {}; setAiConnected(!!v.current_id); } }).catch(() => {});
+    return () => { dead = true; };
+  }, [api]);
   const W = useRef(freshWizard());
   const [, bump] = useState(0);
   const redraw = () => bump((n) => n + 1);
@@ -1103,6 +1118,12 @@ export function ImuPage({ st, imu, link, live, age, diagnosticElapsed = 0, pd })
     res.mount?.every((value, i) => Math.abs(value - imu.mount.quat?.[i]) < 1e-8);
   const arrow = w.phase === 'collect' && w.done.still ? nextTodo(w) : null;
   const cue = w.phase === 'collect' ? (!w.done.still ? 'Hold still for 3s' : arrow ? `Next: ${STEP[arrow].cn} (any order)` : null) : null;
+  const setup = imu?.setup;
+  const curQ = imu?.mount?.quat;
+  const preview = !res && w.phase !== 'collect' && setup?.picked && Array.isArray(setup.predicted_mount) && Array.isArray(curQ)
+    && (setup.current_vs_predicted_deg ?? 0) > 1 ? qMul(setup.predicted_mount, qConj(curQ)) : null;
+  const ready = imu?.ready_for_policy;
+  const steps = setupSteps(imu, st);
   return html`<div class="imu-page">
     <header class="sv-head">
       <h1>IMU</h1>
@@ -1110,24 +1131,42 @@ export function ImuPage({ st, imu, link, live, age, diagnosticElapsed = 0, pd })
         <span>Mount <b>${S.word}</b></span>
         <span>Tilt <b>${fmt(st?.tilt_deg)}°</b>${F.live ? '' : ` (${F.text})`}</span>
         <span>Sensor <b>${chipLabel(imu, live, diagnosticElapsed)}</b></span>
+        ${ready ? html`<span>Policy <b class=${ready.ok ? 'imu-ok' : ''}>${ready.ok ? 'Ready' : 'Not ready'}</b></span>` : null}
       </span>
     </header>
     <div class="sv-sub">IMU calibration aligns the sensor frame to the robot body so locomotion balance stays centered without forward or lateral drift.</div>
     <${JobBanner} job=${imu?.job} />
+    <${DriftBanner} imu=${imu} link=${link} />
     ${msg ? html`<div class=${'banner ' + (msg.ok ? 'warn' : 'bad')} role="status"><span>${msg.text}</span>
       <a href="#" onClick=${(e) => { e.preventDefault(); setMsg(null); }}>Dismiss</a></div>` : null}
     <div class="imu-grid">
-      <${ImuStage} st=${st} stale=${!F.live} corr=${res?.ok && !applied ? res.correction : null} parts=${res?.parts}
-        collecting=${w.phase === 'collect'} arrow=${arrow} cue=${cue} />
+      <${ImuStage} st=${st} stale=${!F.live} corr=${res?.ok && !applied ? res.correction : preview} parts=${res?.parts}
+        collecting=${w.phase === 'collect'} arrow=${arrow} cue=${cue}
+        afterLabel=${res?.ok && !applied ? 'After' : 'Picked placement'}
+        afterNote=${res?.ok && !applied ? 'New mount · unsaved' : 'Preview from Step 1 · not saved'}
+        previewMode=${!(res?.ok && !applied) && !!preview} />
       <div class="imu-side">
+        ${setup ? html`<${SetupRail} imu=${imu} st=${st} />` : null}
         <${StatusCard} st=${st} imu=${imu} live=${live} age=${age} diagnosticElapsed=${diagnosticElapsed} />
         <${DiagnosticCard} st=${st} imu=${imu} live=${live} diagnosticElapsed=${diagnosticElapsed} />
+        ${setup ? html`<${PlacementCard} imu=${imu} st=${st} link=${link} api=${api} live=${live} aiConnected=${aiConnected} />` : null}
+        ${setup ? html`<section class="board imu-card" data-imu-step="calib" data-armature-id="imu.setup.calib">
+          <${StepHead} n=${2} title="Calibrate" done=${steps[1].done} />
+          <p class="sv-small">${imu?.mount?.verified
+            ? 'Stand the duck at HOME, then run Standing Calibration below (still, then tilt forward, back, left, right). Studio subtracts the real trunk lean computed from the joint angles, so only the IMU error is corrected.'
+            : 'robotd has not verified a mount yet: support the duck and use the Upright / Forward-Lean steps below first, then save (Step 3) and come back for Standing Calibration.'}</p>
+          <${HomeLevelCard} imu=${imu} />
+        </section>` : null}
         <${CoarseCard} st=${st} imu=${imu} link=${link} live=${live} />
         <${StanceCard} st=${st} imu=${imu} pd=${pd} link=${link} live=${live} />
         <${CollectCard} st=${st} imu=${imu} live=${live} W=${w} act=${act} muted=${muted} setMuted=${setMuted} />
         <${ResultCard} res=${w.phase === 'done' ? res || w.result : null} imu=${imu} link=${link} live=${live} onRedo=${onRedo} />
-        <${ImportCard} link=${link} live=${live} />
-        <${ChipCard} imu=${imu} link=${link} live=${live} diagnosticElapsed=${diagnosticElapsed} />
+        ${setup ? html`<${WriteCard} st=${st} imu=${imu} link=${link} live=${live} />` : null}
+        ${setup ? html`<${AcceptCard} st=${st} imu=${imu} link=${link} live=${live} />` : null}
+        <details class="imu-advanced"><summary>Advanced: import a mount, IMU hardware</summary>
+          <${ImportCard} link=${link} live=${live} />
+          <${ChipCard} imu=${imu} link=${link} live=${live} diagnosticElapsed=${diagnosticElapsed} />
+        </details>
       </div>
     </div>
   </div>`;

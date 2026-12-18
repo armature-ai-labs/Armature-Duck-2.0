@@ -222,6 +222,8 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         return {'ready':True}
     if imu is not None and commit is not None:
         imu.commit = commit
+    if imu is not None:
+        imu.ai = ai
     if onboard is not None:
         if pad is not None:
             pad.on_estop_passed = onboard.note_estop
@@ -1706,6 +1708,17 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
                           hint="Studio internal error; export diagnostics")
                 await asyncio.sleep(1.0)
 
+    async def imu_loop():
+        """Feed the IMU acceptance test and drift watch at 10 Hz (read-only; never writes calibration)."""
+        while True:
+            await asyncio.sleep(0.1)
+            try:
+                imu.tick()
+            except Exception as e:  # noqa: BLE001
+                log.error("IMU quality tick error", cat="IMU", raw=f"{type(e).__name__}: {e}", exc=True,
+                          hint="Studio internal error; calibration is unaffected")
+                await asyncio.sleep(5.0)
+
     async def onboard_loop():
         """Evaluate onboarding checklist & board thermal hysteresis at 2 Hz."""
         while True:
@@ -1738,6 +1751,7 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         watch = asyncio.create_task(servo_watch())
         feed = asyncio.create_task(pad_feed()) if pad is not None else None
         ob_task = asyncio.create_task(onboard_loop()) if onboard is not None else None
+        imu_task = asyncio.create_task(imu_loop()) if imu is not None and hasattr(imu, "tick") else None
         bat_task = asyncio.create_task(battery.loop()) if battery is not None else None
         tune_task = asyncio.create_task(tune.loop()) if tune is not None else None
         robotd.start()
@@ -1756,6 +1770,8 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
             await asyncio.gather(auto_task, return_exceptions=True)
         restore.cancel()
         watch.cancel()
+        if imu_task is not None:
+            imu_task.cancel()
         if tune_task is not None:
             tune_task.cancel()
         if bat_task is not None:
@@ -2303,6 +2319,37 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         )
         return JSONResponse({"ok": True, "data": res}, headers=no_store)
 
+    async def api_imu_photo(request):
+        """IMU Setup photos: POST adds one (JSON {data: base64 JPEG/PNG}), GET ?id= returns it. Stored on the duck only."""
+        from . import imu_setup
+        no_store = {"Cache-Control": "no-store"}
+        local_dev = dev_autologin and request.client and request.client.host == "127.0.0.1"
+        _, sess = session_of(request)
+        if not sess and not local_dev:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        if imu is None:
+            return JSONResponse({"ok": False, "error": "IMU backend is not enabled"}, 404, headers=no_store)
+        if request.method == "GET":
+            found = imu_setup.photo_file(imu.state_dir, request.query_params.get("id"))
+            if not found:
+                return JSONResponse({"ok": False, "error": "Photo not found"}, 404, headers=no_store)
+            return FileResponse(found[0], media_type=found[1], headers=no_store)
+        if sess and (not origin_ok(request) or request.headers.get("x-csrf") != sess["csrf"]):
+            return JSONResponse({"ok": False, "error": "Request verification failed"}, 403, headers=no_store)
+        try:
+            body = json.loads(await limited_body(request, 4_500_000) or "{}")
+        except OverflowError:
+            return JSONResponse({"ok": False, "error": "Photo is too large (max 3 MB)"}, 413, headers=no_store)
+        except ValueError:
+            return JSONResponse({"ok": False, "error": "Invalid request"}, 400, headers=no_store)
+        by = (sess or {}).get("user") or "web"
+        try:
+            row = await asyncio.to_thread(imu_setup.add_photo, imu.state_dir, body.get("data"), by)
+        except imu_setup.SetupError as e:
+            return JSONResponse({"ok": False, "error": str(e)}, 400, headers=no_store)
+        log.info("IMU setup photo added", cat="IMU", ctx={"by": by, "bytes": row["bytes"]})
+        return JSONResponse({"ok": True, "data": {**row, "setup": imu_setup.view(imu.state_dir)}}, headers=no_store)
+
     async def api_agent_stop(request):
         no_store = {"Cache-Control": "no-store"}
         ok, msg, code = _agent_authorized(request)
@@ -2722,6 +2769,7 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         Route("/healthz", healthz),
         Route("/api/session", api_session),
         Route("/api/ai", api_ai, methods=["GET", "POST"]),
+        Route("/api/imu/photo", api_imu_photo, methods=["GET", "POST"]),
         Route("/api/microphone", api_microphone, methods=["GET", "POST"]),
         Route('/api/updates',api_updates,methods=['GET','POST']),
         Route('/api/updates/upload',api_updates,methods=['POST']),
