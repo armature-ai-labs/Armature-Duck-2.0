@@ -18,7 +18,7 @@ const IDS = [20, 21, 22, 23, 24, 30, 31, 32, 33, 34, 10, 11, 12, 13, 14];
 const ID_OF = Object.fromEntries(JOINT_NAMES.map((n, i) => [n, IDS[i]]));
 const NAME_OF = Object.fromEntries(IDS.map((id, i) => [id, JOINT_NAMES[i]]));
 const GROUP_OF = (id) => (id >= 30 ? 'H' : id >= 20 ? 'L' : 'R');
-const SEL_COLOR = { R: '#E5484D', L: '#2F7CF6', H: '#F5B400' };
+const SEL_COLOR = { R: '#86A9D9', L: '#E0703A', H: '#EDE6D6' }; // match --side-* tokens
 const GROUPS = [['L', 'Left Leg', '20–24'], ['R', 'Right Leg', '10–14'], ['H', 'Head & Neck', '30–34']];
 const DANGER = {
   5: 'ID: changing causes collisions unless only one servo is connected',

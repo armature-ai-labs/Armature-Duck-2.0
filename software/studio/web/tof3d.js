@@ -1,17 +1,19 @@
-// 3D Volumetric 8x8 ToF Depth Frustum Visualizer (Armature x Microduck Studio)
+// 3D ToF depth frustum (Armature Studio). Supports 4x4 and 8x8 zone grids.
+// Brand ramp: near = signal orange (brightest highlight only), mid = bone, far = mid-tone.
 import * as THREE from './vendor/three/three.module.js';
 import { OrbitControls } from './vendor/three/addons/OrbitControls.js';
 
 const FOV_DEG = 45;
+const MAX_M = 2.2;
+const C_NEAR = new THREE.Color('#E0703A');
+const C_MID = new THREE.Color('#EDE6D6');
+const C_FAR = new THREE.Color('#6D6A63');
+const C_NONE = new THREE.Color('#2a2926');
 
-function depthColor(mm) {
-  if (!Number.isFinite(mm) || mm <= 0) return new THREE.Color(0x3a3935);
+function depthColor(mm, out) {
+  if (!Number.isFinite(mm) || mm <= 0) return out.copy(C_NONE);
   const t = Math.max(0, Math.min(1, (mm - 80) / 1400));
-  // Near = hot brick/amber (#e0703a -> #e89a2c), Far = moss/slate (#9bc28a -> #4c6b5a)
-  const c = new THREE.Color();
-  if (t < 0.35) c.lerpColors(new THREE.Color('#c44a2a'), new THREE.Color('#e89a2c'), t / 0.35);
-  else c.lerpColors(new THREE.Color('#e89a2c'), new THREE.Color('#9bc28a'), (t - 0.35) / 0.65);
-  return c;
+  return t < 0.25 ? out.lerpColors(C_NEAR, C_MID, t / 0.25) : out.lerpColors(C_MID, C_FAR, (t - 0.25) / 0.75);
 }
 
 export class Tof3D {
@@ -19,11 +21,15 @@ export class Tof3D {
     this.canvas = canvas;
     this.dirty = true;
     this._dead = false;
+    this._lost = false;
     this._onScreen = true;
+    this._n = 0;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setClearColor(0x000000, 0);
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this._lost = true; });
+    canvas.addEventListener('webglcontextrestored', () => { this._lost = false; this.dirty = true; });
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.02, 12);
@@ -31,31 +37,35 @@ export class Tof3D {
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
-    this.controls.target.set(0, 0, -0.55);
+    this.controls.enablePan = false;
+    this.controls.minDistance = 0.6;
+    this.controls.maxDistance = 5;
+    this.controls.target.set(0, 0, -0.8);
     this.controls.addEventListener('change', () => { this.dirty = true; });
 
-    const grid = new THREE.GridHelper(2.0, 10, 0xe0703a, 0x33322e);
-    grid.position.set(0, -0.35, -0.8);
+    const grid = new THREE.GridHelper(2.4, 12, 0x6d6a63, 0x2f2e2a);
+    grid.position.set(0, -0.6, -1.1);
     this.scene.add(grid);
 
-    // Sensor origin marker
-    const origin = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 0.04, 0.03),
-      new THREE.MeshBasicMaterial({ color: 0xe89a2c }),
-    );
-    this.scene.add(origin);
+    // Sensor body at the origin
+    this.origin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.03), new THREE.MeshBasicMaterial({ color: 0xede6d6 }));
+    this.scene.add(this.origin);
 
-    // 64 instanced voxel tiles + 64 ray lines
-    const tileGeo = new THREE.PlaneGeometry(0.055, 0.055);
-    const tileMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-    this.tiles = new THREE.InstancedMesh(tileGeo, tileMat, 64);
-    this.scene.add(this.tiles);
+    // Field-of-view frustum outline + 0.5 m range rings so depth is readable
+    const tan = Math.tan(THREE.MathUtils.degToRad(FOV_DEG / 2));
+    const fr = [];
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector3(x * tan * MAX_M, y * tan * MAX_M, -MAX_M));
+    for (const c of corners) fr.push(new THREE.Vector3(), c);
+    for (const d of [0.5, 1.0, 1.5, MAX_M]) {
+      const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector3(x * tan * d, y * tan * d, -d));
+      for (let i = 0; i < 4; i++) fr.push(q[i], q[(i + 1) % 4]);
+    }
+    this.frustum = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(fr),
+      new THREE.LineBasicMaterial({ color: 0xede6d6, transparent: true, opacity: 0.14 }));
+    this.scene.add(this.frustum);
 
-    const rayPos = new Float32Array(64 * 2 * 3);
-    const rayGeo = new THREE.BufferGeometry();
-    rayGeo.setAttribute('position', new THREE.BufferAttribute(rayPos, 3));
-    this.rays = new THREE.LineSegments(rayGeo, new THREE.LineBasicMaterial({ color: 0xe0703a, transparent: true, opacity: 0.25 }));
-    this.scene.add(this.rays);
+    this.tileMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    this.rayMat = new THREE.LineBasicMaterial({ color: 0xede6d6, transparent: true, opacity: 0.12 });
 
     if (typeof IntersectionObserver !== 'undefined') {
       this._io = new IntersectionObserver((es) => {
@@ -71,35 +81,43 @@ export class Tof3D {
     requestAnimationFrame(this._loop);
   }
 
+  _build(n) {
+    // (Re)build geometry for an n*n zone sensor (VL53L5CX runs 4x4 or 8x8).
+    if (this.tiles) { this.scene.remove(this.tiles, this.rays); this.tiles.geometry.dispose(); this.rays.geometry.dispose(); }
+    const side = Math.sqrt(n);
+    const tile = 0.44 / side;
+    this.tiles = new THREE.InstancedMesh(new THREE.PlaneGeometry(tile, tile), this.tileMat, n);
+    this.tiles.count = 0; // nothing drawn until first frame of data
+    const rayGeo = new THREE.BufferGeometry();
+    rayGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+    this.rays = new THREE.LineSegments(rayGeo, this.rayMat);
+    this.scene.add(this.tiles, this.rays);
+    this._n = n;
+  }
+
   setGrid(cellsMm) {
-    if (!Array.isArray(cellsMm) || cellsMm.length < 64) return;
-    const dummy = new THREE.Object3D();
-    const rayPos = this.rays.geometry.attributes.position.array;
-    const halfFov = THREE.MathUtils.degToRad(FOV_DEG / 2);
-    const maxTan = Math.tan(halfFov);
-
-    for (let idx = 0; idx < 64; idx++) {
-      const r = Math.floor(idx / 8);
-      const c = idx % 8;
-      const mm = cellsMm[idx];
+    if (!Array.isArray(cellsMm)) return;
+    const n = cellsMm.length >= 64 ? 64 : cellsMm.length >= 16 ? 16 : 0;
+    if (!n) return;
+    if (n !== this._n) this._build(n);
+    const side = Math.sqrt(n), mid = (side - 1) / 2;
+    const tan = Math.tan(THREE.MathUtils.degToRad(FOV_DEG / 2));
+    const dummy = new THREE.Object3D(), col = new THREE.Color();
+    const rp = this.rays.geometry.attributes.position.array;
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / side), c = i % side, mm = cellsMm[i];
       const valid = Number.isFinite(mm) && mm > 0;
-      const z = valid ? Math.min(2.2, Math.max(0.06, mm / 1000)) : 0.06;
-      const nx = ((c - 3.5) / 3.5) * maxTan;
-      const ny = ((3.5 - r) / 3.5) * maxTan;
-      const x = nx * z;
-      const y = ny * z;
-
+      const z = valid ? Math.min(MAX_M, Math.max(0.06, mm / 1000)) : 0.06;
+      const x = ((c - mid) / mid) * tan * z, y = ((mid - r) / mid) * tan * z;
       dummy.position.set(x, y, -z);
-      const s = valid ? Math.max(0.4, z * 1.1) : 0.001;
+      const s = valid ? Math.max(0.4, z * 1.1) : 0.0001;
       dummy.scale.set(s, s, s);
       dummy.updateMatrix();
-      this.tiles.setMatrixAt(idx, dummy.matrix);
-      this.tiles.setColorAt(idx, depthColor(mm));
-
-      const off = idx * 6;
-      rayPos[off] = 0; rayPos[off + 1] = 0; rayPos[off + 2] = 0;
-      rayPos[off + 3] = x; rayPos[off + 4] = y; rayPos[off + 5] = -z;
+      this.tiles.setMatrixAt(i, dummy.matrix);
+      this.tiles.setColorAt(i, depthColor(mm, col));
+      rp.set(valid ? [0, 0, 0, x, y, -z] : [0, 0, 0, 0, 0, 0], i * 6);
     }
+    this.tiles.count = n;
     this.tiles.instanceMatrix.needsUpdate = true;
     if (this.tiles.instanceColor) this.tiles.instanceColor.needsUpdate = true;
     this.rays.geometry.attributes.position.needsUpdate = true;
@@ -118,7 +136,7 @@ export class Tof3D {
   _loop() {
     if (this._dead) return;
     if (this.controls.update()) this.dirty = true;
-    if (this.dirty && !document.hidden && this._onScreen && this.canvas.offsetParent !== null) {
+    if (this.dirty && !this._lost && !document.hidden && this._onScreen && this.canvas.offsetParent !== null) {
       this.renderer.render(this.scene, this.camera);
       this.dirty = false;
     }
@@ -130,10 +148,7 @@ export class Tof3D {
     this._resize.disconnect();
     if (this._io) this._io.disconnect();
     this.controls.dispose();
-    this.tiles.geometry.dispose();
-    this.tiles.material.dispose();
-    this.rays.geometry.dispose();
-    this.rays.material.dispose();
+    this.scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }

@@ -1,4 +1,4 @@
-// 3D Engineering Studio for Armature x Microduck.
+// 3D engineering view for Armature Studio.
 // Official CAD mesh (model/NOTICE.md) with dirty-flag rendering, calibration grid,
 // X-Ray shell, thermal/torque servo overlay, CoM plumb-line, gravity gizmo, and ghost pose.
 import * as THREE from './vendor/three/three.module.js';
@@ -164,11 +164,22 @@ export class Duck3D {
         if (j) this.onPick(j);
       }
     });
+    // Hover picking raycasts every mesh; coalesce to one pick per frame.
+    this._ray = new THREE.Raycaster();
+    let hoverEv = null;
     canvas.addEventListener('pointermove', (e) => {
       if (!this.onHover || !this.ready) return;
-      const j = this.pick(e.clientX, e.clientY);
-      this.onHover(j, e.clientX, e.clientY);
+      const pending = hoverEv; hoverEv = e;
+      if (pending) return;
+      requestAnimationFrame(() => {
+        const ev = hoverEv; hoverEv = null;
+        if (!ev || this._dead) return;
+        this.onHover(this.pick(ev.clientX, ev.clientY), ev.clientX, ev.clientY);
+      });
     });
+    // Mobile browsers drop WebGL contexts when backgrounded; redraw on restore.
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this._lost = true; });
+    canvas.addEventListener('webglcontextrestored', () => { this._lost = false; this.dirty = true; });
 
     this.servoOf = {};
     this._shellMeshes = [];
@@ -243,7 +254,7 @@ export class Duck3D {
 
   _initEngineeringOverlays() {
     this._gridGroup = new THREE.Group();
-    const grid = new THREE.GridHelper(0.6, 12, 0xe0703a, 0x3b3a36);
+    const grid = new THREE.GridHelper(0.6, 12, 0x6d6a63, 0x3b3a36);
     grid.rotation.x = Math.PI / 2;
     grid.material.transparent = true;
     grid.material.opacity = 0.42;
@@ -464,7 +475,7 @@ export class Duck3D {
   pick(clientX, clientY) {
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2((clientX - r.left) / r.width * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    const ray = new THREE.Raycaster();
+    const ray = this._ray || new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
     const servo = ray.intersectObjects(Object.values(this.servoOf), false)[0];
     if (servo) return servo.object.userData.joint;
@@ -555,7 +566,7 @@ export class Duck3D {
       this.dirty = true;
     }
     if (this.controls.update()) this.dirty = true;
-    if (this.dirty && this.ready && !document.hidden && this._onScreen && this.canvas.offsetParent !== null) {
+    if (this.dirty && this.ready && !this._lost && !document.hidden && this._onScreen && this.canvas.offsetParent !== null) {
       this.renderer.render(this.scene, this.camera);
       this.dirty = false;
       this.frames++;

@@ -2,7 +2,7 @@ import { h } from './vendor/preact-htm.module.js';
 
 /**
  * Animated 8-segment Armature commutator mark.
- * Renders a crisp inline SVG with rotating/pulsing amber-cream segments.
+ * Brand rule: eight equal segments, single colour, never rotated or recoloured.
  */
 export function ArmatureMark({ size = 24, spin = false, className = '' }) {
   const segs = [];
@@ -28,17 +28,11 @@ export function ArmatureMark({ size = 24, spin = false, className = '' }) {
       `A ${rInner} ${rInner} 0 0 0 ${x3.toFixed(2)} ${y3.toFixed(2)}`,
       'Z',
     ].join(' ');
-    const hot = i === 0 || i === 4;
-    segs.push(h('path', {
-      key: i,
-      d,
-      fill: hot ? 'var(--accent)' : 'currentColor',
-      opacity: hot ? '1' : (i % 2 === 0 ? '0.82' : '0.42'),
-    }));
+    segs.push(h('path', { key: i, d, fill: 'currentColor' }));
   }
 
   return h('svg', {
-    className: `arm-mark ${spin ? 'arm-mark-spin' : ''} ${className}`.trim(),
+    className: `arm-mark ${className}`.trim(),
     width: size,
     height: size,
     viewBox: '0 0 32 32',
@@ -46,6 +40,6 @@ export function ArmatureMark({ size = 24, spin = false, className = '' }) {
     'aria-hidden': 'true',
   },
     ...segs,
-    h('circle', { cx, cy, r: 2.3, fill: 'var(--saffron)' }),
+    h('circle', { cx, cy, r: 2.3, fill: 'currentColor' }),
   );
 }

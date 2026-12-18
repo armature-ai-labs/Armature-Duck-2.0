@@ -1,5 +1,5 @@
 import { ShutdownButton } from './shutdown-button.js';
-// Microduck Studio frontend. No build step: Preact + htm (vendor/preact-htm.module.js) run directly in the browser.
+// Armature Studio frontend (based on Microduck Studio). No build step: Preact + htm (vendor/preact-htm.module.js) run directly in the browser.
 //
 // Two channels to the Studio backend:
 // - HTTP: /api/session, /api/login, /api/logout, /api/password, /api/logs, /api/diag;
@@ -854,9 +854,9 @@ function Nav({ route, padInView, onSame, theme, onToggleTheme, flasherEnabled })
   const cur = navCur(route, padInView);
   const a = (href, r, text, aid) => html`<a href=${href} data-armature-id=${aid} aria-current=${cur(r)} onClick=${(e) => onSame(e, href)}>${text}</a>`;
   return html`<nav class="nav" aria-label="Primary navigation">
-    <div class="nav-logo" title="Armature × Microduck Studio">
+    <div class="nav-logo" title="Armature Studio">
       <${ArmatureMark} size=${22} />
-      <span class="nav-brand">Armature <span class="nav-sep">×</span> Studio</span>
+      <span class="nav-brand">Armature Studio</span>
     </div>
     ${a('#/', '/', 'Overview', 'nav.overview')}
     ${a('#/pad', '/pad', 'Gamepad', 'nav.pad')}
@@ -1052,7 +1052,7 @@ function Login({ onDone, duck, noPassword }) {
   return html`<form class="login board" onSubmit=${submit} autocomplete="on">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
       <${ArmatureMark} size=${26} />
-      <h1 style="margin:0">${duck?.label || 'Armature × Microduck Studio'}</h1>
+      <h1 style="margin:0">${duck?.label || 'Armature Studio'}</h1>
     </div>
     <input type="text" name="username" autocomplete="username" value="admin" hidden readOnly />
     <label>Admin Password
@@ -1074,7 +1074,7 @@ function App() {
     .catch(() => { setDown(true); setTimeout(load, 2000); });
   useEffect(() => { applyTheme(getTheme()); applyStage(loadStage()); installAgentBridge(api); installSemanticDom(link); load(); }, []);
   if (sess === undefined) {
-    return down ? html`<div class="login board"><h1>Armature × Microduck Studio</h1><p>Cannot reach Studio on robot, retrying…</p></div>` : null;
+    return down ? html`<div class="login board"><h1>Armature Studio</h1><p>Cannot reach Studio on robot, retrying…</p></div>` : null;
   }
   if (!sess) return html`<${Login} onDone=${load} duck=${null} noPassword=${noPw} />`;
   return html`<${Main} duck=${sess.duck} flasherEnabled=${!!sess.flasher_enabled} />`;

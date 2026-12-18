@@ -26,7 +26,7 @@ def runtime_path(name):
     if any(p in {'__pycache__','state','logs','cache','tests','dev','.git'} for p in parts): return None
     if name.startswith('software/studio/'):
         rel=name[len('software/studio/'):]
-        allowed=(rel=='run.py' or rel.startswith(('studio/','web/','deps/','deploy/')))
+        allowed=(rel=='run.py' or rel.startswith(('studio/','web/','deps/','deploy/','tools/')))
         if allowed and not rel.endswith(('.pyc','.pyo','.key','.pem','.log')): return 'studio/'+rel
     if name.startswith('software/duck-echo/') and len(parts)==3 and parts[-1] in VOICE:
         return 'duck-echo/'+name.rsplit('/',1)[-1]

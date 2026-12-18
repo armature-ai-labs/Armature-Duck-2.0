@@ -2467,6 +2467,31 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         )
         return JSONResponse({"ok": True, "data": data}, headers=no_store)
 
+    async def api_hwcheck(request):
+        """Hardware recognition check (tools/hwcheck.py --json): does the duck see every part it should?
+        Read-only: no torque, no motion, no register writes. Used by the desktop app's Hardware check step."""
+        no_store = {"Cache-Control": "no-store"}
+        _, sess = session_of(request)
+        if not sess:
+            return JSONResponse({"ok": False, "error": "Please log in first"}, 401, headers=no_store)
+        tool = Path(__file__).resolve().parent.parent / "tools" / "hwcheck.py"
+        if not tool.is_file():
+            return JSONResponse({"ok": False, "error": "hwcheck.py is not installed with this Studio"}, 404, headers=no_store)
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                sys.executable, "-I", str(tool), "--json",
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            out, err = await asyncio.wait_for(proc.communicate(), timeout=45)
+        except asyncio.TimeoutError:
+            proc.kill()
+            return JSONResponse({"ok": False, "error": "Hardware check timed out"}, 504, headers=no_store)
+        try:
+            data = json.loads(out.decode("utf-8", "replace") or "{}")
+        except ValueError:
+            return JSONResponse({"ok": False, "error": "Hardware check gave no result",
+                                 "detail": err.decode("utf-8", "replace")[-2000:]}, 500, headers=no_store)
+        return JSONResponse({"ok": True, "all_found": proc.returncode == 0, "data": data}, headers=no_store)
+
     async def _diag_take_bus(by_who):
         if servo is None:
             return False, "Servo subsystem unavailable"
@@ -2759,6 +2784,7 @@ def build_app(*, auth, robotd, log, web_dir, duck, names=(), state_dir=None, dev
         Route("/api/flash/imu/flash", api_flash_imu_flash, methods=["POST"]),
         Route("/api/flash/sync-robot", api_flash_sync_robot, methods=["POST"]),
         Route("/api/eval-map", api_eval_map),
+        Route("/api/hwcheck", api_hwcheck),
         Route("/api/eval-map/loop-test", api_eval_map_loop_test, methods=["POST"]),
         Route("/api/eval-map/servo-probe", api_eval_map_servo_probe, methods=["POST"]),
         Route("/api/eval-map/harden-servos", api_eval_map_harden_servos, methods=["POST"]),

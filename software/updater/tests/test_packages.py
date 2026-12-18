@@ -39,6 +39,7 @@ class Packages(unittest.TestCase):
     def test_runtime_whitelist_excludes_state_and_development(self):
         for name in ('software/studio/run.py','software/studio/studio/app.py','software/studio/web/app.js',
                      'software/studio/deps/anyio/__init__.py','software/studio/deploy/microduck-helper',
+                     'software/studio/tools/hwcheck.py',
                      'software/duck-echo/duck_echo.py','software/duck-echo/voice_commands.py'):
             self.assertIsNotNone(runtime_path(name),name)
         for name in ('software/studio/state/password.json','software/studio/tests/test_http.py',
