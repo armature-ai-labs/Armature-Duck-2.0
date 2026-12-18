@@ -1,16 +1,87 @@
-# microDuck IMU calibration stand (fully 3D printed)
+# microDuck IMU calibration stand and HOME fixture
 
-Two parts that work together:
+**Status:** CAD ready for review, then a test print. Comments and changes are welcome; see [How to give feedback](#how-to-give-feedback).
 
-- **The tilt table.** Printed pins lock each axis at 0, ±15, ±20 or ±25 degrees, so every tilt in Studio's IMU Setup is repeatable.
-- **The HOME fixture.** It sits on the table and holds the duck in its HOME pose. It is an L made of a base and a back wall, and its pads are cut from the real duck CAD. If a leg is slightly off HOME, the fixture shows it before you calibrate.
+![The stand with the microDuck strapped into the HOME fixture](docs/overview.png)
 
-The files:
+## Why we need this
+
+Before we train a walking policy on the microDuck, its IMU has to be calibrated against a known pose. The policy learns from the training model, and in that model the trunk's tilt at HOME is known exactly. If the real duck isn't exactly at HOME while we calibrate (a leg slightly bent, a foot slightly turned, the trunk leaning a degree), that error gets baked into the IMU zero and every policy we train afterwards inherits it.
+
+Studio's [IMU Setup](../../docs/imu-setup.md) walks through the calibration. It needs two things from the hardware:
+
+1. **The duck held exactly at HOME**, and a way to see whether it is.
+2. **Repeatable tilts** (forward, back, left, right) so the steps can be repeated on every duck.
+
+This folder is the hardware for both.
+
+## What it is
+
+- **The tilt table.** A two-axis table with printed pins that lock each axis at 0, ±15, ±20 or ±25°. Both axes are 100 mm up, and every detent hangs below its axis, so nothing tall swings past the duck.
+- **The HOME fixture.** An L made of a base and a back wall that sits on the table and tilts with it. Its contact surfaces are cut from the real duck CAD:
+  - **Firm (they set the pose):** a nest for each sole, pads behind the trunk, two seats under the trunk, and a strap.
+  - **Check pads, which never touch:** behind the heels, shins, knees, thighs and head, each 0.5 mm from its part. If one touches, or its gap is clearly wrong, that joint isn't at HOME, so fix it before calibrating.
+
+| The fixture with the duck | The fixture alone: the pad shapes |
+|---|---|
+| ![Duck in the fixture](docs/fixture_with_duck.png) | ![Fixture pads](docs/fixture_pads.png) |
+
+The stand at 25° beak-up and 25° roll, the tightest position, still clears the duck and fixture by at least 7 mm:
+
+![Tilted to 25 degrees in both axes](docs/tilted_25.png)
+
+## Look at it in 3D
+
+GitHub shows STL files in an interactive 3D viewer: click a file, then drag to rotate.
+
+- [`out/fixture_lower.stl`](out/fixture_lower.stl): base, lower wall and every pad except the head
+- [`out/fixture_head.stl`](out/fixture_head.stl): upper wall with the head pad
+- [`out/foot_plate.stl`](out/foot_plate.stl), [`out/tilt_frame.stl`](out/tilt_frame.stl), [`out/pedestal_left.stl`](out/pedestal_left.stl): the tilting parts
+- [`out/stand.step`](out/stand.step): the whole table as STEP, for FreeCAD, Fusion or Onshape
+
+The duck in the pictures is the CAD assembly by 机械行者Robo (see [How the duck was modelled](#how-the-duck-was-modelled)). It is not in this repo, so the STLs show the stand and fixture only.
+
+## What we want feedback on
+
+1. **The HOME pose.** The fixture holds the training model's STAND keyframe:
+   - hip pitch ±26.2°, hip roll ±5°, knee ±0.3°, ankle ±26.0°;
+   - neck pitch 20°, head pitch 20°.
+
+   Is this the pose we calibrate at?
+2. **Where the IMU board sits.** Per the CAD, it is upright at the back of the trunk, with the chip facing forward and the connector edge pointing up. Does that match your duck? Photos welcome.
+3. **The trunk contacts.** The pads and seats press on the trunk shell beside the battery, never on the battery, because it is removable. Is the shell stiff enough there?
+4. **The soles.** The nests follow the CAD soles, whose rims are rounded with a radius of about 8 mm. In the CAD the right sole sits 0.45 mm higher than the left. Do your printed soles match?
+5. **Gaps and tolerances.** 0.2 mm on the firm contacts and 0.5 mm on the check pads. Is that right for our printers?
+6. **The head pad.** Is it useful, or is it one constraint too many?
+7. **Anything you would print differently:** orientation, infill, material, splitting.
+
+## How to give feedback
+
+- **Comments:** open an issue in this repo titled `[IMU stand] ...`. Point to a part and a place, for example "fixture_lower, the left knee pad". A screenshot from the GitHub STL viewer helps.
+- **Changes:** everything is generated from two scripts, so a change is a parameter edit, not hand-editing an STL.
+  - `stand.py` is the table: axis height, detent angles, hole clearance (`CL`), column position.
+  - `fixture.py` is the fixture:
+    - the gaps: `GAP_FIRM`, `GAP_CHECK`, `FOOT_FIT`;
+    - where each pad sits and which part it faces (`PADS`);
+    - the seats, the wall, and the split between the two printed pieces.
+
+  Regenerate the files (see below) and open a pull request. Include the new `duck/fixture_check.json` and say what changed in it. A change should keep every gap at its design value and leave the loading path and the 49 tilt positions clear.
+- **After a test print:** report what touched, what rocked, and what was loose, with photos.
+
+## Plan to print
+
+1. **Test pieces first:** one sole nest and one trunk pad, cut out of `fixture_lower` in your slicer. Check them against a real duck.
+2. **Then the full fixture,** and then the table (print list below).
+3. **Then levelling and the first IMU calibration** on a real duck.
+
+## Files
+
 - `stand.py`: the tilt table (CadQuery, parametric). It writes `out/*.stl`, `out/stand.step` and `out/stand.glb`.
 - `fixture.py`: the HOME fixture. It writes `out/fixture_lower.stl` and `out/fixture_head.stl`, plus the check report `duck/fixture_check.json`.
 - `duck/pose_duck.py`: poses the real duck CAD at HOME, for the fixture and for the clearance checks.
+- `docs/`: the pictures in this README.
 
-Overall size is about 340 × 250 × 456 mm. Both tilt axes are 100 mm above the base, and every detent hangs below its axis. Every part fits a 200 × 200 mm bed.
+Overall size is about 340 × 250 × 456 mm. Every part fits a 200 × 200 mm bed.
 
 ## The HOME fixture
 
