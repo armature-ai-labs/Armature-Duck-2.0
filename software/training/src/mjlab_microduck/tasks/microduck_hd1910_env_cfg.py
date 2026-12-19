@@ -11,6 +11,7 @@ from pathlib import Path
 from mjlab.envs import ManagerBasedRlEnvCfg
 
 from mjlab_microduck.actuator.feetech_bam import FeetechBamActuatorCfg
+from mjlab_microduck.robot.microduck_constants import ZERO_HOME_FRAME
 from .microduck_velocity_env_cfg import MicroduckRlCfg, make_microduck_velocity_env_cfg
 
 
@@ -20,7 +21,12 @@ HD1910_M6_JSON = Path(__file__).resolve().parents[1] / "robot" / "hd1910" / "191
 def make_microduck_hd1910_velocity_env_cfg(
     play: bool = False,
     rough: bool = False,
+    home: str = "stand",
 ) -> ManagerBasedRlEnvCfg:
+    """home="stand" keeps the official STAND2 pose; home="zero" trains around
+    the all-zero (Studio Zero Pose) default joint position."""
+    if home not in ("stand", "zero"):
+        raise ValueError(f"home must be 'stand' or 'zero', got {home!r}")
     cfg = make_microduck_velocity_env_cfg(play=play, rough=rough)
     # The base factory uses a module-level EntityCfg shared by other tasks.
     # Copy before replacing actuators, including nested home-pose dictionaries.
@@ -38,6 +44,8 @@ def make_microduck_hd1910_velocity_env_cfg(
             delay_max_lag=6,
         ),
     )
+    if home == "zero":
+        robot.init_state = deepcopy(ZERO_HOME_FRAME)
     cfg.scene.entities["robot"] = robot
     return cfg
 
@@ -46,5 +54,13 @@ MicroduckHD1910RlCfg = replace(
     deepcopy(MicroduckRlCfg),
     experiment_name="microduck_hd1910_velocity",
     run_name="hd1910_m6_luwu",
+    logger="tensorboard",
+)
+
+
+MicroduckHD1910ZeroPoseRlCfg = replace(
+    deepcopy(MicroduckRlCfg),
+    experiment_name="microduck_hd1910_velocity_zeropose",
+    run_name="hd1910_m6_luwu_zeropose",
     logger="tensorboard",
 )
