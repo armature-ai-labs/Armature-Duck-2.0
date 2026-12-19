@@ -1,0 +1,353 @@
+{
+ "base_left": {
+  "bed_xy_mm": [
+   200.0,
+   125.0
+  ],
+  "height_mm": 8.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 24839,
+  "overhang_mm2_bridged": 32,
+  "widest_bridge_mm": 6.4,
+  "needs_support": []
+ },
+ "base_right": {
+  "bed_xy_mm": [
+   200.0,
+   125.0
+  ],
+  "height_mm": 8.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 24839,
+  "overhang_mm2_bridged": 32,
+  "widest_bridge_mm": 6.4,
+  "needs_support": []
+ },
+ "base_tail": {
+  "bed_xy_mm": [
+   135.0,
+   100.0
+  ],
+  "height_mm": 38.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 13371,
+  "overhang_mm2_bridged": 117,
+  "widest_bridge_mm": 6.4,
+  "needs_support": []
+ },
+ "boom": {
+  "bed_xy_mm": [
+   175.0,
+   36.0
+  ],
+  "height_mm": 36.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 4017,
+  "overhang_mm2_bridged": 39,
+  "widest_bridge_mm": 3.1,
+  "needs_support": []
+ },
+ "column_1": {
+  "bed_xy_mm": [
+   24.0,
+   168.0
+  ],
+  "height_mm": 24.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 3585,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "column_2": {
+  "bed_xy_mm": [
+   24.0,
+   168.0
+  ],
+  "height_mm": 24.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 3585,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "column_3": {
+  "bed_xy_mm": [
+   24.0,
+   140.0
+  ],
+  "height_mm": 24.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 3330,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "column_pin": {
+  "bed_xy_mm": [
+   34.0,
+   4.1
+  ],
+  "height_mm": 3.5,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 99,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "detent_pin": {
+  "bed_xy_mm": [
+   45.0,
+   22.0
+  ],
+  "height_mm": 4.8,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 320,
+  "overhang_mm2_bridged": 1,
+  "widest_bridge_mm": 0.4,
+  "needs_support": []
+ },
+ "fixture_head": {
+  "bed_xy_mm": [
+   104.0,
+   60.0
+  ],
+  "height_mm": 24.4,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 6111,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "fixture_lower": {
+  "bed_xy_mm": [
+   193.0,
+   148.0
+  ],
+  "height_mm": 101.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 23341,
+  "overhang_mm2_bridged": 137,
+  "widest_bridge_mm": 4.4,
+  "needs_support": []
+ },
+ "foot": {
+  "bed_xy_mm": [
+   24.0,
+   24.0
+  ],
+  "height_mm": 13.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 423,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "foot_plate": {
+  "bed_xy_mm": [
+   130.0,
+   164.0
+  ],
+  "height_mm": 78.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 21037,
+  "overhang_mm2_bridged": 186,
+  "widest_bridge_mm": 2.3,
+  "needs_support": []
+ },
+ "pedestal_left": {
+  "bed_xy_mm": [
+   120.0,
+   112.0
+  ],
+  "height_mm": 28.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 9800,
+  "overhang_mm2_bridged": 98,
+  "widest_bridge_mm": 4.5,
+  "needs_support": []
+ },
+ "pedestal_right": {
+  "bed_xy_mm": [
+   120.0,
+   112.0
+  ],
+  "height_mm": 28.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 9800,
+  "overhang_mm2_bridged": 98,
+  "widest_bridge_mm": 4.5,
+  "needs_support": []
+ },
+ "peg_6x11": {
+  "bed_xy_mm": [
+   5.8,
+   5.8
+  ],
+  "height_mm": 11.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 17,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "peg_6x13": {
+  "bed_xy_mm": [
+   5.8,
+   5.8
+  ],
+  "height_mm": 13.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 17,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "peg_6x8": {
+  "bed_xy_mm": [
+   5.8,
+   5.8
+  ],
+  "height_mm": 8.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 17,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "pin_clip": {
+  "bed_xy_mm": [
+   13.4,
+   14.0
+  ],
+  "height_mm": 1.2,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 97,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "pivot_pin": {
+  "bed_xy_mm": [
+   14.0,
+   14.0
+  ],
+  "height_mm": 23.5,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 154,
+  "overhang_mm2_bridged": 16,
+  "widest_bridge_mm": 1.4,
+  "needs_support": []
+ },
+ "shim_0.4": {
+  "bed_xy_mm": [
+   24.0,
+   23.9
+  ],
+  "height_mm": 0.4,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 418,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "shim_0.8": {
+  "bed_xy_mm": [
+   24.0,
+   24.0
+  ],
+  "height_mm": 0.8,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 416,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "shim_1.6": {
+  "bed_xy_mm": [
+   24.0,
+   23.9
+  ],
+  "height_mm": 1.6,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 413,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "shim_3.2": {
+  "bed_xy_mm": [
+   24.0,
+   24.0
+  ],
+  "height_mm": 3.2,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 411,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "splice_seam": {
+  "bed_xy_mm": [
+   169.6,
+   29.6
+  ],
+  "height_mm": 4.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 4827,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "splice_tail": {
+  "bed_xy_mm": [
+   29.6,
+   99.6
+  ],
+  "height_mm": 4.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 2820,
+  "overhang_mm2_bridged": 0,
+  "widest_bridge_mm": 0.0,
+  "needs_support": []
+ },
+ "tilt_frame": {
+  "bed_xy_mm": [
+   148.0,
+   186.0
+  ],
+  "height_mm": 70.0,
+  "fits_200_bed": true,
+  "on_bed": true,
+  "bed_contact_mm2": 5088,
+  "overhang_mm2_bridged": 31,
+  "widest_bridge_mm": 0.6,
+  "needs_support": []
+ }
+}
