@@ -1,6 +1,6 @@
 # microDuck IMU calibration stand and HOME fixture
 
-**Status:** CAD ready for review, then a test print. Comments and changes are welcome; see [How to give feedback](#how-to-give-feedback).
+**Status:** CAD ready for review and print-ready: STEP and STL files for every part, already turned to their print orientation, none needing supports (see [Printing](#printing)). Comments and changes are welcome; see [How to give feedback](#how-to-give-feedback).
 
 ![The stand with the microDuck strapped into the HOME fixture](docs/overview.png)
 
@@ -38,6 +38,7 @@ GitHub shows STL files in an interactive 3D viewer: click a file, then drag to r
 - [`out/fixture_head.stl`](out/fixture_head.stl): upper wall with the head pad
 - [`out/foot_plate.stl`](out/foot_plate.stl), [`out/tilt_frame.stl`](out/tilt_frame.stl), [`out/pedestal_left.stl`](out/pedestal_left.stl): the tilting parts
 - [`out/stand.step`](out/stand.step): the whole table as STEP, for FreeCAD, Fusion or Onshape
+- [`print/step/`](print/step) and [`print/stl/`](print/stl): every part on its own, lying the way it prints
 
 The duck in the pictures is the CAD assembly by 机械行者Robo (see [How the duck was modelled](#how-the-duck-was-modelled)). It is not in this repo, so the STLs show the stand and fixture only.
 
@@ -53,19 +54,21 @@ The duck in the pictures is the CAD assembly by 机械行者Robo (see [How the d
 4. **The soles.** The nests follow the CAD soles, whose rims are rounded with a radius of about 8 mm. In the CAD the right sole sits 0.45 mm higher than the left. Do your printed soles match?
 5. **Gaps and tolerances.** 0.2 mm on the firm contacts and 0.5 mm on the check pads. Is that right for our printers?
 6. **The head pad.** Is it useful, or is it one constraint too many?
-7. **Anything you would print differently:** orientation, infill, material, splitting.
+7. **Anything you would print differently:** orientation, infill, material, splitting. The current choices and the
+   reasons for them are under [Printing](#printing).
 
 ## How to give feedback
 
 - **Comments:** open an issue in this repo titled `[IMU stand] ...`. Point to a part and a place, for example "fixture_lower, the left knee pad". A screenshot from the GitHub STL viewer helps.
 - **Changes:** everything is generated from two scripts, so a change is a parameter edit, not hand-editing an STL.
-  - `stand.py` is the table: axis height, detent angles, hole clearance (`CL`), column position.
+  - `stand.py` is the table: axis height, detent angles, hole clearance (`CL`), column position, and each part's print
+    orientation (`PRINTS`).
   - `fixture.py` is the fixture:
     - the gaps: `GAP_FIRM`, `GAP_CHECK`, `FOOT_FIT`;
     - where each pad sits and which part it faces (`PADS`);
     - the seats, the wall, and the split between the two printed pieces.
 
-  Regenerate the files (see below) and open a pull request. Include the new `duck/fixture_check.json` and say what changed in it. A change should keep every gap at its design value and leave the loading path and the 49 tilt positions clear.
+  Regenerate the files (see below), run `python3 print_check.py`, and open a pull request. Include the new `duck/fixture_check.json` and say what changed in it. A change should keep every gap at its design value and leave the loading path and the 49 tilt positions clear.
 - **After a test print:** report what touched, what rocked, and what was loose, with photos.
 
 ## Plan to print
@@ -76,12 +79,17 @@ The duck in the pictures is the CAD assembly by 机械行者Robo (see [How the d
 
 ## Files
 
-- `stand.py`: the tilt table (CadQuery, parametric). It writes `out/*.stl`, `out/stand.step` and `out/stand.glb`.
-- `fixture.py`: the HOME fixture. It writes `out/fixture_lower.stl` and `out/fixture_head.stl`, plus the check report `duck/fixture_check.json`.
+- `stand.py`: the tilt table (CadQuery, parametric). It writes `out/*.stl` (in place on the stand), `out/stand.step` and
+  `out/stand.glb`, and the print files below.
+- `fixture.py`: the HOME fixture. It writes `out/fixture_lower.stl` and `out/fixture_head.stl`, the print files, and the
+  check report `duck/fixture_check.json`. `fixture_brep.py` turns its pads and nests into exact solids for STEP.
+- `print/step/*.step` and `print/stl/*.stl`: one file per part, turned to its print orientation and set on the bed
+  (lowest point at z = 0, centred). Load these in the slicer as they are.
+- `print_check.py`: checks every print file (bed fit, nothing needing support) and writes `print/print_check.json`.
 - `duck/pose_duck.py`: poses the real duck CAD at HOME, for the fixture and for the clearance checks.
 - `docs/`: the pictures in this README.
 
-Overall size is about 340 × 250 × 456 mm. Every part fits a 200 × 200 mm bed.
+Overall size is about 335 × 250 × 460 mm on its feet. Every part fits a 200 × 200 mm bed.
 
 ## The HOME fixture
 
@@ -111,9 +119,9 @@ A translation-only fit had left some links 1 to 3° off, which is too much for 0
 | | Design | Measured |
 |---|---|---|
 | Trunk back pads, trunk seats | 0.2 mm | 0.23 to 0.25 mm |
-| Check pads (heels, shins, knees, thighs, head) | 0.5 mm | 0.41 to 0.55 mm closest; the gap opens to about 1.2 mm across each pad's face |
+| Check pads (heels, shins, knees, thighs, head) | 0.5 mm | 0.40 to 0.55 mm closest; the gap opens to about 1.2 mm across each pad's face |
 | Sole nests | Resting | Both soles rest on their nests and lift clear by 0.02 mm |
-| Loading path (5 mm up, slide back 40 mm, lower) | No contact | Touches nothing; closest 0.18 mm |
+| Loading path (5 mm up, slide back 40 mm, lower) | No contact | Touches nothing; closest 0.23 mm |
 | Tilt table, all 49 detent combinations | | Duck and fixture clear the stand by at least 7.0 mm |
 
 **A note on the soles.** In the posed CAD, the right sole sits 0.45 mm higher than the left, and the left sole is tilted about 0.5°. The MJCF has both soles flat. The nests follow the CAD, foot by foot. If a printed duck rocks in its nests, this is the first thing to look at.
@@ -125,41 +133,90 @@ python3 duck/pose_duck.py /tmp/microduck-replica-cad --no-check
 python3 stand.py
 python3 fixture.py
 ```
-`fixture.py` needs `cadquery`, `trimesh`, `manifold3d`, `opencv-python`, `python-fcl` and `scipy`. It takes about 6 minutes and peaks at about 3.5 GB of memory.
+`fixture.py` needs `cadquery`, `trimesh`, `manifold3d`, `opencv-python`, `python-fcl` and `scipy`. It takes about 15 minutes on two cores (the exact solids take most of it) and peaks at about 3.5 GB of memory.
 
 ### Where the IMU board sits (per the CAD)
 
 The board stands upright at the back of the trunk, 82 to 112 mm above the soles, behind the battery. The chip side faces forward and the connector edge points up. In Studio's IMU Setup, Step 1, pick: chip side faces **Forward**, connector edge points **Up**. Confirm this on each real duck with the photo check and the tip check. No pad touches the board.
 
-## Print list (PLA or PETG, 0.2 mm layers)
+## Printing
 
-| Part | Qty | Orientation / settings |
-|---|---|---|
-| `fixture_lower` | 1 | Lying on the wall's back face, pads up; no supports. 4 walls, 25% infill. About 148 × 193 mm on the bed, 101 mm tall |
-| `fixture_head` | 1 | Lying on its back face, head pad up |
-| `base_left`, `base_right` | 1 each | Flat, top face up, 4 walls, 25% infill |
-| `base_tail` | 1 | Flat |
-| `pedestal_left`, `pedestal_right` | 1 each | On the side so the triangle stands up, no supports, 4 walls, 30% infill |
-| `tilt_frame` | 1 | Upside down (ring top on the bed, tabs up), 4 walls, 30% infill |
-| `foot_plate` | 1 | Upside down (top face on the bed, tabs up), 4 walls, 30% infill |
-| `column_1`, `column_2`, `column_3` | 1 each | Lying down, 4 walls, 25% infill |
-| `boom` | 1 | As modelled |
-| `pivot_pin` | 4 | Head down, 100% infill |
-| `pin_clip` | 4 | Flat; PETG preferred so it springs |
-| `detent_pin` | 2 | Ring flat |
-| `peg_6x11` | 16 | Upright, 100% infill; press fit, add a drop of glue if loose |
-| `peg_6x13` | 4 | Upright, 100% infill (joins the head piece to the lower wall) |
-| `column_pin` | 4 | Upright, 100% infill |
-| `shim_0.4`, `shim_0.8`, `shim_1.6`, `shim_3.2` | 4 each | Flat; they stack under the three feet |
+PLA or PETG, 0.2 mm layers, **no supports anywhere**. Load the files from `print/` as they are: each one is already
+lying the way it should print. STEP files are exact solids (Bambu Studio, OrcaSlicer, PrusaSlicer and every CAD tool
+open them); the STL files are the same parts. For the two fixture pieces use the STL in the slicer: their pads are
+fine B-spline surfaces, and a slicer that meshes STEP itself can make those very heavy.
+
+![Each part as it lies on the bed](docs/print_layout.png)
+
+| Part | Qty | How it lies on the bed | Settings |
+|---|---|---|---|
+| `fixture_lower` | 1 | On the wall's back face, pads and nests up. 193 × 148 mm, 101 mm tall | 4 walls, 25% infill |
+| `fixture_head` | 1 | On its back face, head pad up | 4 walls, 25% infill |
+| `base_left`, `base_right` | 1 each | Top face up | 4 walls, 25% infill |
+| `base_tail` | 1 | Top face up, column socket up | 4 walls, 25% infill |
+| `splice_seam`, `splice_tail` | 1 each | Flat, chamfer up | 4 walls, 40% infill |
+| `pedestal_left`, `pedestal_right` | 1 each | Lying flat on the inner face, flange and gussets up | 4 walls, 30% infill |
+| `tilt_frame` | 1 | Upside down: ring top on the bed, tabs up | 4 walls, 30% infill |
+| `foot_plate` | 1 | Upside down: top face on the bed, tabs up | 4 walls, 30% infill |
+| `column_1`, `column_2`, `column_3` | 1 each | Lying on a side face, pin holes vertical | 4 walls, 25% infill |
+| `boom` | 1 | Upside down: arm top on the bed, socket open at the top | 4 walls, 30% infill |
+| `pivot_pin` | 4 | Head down | 100% infill |
+| `pin_clip` | 4 | Flat | 100% infill; PETG if you have it, so it springs |
+| `detent_pin` | 2 | Flat, on the ring and the shaft's flat | 100% infill |
+| `peg_6x8` | 10 | Upright (base splices) | 100% infill |
+| `peg_6x11` | 9 | Upright (pedestals 6, fixture 3) | 100% infill |
+| `peg_6x13` | 4 | Upright (fixture head piece) | 100% infill |
+| `column_pin` | 4 | Lying on its flat | 100% infill |
+| `foot` | 4 | Disc down, pin up | 100% infill |
+| `shim_0.4`, `shim_0.8`, `shim_1.6`, `shim_3.2` | 4 each | Flat | 100% infill |
+
+Pegs press-fit; add a drop of glue if one is loose. A brim helps the upright pegs and the feet stay put.
 
 Bought part: one hook-and-loop strap, 20 to 25 mm wide. An elastic cord for the optional tether is about 3 mm thick and 40 cm long.
 
 Print the fixture at the same dimensional accuracy as the duck's own parts. If your printer runs tight, print one sole nest region and one trunk pad as a test first. Holes in the stand are modelled with 0.4 mm clearance (`CL` in `stand.py`).
 
+### What was changed so nothing needs supports
+
+`print_check.py` looks at every print file for faces that hang more than 45° past vertical. The first version of the
+stand had four parts that needed supports, and two whose small parts did not work. Changes:
+
+- **Base feet are separate parts.** The feet were moulded under the base plates, so the whole plate stood 6 mm off the
+  bed on four discs. Now each plate prints flat, and a printed `foot` pins into a socket underneath.
+- **Base joints are splice plates.** The halves and tail used lap joints. A lap joint always leaves one piece with a
+  ledge hanging over the bed, and with three pieces there was no way to flip them all clear. Now the pieces butt
+  together and two flat plates (`splice_seam`, `splice_tail`) drop into pockets on the top face, flush, with
+  `peg_6x8` pegs through them.
+- **Column tenons are diamonds.** A square tenon on a column lying on its side is a cantilever. Turned 45° it has
+  45° faces underneath, and so does the mortise roof.
+- **The boom prints upside down.** Upright, its arm hung 20 mm over the bed for 140 mm.
+- **Teardrop holes.** The tilt frame and foot plate print upside down, so their pivot and detent holes are horizontal.
+  They now have a 45° point (up as printed, down on the stand), so they print round without sagging. A pin rests in
+  the point's V and stays centred.
+- **Pedestals lie flat.** Their pivot and detent holes are then vertical and come out round, which is what sets the
+  pitch angles.
+- **Pins print the strong way.** `column_pin` lies on a 0.6 mm flat instead of standing up (an upright 4 mm pin
+  breaks along its layers), and `detent_pin`'s shaft has a flat so it no longer hangs under its ring.
+- **The beak arrow** on the foot plate is a chevron of narrow grooves. That face prints on the bed, and a filled
+  arrow there was a 20 mm bridge.
+- **Shims are washers.** They had a pin on top and a socket underneath, but the pin was longer than the socket, so a
+  stack did not seat, and on the 1.6 mm shim the socket went right through and left the pin floating. They are now
+  plain washers that slide onto the foot's pin, between the foot and the base. Notches on the rim mark the thickness
+  (1 notch = 0.4, 2 = 0.8, 3 = 1.6, 4 = 3.2 mm).
+
+`python3 print_check.py` result: every part fits a 200 × 200 bed, sits flat on it, and needs no supports. The
+widest unsupported span left is 6.4 mm (the top of the foot sockets under the base, a short bridge).
+
+**The fixture STEP files.** The fixture's pads and nests come from a 0.1 mm raster of the duck. In STEP, each pad top
+and each nest floor is one bilinear B-spline face on a 0.5 mm grid, lowered until it is below the raster everywhere.
+So the pads are never closer to the duck than the raster says, and the checks below are measured on these solids.
+
 ## Assembly
 
-1. **Base.** Join `base_left` and `base_right` with 3 pegs along the seam. Join `base_tail` to the rear edge with 2 pegs.
-2. **Pedestals.** Peg each pedestal onto its half with 3 pegs, flange outward, and the engraved "dn" side toward the front of the stand.
+1. **Base.** Lay `base_left`, `base_right` and `base_tail` top up and push them together. Drop `splice_seam` into the
+   pocket along the seam and `splice_tail` into the pocket across the rear edge, chamfer up, and press a `peg_6x8`
+   through each splice hole (6 + 4). Turn the base over and press a `foot` into each of the 4 sockets underneath.
+2. **Pedestals.** Peg each pedestal onto its half with 3 × `peg_6x11`, flange outward, and the engraved "dn" side toward the front of the stand.
 3. **Gimbal.**
    - Put `foot_plate` inside `tilt_frame`. Fit two pivot pins through the front and back walls into the plate tabs (the roll axis), then add the clips.
    - Lower the frame between the pedestals. Fit two pivot pins through the pedestals into the frame's side tabs (the pitch axis), then add the clips.
@@ -170,7 +227,9 @@ Print the fixture at the same dimensional accuracy as the duck's own parts. If y
 
 1. Lock both axes at 0.
 2. Put a phone level app on the fixture base, first along the beak arrow, then across it.
-3. Add shims under the low feet until both directions read within 0.2°. A 0.4 mm shim tilts the base by about 0.1°.
+3. At a low corner, lift the base off that foot, slide shims onto the foot's pin, and push the base back down. Stop
+   when both directions read within 0.2°. A 0.4 mm shim tilts the base by about 0.1°. Up to 6 mm of shims fit on a
+   foot; the pin still reaches 1 mm into the base.
 
 ## Loading the duck and checking HOME
 

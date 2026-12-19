@@ -19,10 +19,11 @@ surface is rasterised at 0.1 mm, swept over the 3 mm lowering, offset by the gap
 Frame: x = beak, y = duck's left, z up; z = 0 is the pocket floor (= the soles). In the stand the floor is at
 stand.FLOOR_Z. Units mm.
 
-Prints (both lying on the wall's back face, pads up, no supports):
+Prints (both lying on the wall's back face, pads up, no supports; print/step and print/stl hold them that way):
   fixture_lower   base + lower wall + all pads except the head   (about 150 x 101 x 195 mm)
-  fixture_head    upper wall with the head pad, lapped onto the lower wall with two 6 x 13 pegs
-Run: python3 duck/pose_duck.py <cad repo> --no-check ; python3 fixture.py
+  fixture_head    upper wall with the head pad, lapped onto the lower wall with four 6 x 13 pegs
+The pads and nests are rasterised here; fixture_brep.py turns them into exact solids for STEP (and matching meshes for
+STL and the checks below). Run: python3 duck/pose_duck.py <cad repo> --no-check ; python3 stand.py ; python3 fixture.py
 """
 import json
 import os
@@ -71,6 +72,7 @@ PADS = [
 SEAT_Y = (23.0, 31.0)   # Trunk seats under the shell, beside the battery (|y|)
 SEAT_FRONT = -33.5      # Stop short of the power bracket (x -31.5)
 SEAT_T = 8.0
+RAW = {}                # Raster data behind the pads and nests, kept for the B-rep build (fixture_brep.py)
 
 
 # ---------------- Duck ----------------
@@ -251,6 +253,7 @@ def build():
         cap = np.percentile(F[m], 98)              # Filled holes in the mask must not reach past the part
         m = clean_mask(m)
         F = np.minimum(F, cap)
+        RAW.setdefault("pads", {})[name] = (F.copy(), m.copy(), y0 + i0 * STEP, z0 + j0 * STEP, STEP)
         top = corner_min(F, m)
         top = np.where(np.isfinite(top), top, xw_f)
         pads[name] = grid_solid(m, top, np.full_like(top, xw_f - 1.0), y0 + i0 * STEP, z0 + j0 * STEP, STEP, (1, 2, 0))
@@ -284,6 +287,8 @@ def build():
         seat = trimesh.creation.box(extents=(SEAT_FRONT - xw_f + 1, SEAT_Y[1] - SEAT_Y[0], SEAT_T))
         seat.apply_translation(((SEAT_FRONT + xw_f - 1) / 2, sy * sum(SEAT_Y) / 2, seat_top - SEAT_T / 2))
         pads["seat_left" if sy > 0 else "seat_right"] = seat
+        RAW.setdefault("seats", []).append((((SEAT_FRONT + xw_f - 1) / 2, sy * sum(SEAT_Y) / 2, seat_top - SEAT_T / 2),
+                                            (SEAT_FRONT - xw_f + 1, SEAT_Y[1] - SEAT_Y[0], SEAT_T)))
         slot = cq.Workplane("XY").box(WALL_T + 2, 4, 28, centered=False).translate((xw_b - 1, sy * 38 - 2, 125))
         body = body.cut(slot)
     for x, y in S.FIX_PEGS:                                      # Pegs into the foot plate
@@ -327,6 +332,8 @@ def build():
     flat = mk & np.isfinite(zb) & (zb - zn < 0.01)
     meta_nest = {"nest_depth_mm": POCKET, "rim_fit_mm": FOOT_FIT, "sole_area_resting_cm2": round(float(flat.sum() * st * st / 100), 1)}
     lower = trimesh.boolean.difference([lower, cut], engine="manifold")
+    RAW.update(wall_front=float(xw_f), wall_back=float(xw_b), body=body, head=head, seat_top=float(seat_top),
+               nest=(zn.copy(), mk.copy(), float(xa), float(ya), st))
 
     lower, upper = simplify(lower), simplify(upper)   # Within 0.01 mm of the exact solid; keeps the STL small
     meta = {**meta_nest, "wall_front_x": float(xw_f), "wall_back_x": float(xw_b), "base_front_x": float(x_front),
@@ -430,20 +437,32 @@ def tilt_check(lower, upper):
             "duck_and_head_piece_to_plate_mm": round(float(d_plate), 1)}
 
 
+FIX_PRINT = (("y", -90),)   # Back face of the wall on the bed, pads up
+
+
 if __name__ == "__main__":
-    lower, upper, pads, pockets, meta = build()
+    import fixture_brep
+    _, _, mesh_pads, pockets, meta = build()                  # Raster meshes (the reference the pads come from)
+    (lower_b, upper_b), (lower, upper), pads = fixture_brep.build(RAW, RAW["seats"], POCKET)
+    pads.update(seat_left=mesh_pads["seat_left"], seat_right=mesh_pads["seat_right"])
     os.makedirs(S.OUT, exist_ok=True)
     lower.export(os.path.join(S.OUT, "fixture_lower.stl"))
     upper.export(os.path.join(S.OUT, "fixture_head.stl"))
+    rot = trimesh.transformations.rotation_matrix(-np.pi / 2, [0, 1, 0])
+    for nm, solid, m in (("fixture_lower", lower_b, lower), ("fixture_head", upper_b, upper)):
+        bb = S.export_print(nm, solid, FIX_PRINT)                     # STEP from the solid ...
+        pm = m.copy()                                               # ... STL from the matching mesh, same placement
+        pm.apply_transform(rot)
+        c = pm.bounds
+        pm.apply_translation((-(c[0][0] + c[1][0]) / 2, -(c[0][1] + c[1][1]) / 2, -c[0][2]))
+        pm.export(os.path.join(S.PRINT_DIR, "stl", f"{nm}.stl"))
+        e = m.extents
+        print(f"{nm:14s} watertight={m.is_watertight} {e[0]:.1f} x {e[1]:.1f} x {e[2]:.1f} mm  volume {m.volume / 1000:.0f} cm3"
+              f"  on the bed {bb.xlen:.1f} x {bb.ylen:.1f}, {bb.zlen:.1f} tall")
     with open(os.path.join(HERE, "duck", "fixture_build.json"), "w") as f:
         json.dump(meta, f, indent=1)
-    for nm, m in (("fixture_lower", lower), ("fixture_head", upper)):
-        e = m.extents
-        print(f"{nm:14s} watertight={m.is_watertight} {e[0]:.1f} x {e[1]:.1f} x {e[2]:.1f} mm  volume {m.volume / 1000:.0f} cm3")
     print(json.dumps(meta, indent=1))
     rep = verify(lower, upper, pads, pockets)
-    with open(os.path.join(HERE, "duck", "fixture_check.json"), "w") as f:
-        json.dump(rep, f, indent=1)
     rep["tilt"] = tilt_check(lower, upper)
     with open(os.path.join(HERE, "duck", "fixture_check.json"), "w") as f:
         json.dump(rep, f, indent=1)

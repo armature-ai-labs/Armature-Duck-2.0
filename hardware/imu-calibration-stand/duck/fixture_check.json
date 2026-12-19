@@ -18,29 +18,29 @@
    "pad": "thigh_left",
    "kind": "check",
    "design_gap": 0.5,
-   "closest_to_its_part_mm": 0.49,
-   "closest_to_any_part_mm": 0.49
+   "closest_to_its_part_mm": 0.5,
+   "closest_to_any_part_mm": 0.5
   },
   {
    "pad": "thigh_right",
    "kind": "check",
    "design_gap": 0.5,
-   "closest_to_its_part_mm": 0.47,
-   "closest_to_any_part_mm": 0.47
+   "closest_to_its_part_mm": 0.51,
+   "closest_to_any_part_mm": 0.51
   },
   {
    "pad": "knee_left",
    "kind": "check",
    "design_gap": 0.5,
-   "closest_to_its_part_mm": 0.46,
-   "closest_to_any_part_mm": 0.46
+   "closest_to_its_part_mm": 0.4,
+   "closest_to_any_part_mm": 0.4
   },
   {
    "pad": "knee_right",
    "kind": "check",
    "design_gap": 0.5,
-   "closest_to_its_part_mm": 0.48,
-   "closest_to_any_part_mm": 0.48
+   "closest_to_its_part_mm": 0.44,
+   "closest_to_any_part_mm": 0.44
   },
   {
    "pad": "shin_left",
@@ -53,8 +53,8 @@
    "pad": "shin_right",
    "kind": "check",
    "design_gap": 0.5,
-   "closest_to_its_part_mm": 0.41,
-   "closest_to_any_part_mm": 0.41
+   "closest_to_its_part_mm": 0.46,
+   "closest_to_any_part_mm": 0.46
   },
   {
    "pad": "heel_left",
@@ -74,8 +74,8 @@
    "pad": "head",
    "kind": "check",
    "design_gap": 0.5,
-   "closest_to_its_part_mm": 0.54,
-   "closest_to_any_part_mm": 0.54
+   "closest_to_its_part_mm": 0.55,
+   "closest_to_any_part_mm": 0.55
   },
   {
    "pad": "seat_left",
@@ -107,14 +107,14 @@
  "loading": {
   "steps": 61,
   "steps_touching": 0,
-  "closest_mm": 0.18,
+  "closest_mm": 0.23,
   "at_dx_dz": [
    0.0,
    5.0
   ],
   "note": "slid back 5 mm up, then lowered to 0.25 mm above the floor"
  },
- "head_piece_closest_mm": 0.54,
+ "head_piece_closest_mm": 0.55,
  "tilt": {
   "closest_mm": 7.0,
   "at_pitch_roll_part": [
