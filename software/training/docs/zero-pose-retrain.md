@@ -26,6 +26,8 @@ Smoke test (5 iterations):
 ```sh
 cd software/training
 uv sync --frozen --python 3.12
+# Headless cloud GPU (e.g. Jarvis Labs PyTorch image): needs EGL
+apt-get install -y libegl1 && export MUJOCO_GL=egl
 uv run --frozen train Mjlab-Velocity-Flat-MicroDuck-HD1910-ZeroPose \
   --env.scene.num-envs 64 --agent.max-iterations 5 --agent.logger tensorboard
 ```
@@ -44,10 +46,16 @@ Checkpoints go to `logs/rsl_rl/microduck_hd1910_velocity_zeropose/`.
 Watch it in sim, then export ONNX:
 
 ```sh
-uv run --frozen play Mjlab-Velocity-Flat-MicroDuck-HD1910-ZeroPose
+CKPT=$(ls logs/rsl_rl/microduck_hd1910_velocity_zeropose/*/model_*.pt | sort -V | tail -n 1)
+# Headless: records logs/.../videos/play/rl-video-step-0.mp4, then serves viser on :8080
+uv run --frozen play Mjlab-Velocity-Flat-MicroDuck-HD1910-ZeroPose \
+  --checkpoint-file "$CKPT" --num-envs 1 --video True --video-length 500
 uv run --frozen python scripts/export.py Mjlab-Velocity-Flat-MicroDuck-HD1910-ZeroPose \
-  --onnx-file walk_zeropose.onnx
+  --checkpoint-file "$CKPT" --onnx-file walk_zeropose.onnx --num-envs 1
 ```
+
+First run (2026-12-19, L4, 4096 envs, 9600 iterations, ~6 h): final mean
+reward 136.4, fell_over 0.04; 10 s sim video stays upright and steps.
 
 ## Firmware and Studio changes needed before deploying
 
