@@ -57,18 +57,32 @@ uv run --frozen python scripts/export.py Mjlab-Velocity-Flat-MicroDuck-HD1910-Ze
 First run (2026-12-19, L4, 4096 envs, 9600 iterations, ~6 h): final mean
 reward 136.4, fell_over 0.04; 10 s sim video stays upright and steps.
 
-## Firmware and Studio changes needed before deploying
+## Deploying (no firmware rebuild)
 
-These live outside this training package:
+robotd (fanhao375/microduck `public/runtime-0232-control69`, `duck-control/src/deployment.rs`)
+does not use the compiled-in `DEFAULT_POSITION` on Feetech ducks: the deployment HOME is the
+per-joint `home_rad` in the **walk model's `deployment-contract.json`**, and each other slot
+(sit/stand, kicks, ground pick) runs about its own contract's home. So the zero pose ships
+with the model:
 
-1. **robotd** (`fanhao375/microduck`, `feetech` branch): `deployment.rs`
-   `DEFAULT_POSITION` must be all zeros to match this policy. Rebuild and
-   install robotd on the duck.
-2. **Studio** (`software/studio/studio/commit.py` `HOME_RAD` and
-   `servo_ops.py` `OFFICIAL["stand"]`): set these to zeros too, so the Studio's
-   "Standing steady" check (HOME error ≤ 5°) and Stand button agree with the
-   new pose.
-3. Upload the exported ONNX as the Walk model in Studio → Models, then redo the
-   IMU standing check before Start Walking.
+```sh
+uv run --frozen python scripts/package_hd1910_walk.py \
+  Mjlab-Velocity-Flat-MicroDuck-HD1910-ZeroPose walk_zeropose.onnx \
+  --out walk_zeropose_bundle.zip --name "Walk (Zero Pose)"
+```
 
-Do not install the zero-pose ONNX on an unchanged robotd.
+The bundle (policy.onnx + manifest.json + hd1910-v1 deployment-contract.json) passes Studio's
+`model_package.extract_package` and robotd's own `Contract::parse` (checked on 2026-12-19:
+slot walk, home all zeros, kp_fw 5).
+
+1. Studio -> Models -> upload `walk_zeropose_bundle.zip` into the **Walk** slot. robotd
+   refuses to swap HOME on a live reload, so restart robotd (or reboot the duck) after.
+2. Stand Up: the duck now goes to the all-zero pose and the "within 5 deg of HOME" gate
+   compares against zeros.
+3. The policy was trained **unfiltered**; robotd applies `[policy] head_lowpass` /
+   `legs_lowpass` (default 0.5 / 0.7) to hd1910-v1 walk contracts. If the walk is laggy or
+   oscillates, set both to 1.0 in `/etc/robot/robotd.toml` and restart robotd.
+4. Contract-less skills (Studio actions page uploads) are refused while HOME differs from the
+   built-in STAND2; contracted skills keep working about their own home.
+
+To go back, upload the previous walk bundle into the Walk slot and restart robotd.
