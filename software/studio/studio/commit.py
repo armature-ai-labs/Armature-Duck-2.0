@@ -151,10 +151,11 @@ def build_calibration(current, joints, imu, joint_mode="recorded"):
         if not _is_int(jid):
             raise CalibError(f"{name} id is not an integer")
         row = dict(src)
-        if joint_mode == "recorded":
-            row["direction"] = dirs[jid]
-            if jid in centered_ids:
-                row["zero_raw"] = 2048
+        # Every mode writes the given direction: Studio passes a new sign only for servos set on the Servo page,
+        # and the file's own sign for the rest. "keep" keeps the zero positions, not a reversed servo.
+        row["direction"] = dirs[jid]
+        if joint_mode == "recorded" and jid in centered_ids:
+            row["zero_raw"] = 2048
         if joint_mode != "imu_only":
             if row.get("min_rad") is None and row.get("max_rad") is None and row.get("calibrated") is False:
                 lo, hi = LIMITS_DEG[name]
@@ -196,7 +197,8 @@ def build_calibration(current, joints, imu, joint_mode="recorded"):
                                        "verified": bool(mount.get("verified", False))}
 
     if joint_mode == "imu_only":
-        out = {**current, "imu_mounts": dict(current.get("imu_mounts") or {})}
+        out = {**current, "imu_mounts": dict(current.get("imu_mounts") or {}),
+               "joints": [dict(row, direction=dirs[row["id"]]) for row in rows]}
     if not isinstance(imu, dict):
         raise CalibError("imu must be an object")
     source = imu.get("source")
@@ -634,8 +636,9 @@ class CommitService:
         if fresh:
             why.append("Servo zero positions are newer than the last write")
         rows = {j.get("id"): j for j in (cal or {}).get("joints") or [] if isinstance(j, dict)}
-        if not mark and rows and any(jid in rows and rows[jid].get("direction") != d for jid, d in self.directions.items()):
-            why.append("Servo page directions differ from robotd calibration file")
+        # Warn even when step 1 is marked done or skipped: until it is written, robotd stands and walks on the old sign.
+        if rows and any(jid in rows and rows[jid].get("direction") != d for jid, d in self.directions.items()):
+            why.append("Servo page directions are not written to robotd yet: standing and walking still use the old direction")
         return why
 
     def _user_mark(self, step):
@@ -776,7 +779,7 @@ class CommitService:
             servo_ok, servo_text = True, "Writing imported IMU orientation only; preserving all servo calibrations"
         elif servo_mark in ("done", "skip"):
             servo_text = (("Step 1 marked done" if servo_mark == "done" else "Step 1 skipped")
-                          + ": keeping existing servo zero offsets and directions in robotd")
+                          + ": keeping existing servo zero offsets in robotd (directions follow the Servo page)")
         elif not missing:
             servo_text = "All 15 servo zero positions recorded in servo-centered.json"
         else:
@@ -795,7 +798,15 @@ class CommitService:
         dir_text = ("Set to +1: " + ", ".join(f"{r['cn']}" for r in changed) + " (verify direction)"
                     if changed else "All 15 set to -1")
         if joint_mode in ("keep", "imu_only"):
-            dir_text, changed = "Keeping existing joint directions from robotd calibration file", []
+            # Zero positions stay as they are; only servos flipped on the Servo page change
+            changed = [{"id": jid, "name": name, "cn": JOINT_CN.get(name, name), "direction": final[jid]}
+                       for name, jid in JOINT_ID.items()
+                       if jid in self.directions and self.directions[jid] != file_dirs.get(jid, -1)]
+            changed.sort(key=lambda r: JOINT_ORDER.index(r["name"]))
+            dir_text = ("Keeping existing joint directions from robotd calibration file" if not changed else
+                        "Writing the directions set on the Servo page: "
+                        + ", ".join(f"{r['cn']} to {'+1' if r['direction'] > 0 else '-1'}" for r in changed)
+                        + "; the rest keep the robotd calibration file's")
         elif self.directions:
             dir_text += " (using Servo page overrides where set; keeping file defaults otherwise)"
         else:
@@ -896,7 +907,6 @@ class CommitService:
         mark, marked_at = self._servo_mark()
         joint_mode = self._joint_mode(mark)
         applied, events, fresh_ids = self._center_events(mark, marked_at)
-        use_directions = joint_mode == "recorded"
         if joint_mode == "keep" and fresh_ids:
             joint_mode = "recorded"
         joints = []
@@ -906,7 +916,8 @@ class CommitService:
                 raise Refused(f"Invalid robotd calibration entry for {name}: missing id")
             file_dir = row.get("direction") if row.get("direction") in (1, -1) else -1
             jid = row["id"]
-            joint = {"id": jid, "direction": self.directions.get(jid, file_dir) if use_directions else file_dir}
+            # Directions set on the Servo page apply in every mode; "keep" only keeps the zero positions
+            joint = {"id": jid, "direction": self.directions.get(jid, file_dir)}
             if joint_mode == "recorded" and jid in fresh_ids:
                 joint["centered"] = True
             joints.append(joint)

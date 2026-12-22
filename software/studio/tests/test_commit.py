@@ -224,7 +224,7 @@ class ReadinessTest(Base):
         Ob.marks = {"servo": "done", "imu": "done"}
         servo = self.item("servo")
         self.assertTrue(servo["ok"])
-        self.assertEqual(servo["text"], "Step 1 marked done: keeping existing servo zero offsets and directions in robotd")
+        self.assertEqual(servo["text"], "Step 1 marked done: keeping existing servo zero offsets in robotd (directions follow the Servo page)")
         self.assertEqual(servo["by_mark"], "done")
         imu = self.item("imu")
         self.assertTrue(imu["ok"])
@@ -349,7 +349,7 @@ class ReadinessTest(Base):
             json.dump({"20": 1}, f)
         self.svc.reload(force=True)
         view = self.svc.view(self.rd)
-        self.assertIn("Servo page directions differ from robotd calibration file", view["dirty_why"])
+        self.assertIn("Servo page directions are not written to robotd yet: standing and walking still use the old direction", view["dirty_why"])
 
         # : ,  +1: ,  +1, 
         #  −1  ( +1).
@@ -359,7 +359,7 @@ class ReadinessTest(Base):
         self.rd.calib.set(flipped)
         self.svc.reload(force=True)
         view = self.svc.view(self.rd)
-        self.assertNotIn("Servo page directions differ from robotd calibration file", view.get("dirty_why") or [])
+        self.assertNotIn("Servo page directions are not written to robotd yet: standing and walking still use the old direction", view.get("dirty_why") or [])
         payload = self.svc._payload(self.rd)
         first_id = flipped["calibration"]["joints"][0]["id"]
         self.assertEqual([j["direction"] for j in payload["joints"] if j["id"] == first_id], [1])
@@ -373,6 +373,31 @@ class PreviewCommitTest(Base):
         if rd is not None:
             self.svc.rd = rd
         return rd or self.rd
+
+    def test_servo_page_direction_is_written_even_when_step_one_was_skipped(self):
+        # A servo mounted the other way round: flipped on the Servo page, Studio's stand looked right but the
+        # gamepad stand was still reversed, because "done"/"skip" (or an imported IMU) kept the file's direction.
+        for mark, imported in (("skip", False), ("done", False), (None, True)):
+            with self.subTest(mark=mark, imported=imported):
+                current = calibration(True)
+                rows = current["calibration"]["joints"]
+                for i, joint in enumerate(rows):
+                    joint.update(zero_raw=1980 + i, direction=-1)
+                self.ready(rd=Rd(current, mode="motion", phase="control"))
+                C.save_pending(self.dir, "bus", BUS_QUAT, {"imported": imported})
+                flipped = rows[5]["id"]
+                with open(os.path.join(self.dir, "servo-directions.json"), "w", encoding="utf-8") as f:
+                    json.dump({str(flipped): 1}, f)
+                self.svc.onboard = mock.Mock()
+                self.svc.onboard.user_mark.side_effect = lambda key: mark if key == "servo" else None
+                self.svc.reload(force=True)
+                self.assertIn("Servo page directions are not written to robotd yet: standing and walking still use the old direction",
+                              self.svc.view(self.rd)["dirty_why"])
+                with mock.patch.object(helper, "available", return_value=False):
+                    written = H.tomllib.loads(self.svc.preview()["toml"])["joints"]
+                # Only the flipped servo changes sign; every zero position stays
+                self.assertEqual([j["direction"] for j in written], [1 if j["id"] == flipped else -1 for j in rows])
+                self.assertEqual([j["zero_raw"] for j in written], [j["zero_raw"] for j in rows])
 
     def test_preview_without_helper_renders_toml(self):
         self.ready()

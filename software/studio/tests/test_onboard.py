@@ -1358,7 +1358,7 @@ class CommitStepTest(unittest.TestCase):
             self.assertEqual(row(ob.view(), "servo")["state"], "ok")
             s = item("servo")
             self.assertTrue(s["ok"])
-            self.assertEqual(s["text"], "Step 1 marked done: keeping existing servo zero offsets and directions in robotd")
+            self.assertEqual(s["text"], "Step 1 marked done: keeping existing servo zero offsets in robotd (directions follow the Servo page)")
             self.assertIsNone(s["action"])
             self.assertFalse(item("imu")["ok"])
             ob.tick(rd)
