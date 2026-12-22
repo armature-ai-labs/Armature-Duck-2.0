@@ -27,7 +27,7 @@ import time
 import tomllib
 import types
 
-VERSION = "0.8.2"
+VERSION = "0.8.3"
 VERBS = ("bus-take", "bus-give-back", "bus-abort", "pad-pair", "pad-forget",
          "wifi-hotspot-down", "wifi-hotspot-up", "calib-read", "calib-commit", "ssh-status", "ssh-password",
          "imu-recalibrate", "robotd-update", "sensors-apply", "phone-tls",
@@ -781,10 +781,11 @@ def build_calibration(current, joints, imu, joint_mode="recorded"):
         if not _is_int(jid):
             raise CalibError(f"{name} id is not an integer")
         row = dict(src)
-        if joint_mode == "recorded":
-            row["direction"] = dirs[jid]
-            if jid in centered_ids:
-                row["zero_raw"] = 2048
+        # Every mode writes the given direction: Studio passes a new sign only for servos set on the Servo page,
+        # and the file's own sign for the rest. "keep" keeps the zero positions, not a reversed servo.
+        row["direction"] = dirs[jid]
+        if joint_mode == "recorded" and jid in centered_ids:
+            row["zero_raw"] = 2048
         if joint_mode != "imu_only":
             if row.get("min_rad") is None and row.get("max_rad") is None and row.get("calibrated") is False:
                 lo, hi = LIMITS_DEG[name]
@@ -826,7 +827,8 @@ def build_calibration(current, joints, imu, joint_mode="recorded"):
                                        "verified": bool(mount.get("verified", False))}
 
     if joint_mode == "imu_only":
-        out = {**current, "imu_mounts": dict(current.get("imu_mounts") or {})}
+        out = {**current, "imu_mounts": dict(current.get("imu_mounts") or {}),
+               "joints": [dict(row, direction=dirs[row["id"]]) for row in rows]}
     if not isinstance(imu, dict):
         raise CalibError("imu must be an object")
     source = imu.get("source")

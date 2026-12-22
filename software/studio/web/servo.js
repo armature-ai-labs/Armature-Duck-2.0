@@ -238,7 +238,7 @@ function Row({ r, open, selected, onSelect, op, follow, setHint, motion }) {
       ${r.status ? html`<span class="sv-alarm">Status ${r.status}</span>` : null}
       <span class="sv-spacer"></span>
       <span>Direction</span><button class="sv-mini" disabled=${!open} onClick=${() => op({ op: 'set_dir', id: r.id, dir: -r.dir })}
-        title="Sign ±1: maps raw encoder direction to 3D model">${r.dir > 0 ? '+1' : '−1'}</button>
+        title="Sign ±1: flip it if this servo turns the opposite way to the 3D model. Then write calibration to robotd, or standing and walking keep the old direction. Does not move the servo">${r.dir > 0 ? '+1' : '−1'}</button>
     </div>` : null}
   </div>`;
 }
