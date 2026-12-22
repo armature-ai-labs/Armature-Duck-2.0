@@ -1,4 +1,4 @@
-name: Armature Duck 2.0 CI
+name: Try Microduck CI
 
 on:
   pull_request:

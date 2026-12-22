@@ -1,4 +1,4 @@
-# Armature Duck 2.0 (Indie Duck)
+# Try Microduck
 
 [![Quick Start Guide](https://img.shields.io/badge/Guide-Getting%20Started-blue)](GETTING_STARTED.md)
 [![Hardware BOM](https://img.shields.io/badge/Hardware-Electronics%20BOM-brightgreen)](BOM/Microduck_Replica_Electronics_BOM.xlsx)
@@ -7,7 +7,7 @@
 
 Based on [Pollen Robotics Microduck](https://pollen-robotics.com/microduck/) A third-party complete machine replica project, providing information from procurement, printing, assembly to calibration, control and training. Equipped with a new English/internationalized Web central control console and a complete electronic bill of materials.
 
-> 🚀 **Beginner's Guide: View [Quick Start Guide (GETTING_STARTED.md)](GETTING_STARTED.md) Learn the complete process of assembling and configuring an Indie Duck from scratch!**
+> 🚀 **Beginner's Guide: View [Quick Start Guide (GETTING_STARTED.md)](GETTING_STARTED.md) Learn the complete process of assembling and configuring a Microduck from scratch!**
 
 
 ## Download the image according to the motherboard

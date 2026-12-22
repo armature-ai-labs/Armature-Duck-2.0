@@ -1,45 +1,11 @@
-# Armature Duck 2.0 (Indie Duck)
+# Try Microduck
 
-[![Author](https://img.shields.io/badge/Author-Ronie%20Joseph-blue?logo=github)](https://github.com/roniejosephv-star)
-[![Organization](https://img.shields.io/badge/Org-Armature%20AI%20Labs-orange)](https://github.com/armature-ai-labs)
-[![Firmware Release](https://img.shields.io/badge/Firmware-Official%20v2.2.0-blue.svg)](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware/releases/latest)
-[![AI Agent Onboarding](https://img.shields.io/badge/Agents-AGENTS.md-blueviolet)](AGENTS.md)
-[![AI Handoff](https://img.shields.io/badge/Handoff-AI%20%26%20Agent%20Guide-teal)](HANDOFF.md)
-[![Resume Setup](https://img.shields.io/badge/Resume-Setup%20Guide-orange)](RESUME_GUIDE.md)
-[![Getting Started](https://img.shields.io/badge/Guide-Getting%20Started-blue)](GETTING_STARTED.md)
-[![Hardware Wiring](https://img.shields.io/badge/Hardware-Wiring%20Guide-purple)](docs/HARDWARE_WIRING_GUIDE.md)
-[![Hardware BOM](https://img.shields.io/badge/Hardware-Electronics%20BOM-brightgreen)](BOM/Microduck_Replica_Electronics_BOM.xlsx)
+**Learn how a small walking robot works by building one.** Try Microduck collects the parts list, assembly steps, software and training code for a do-it-yourself Microduck, in English, with notes for people doing this for the first time.
 
-**English** · [Translated reference](README.reference.md)
+> **This is not our robot.** The original [**Microduck**](https://pollen-robotics.com/microduck/) is designed and sold by **Pollen Robotics**. The build-it-yourself version is [**microduck-replica**](https://github.com/fanhao375/microduck-replica) by **fanhao375**, with CAD and assembly videos by **机械行者Robo** (Mechanical Walker Robo) and help from a large community. We copied that project to learn from it, translate it and help others try it. We are not affiliated with or endorsed by Pollen Robotics or microduck-replica. Full list: [CREDITS.md](CREDITS.md).
 
-An open-source autonomous bipedal robot duck replica project based on [Pollen Robotics' Microduck](https://pollen-robotics.com/microduck/), featuring a complete bill of materials, printable CAD assemblies, real-time control, and an English-localized AI-native web management console (**Armature Studio**).
-
-> 🤖 **Connecting Antigravity, Cursor, or Claude Code? Start at [AGENTS.md](AGENTS.md) and run `python3 scripts/bootstrap.py` — it configures Python `3.12`, `.mcp.json` (`tools/studio_mcp.py`), and points agents directly to [HANDOFF.md](HANDOFF.md) and Studio's embedded `/mcp` server!**
->
-> 🚀 **Resuming this project on a new computer? Read the [Resumption Guide (RESUME_GUIDE.md)](RESUME_GUIDE.md) and run `python3 scripts/bootstrap.py` to pick up exactly where we left off!**
->
-> 💬 **Working on a duck and want help from Claude? Install the desktop app and follow [Studio Chat and the Desktop App](docs/studio-chat-and-desktop-app.md).**
->
-> 📖 **First-time builder? Read the [Getting Started Guide (GETTING_STARTED.md)](GETTING_STARTED.md) and [Hardware Wiring Guide](docs/HARDWARE_WIRING_GUIDE.md).**
-
-
-
-## Download the image for your board
-
-Check the model printed on the board. **Radxa ZERO 3W** and **Radxa Cubie A7Z** use different images. Match the full board model to the release before flashing.
-
-| Board | Image download | First use |
-|---|---|---|
-| **Radxa ZERO 3W** | [Armature Duck 2.0 Official Firmware (Studio v2.2.0 / Image v2.1.0)](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware/releases/latest) · [Firmware Repo](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware) | [ZERO 3W flashing and setup](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware#flashing-instructions) |
-| **Radxa Cubie A7Z** | [Cubie A7Z preview image](https://github.com/Liangjin5437/microduck-replica/releases/tag/a7z-duck-image-20261109-preview1) | [A7Z flashing and setup](radxa-cubie-a7z/image/README.md) |
-
-**The Feetech HD-1910 build has passed real hardware validation: standing, walking, a forward roll and standing back up.** Our main build uses **15 Feetech HD-1910 servos**. We provide a **ready-to-flash system image** and the **Microduck Studio web console** for Wi-Fi setup, calibration, and remote control from a phone or computer browser.
-
-**The first-use workflow has also been completed on real hardware:** flash the image → hotspot and Wi-Fi setup → servo and IMU calibration → gamepad pairing and e-stop test → stand and walk. [Real hardware validation records](docs/update-history.en.md#latest)
-
-## The ducks in action
-
-**2026-10-24 · Motion validated on real hardware**: the two recordings below show a forward roll followed by standing back up, and walking on a tabletop.
+**Want a finished duck?** [Buy the original from Pollen Robotics.](https://pollen-robotics.com/microduck/)
+**Want the newest replica files?** Use [microduck-replica](https://github.com/fanhao375/microduck-replica). It is updated almost daily and is ahead of this copy.
 
 <table>
 <tr>
@@ -47,212 +13,80 @@ Check the model printed on the board. **Radxa ZERO 3W** and **Radxa Cubie A7Z** 
 <th align="center">Tabletop walking</th>
 </tr>
 <tr>
-<td align="center" valign="middle"><a href="assets/demos/2026-10-24-roll-and-rise.mp4"><img src="assets/demos/2026-10-24-roll-and-rise.gif" alt="A real duck performs a forward roll and stands back up" width="260"></a></td>
-<td align="center" valign="middle"><a href="assets/demos/2026-10-24-walking.mp4"><img src="assets/demos/2026-10-24-walking.gif" alt="A Feetech duck walks on a tabletop" width="400"></a></td>
-</tr>
-<tr>
-<td align="center"><a href="assets/demos/2026-10-24-roll-and-rise.mp4">Full MP4 · about 8 seconds</a></td>
-<td align="center"><a href="assets/demos/2026-10-24-walking.mp4">Full MP4 · about 6 seconds</a></td>
+<td align="center"><a href="assets/demos/2026-10-24-roll-and-rise.mp4"><img src="assets/demos/2026-10-24-roll-and-rise.gif" alt="A replica duck does a forward roll and stands back up" width="260"></a></td>
+<td align="center"><a href="assets/demos/2026-10-24-walking.mp4"><img src="assets/demos/2026-10-24-walking.gif" alt="A replica duck walks on a tabletop" width="400"></a></td>
 </tr>
 </table>
 
-The GIFs are silent previews; the MP4 files include the complete video and audio.
+<sub>These are microduck-replica's ducks, filmed by that project in October 2026. Ours isn't walking yet.</sub>
 
-**[Download the image for your board](#download-the-image-for-your-board)** · **[First-use guide (PDF / web)](docs/first-use-guide/README.md)** · **[CAD and print files](https://github.com/fanhao375/microduck-replica-cad)** · **[BOM shopping list](BOM/README.md)** · **[Hardware projects](hardware/README.md)**
+## Build one, step by step
 
----
-
-### Supported builds
-
-- **Feetech HD-1910 + Radxa Zero 3W**: use this repository's system image and Studio web console.
-- **Feetech HD-1910 + Radxa Cubie A7Z (preview)**: [port sources and notes](radxa-cubie-a7z/README.md) · [download the image for your board](#download-the-image-for-your-board). See the release for the preview's hardware validation status.
-- **Dynamixel XL330**: matching CAD and assembly resources are available; use compatible runtime software.
-
-[Choose print files and shopping list](#print-files-and-shopping-list) · [Detailed servo comparison](docs/actuator-selection.en.md)
-
----
-
-### Print files and shopping list
-
-Choose print resources for your servo version, then prepare the matching purchased parts.
-
-| Resource | Servo version | Where to find it |
+| Step | What you do | Guide |
 |---|---|---|
-| **Print files and CAD** | **Feetech HD-1910** | [Feetech section](https://github.com/fanhao375/microduck-replica-cad#%E9%A3%9E%E7%89%B9-hd-1910-%E6%89%93%E5%8D%B0%E8%B5%84%E6%96%99): print project, CAD sources and update notes |
-| **Print files and CAD** | **Dynamixel XL330** | [XL330 section](https://github.com/fanhao375/microduck-replica-cad#dynamixel-xl330-%E6%89%93%E5%8D%B0%E8%B5%84%E6%96%99): matching CAD sources and printing instructions |
-| **Assembly shopping list** | **Feetech HD-1910** | **[Online preview](BOM/README.md)** · **[Download Excel](BOM/assembly-BOM-Mechanical-Walker-Robo-2026-10-23-with-shopping-links.xlsx)**: compiled by Mechanical Walker Robo, dated 2026-10-23, with quantities, materials and purchase links |
+| 1 | Get the parts: 15 servos, 5 boards, bearings, screws and the printed parts | [Parts list](docs/parts-and-assembly.md#parts) |
+| 2 | Print and assemble | [Assembly, step by step](docs/parts-and-assembly.md#assembly) · [original videos](docs/parts-and-assembly.md#the-original-videos) |
+| 3 | Wire it | [Wiring guide](docs/HARDWARE_WIRING_GUIDE.md) · [microduck-replica's 3D wiring diagram](https://fanhao375.github.io/microduck-replica/wiring3d/) |
+| 4 | Flash the SD card and connect | [SD card image](#sd-card-image) · [Getting started](GETTING_STARTED.md) |
+| 5 | Set servo zeros and directions, then calibrate the IMU | [From built to walking](docs/from-built-to-walking.md) · [IMU Setup](docs/imu-setup.md) |
+| 6 | Walk with the policy that is already on the card | [From built to walking](docs/from-built-to-walking.md#3-walk-with-the-policy-already-on-the-card) |
+| 7 | Train your own | [From built to walking](docs/from-built-to-walking.md#4-train-your-own-policy) · [Training project](software/training/README.md) |
 
-Mating parts from the two servo versions are not interchangeable. File versions and update dates are maintained in the respective CAD sections. This shopping list follows the Feetech build; XL330 servos and associated electronics need separate checks.
+**Go in that order.** Most "the policy doesn't work" problems are a reversed servo or an IMU that is a few degrees off. Step 6 tells you which side of that line you are on before you spend GPU hours.
 
----
+## Which version this covers
 
-## Where things stand
+Feetech **HD-1910** servos with a **Radxa ZERO 3W**, the main build in microduck-replica. There is also a version with Dynamixel XL330 servos (closer to the original robot); its printed parts are **not** interchangeable. See [the servo comparison](docs/actuator-selection.en.md).
 
-As of **2026-10-25**, **the Feetech replica, first-use workflow and robot motion have been validated on real hardware**. The sections below cover the completed work and further extensions. See [update history](docs/update-history.en.md) for the test scope and development history.
+### SD card image
 
----
-
-## 💻 Software · system image and Microduck Studio
-
-**Replica image 20261027: web software updates and local Mandarin posture commands.** Settings can check, download or upload signed software packages, with rollback on failed installation. Tap R3 to toggle listening for “sit down” and “stand up”; the Mandarin model is included and needs no cloud account. Web motion recording/playback, lively mode and model management are retained. Existing cards need one SSH bootstrap; routine software updates then use the browser without reflashing.
-
-The robot runtime, gait models and bus-ID-200 IMU autodetection are unchanged from 20261023c. Software, signed transactions, browser flows and read-only image checks passed; physical first boot, existing-card upgrades/rollback and live acoustics still need acceptance. Music-driven head/body motion remains unresolved, and spoken AI dialogue is not connected. [Image and checksums](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261027) · [Software package](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-software-v2026.10.27) · [Update and voice guide](docs/software-update-and-voice-guide-20261027.md) · [Verification scope](docs/superpowers/verification/2026-10-27-web-updates.md)
-
-<p align="center"><a href="software/studio/README.md"><img src="assets/studio-overview-20261025-demo.jpg" alt="Current Microduck Studio interface with simulated device readings" width="920"></a><br><sub>Studio interface demonstration with simulated device readings</sub></p>
-
-**[Download the image for your board](#download-the-image-for-your-board)** · **[First-use guide](docs/first-use-guide/README.md)** · **[Studio documentation](software/studio/README.md)**
-
-The image is free for personal non-commercial builds; see the release for component licences. Camera input defaults to a test source; see the release notes for physical camera and ToF verification limits.
-
----
-
-## 🔧 Mechanics · one-stop printing and assembly
-
-**Mechanical Walker Robo maintains separate Feetech HD-1910 and Dynamixel XL330 resources.** Models, print projects and update notes live in the CAD repository; choose the files matching your servos.
-
-| What you need | Where to find it |
+| Board | Image |
 |---|---|
-| **One-stop printing** | **[Bambu MakerWorld (Feetech)](https://makerworld.com.cn/zh/models/2963569-microduck#profileId-3478428)** · [Bambu Studio 3MF project](https://github.com/fanhao375/microduck-replica-cad#%E6%89%93%E5%8D%B0) |
-| **Models and print resources** | **[Feetech HD-1910 section](https://github.com/fanhao375/microduck-replica-cad#%E9%A3%9E%E7%89%B9-hd-1910-%E6%89%93%E5%8D%B0%E8%B5%84%E6%96%99)** · **[XL330 section](https://github.com/fanhao375/microduck-replica-cad#dynamixel-xl330-%E6%89%93%E5%8D%B0%E8%B5%84%E6%96%99)** |
-| **Assembly tutorials** | **[Assembly manual PDF](https://github.com/fanhao375/microduck-replica-cad/blob/master/%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6/microduck%E8%A3%85%E9%85%8D%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf)**; use the matching structural parts for each build |
-| **Shopping list** | **[Online BOM preview](BOM/README.md)** · **[Download Excel](BOM/assembly-BOM-Mechanical-Walker-Robo-2026-10-23-with-shopping-links.xlsx)**: 2026-10-23 Feetech list; XL330 servos and associated electronics need separate checks |
+| Radxa ZERO 3W | [microduck-replica 20261104](https://github.com/fanhao375/microduck-replica/releases/tag/microduck-replica-image-20261104) |
+| Radxa Cubie A7Z | [microduck-replica's current list](https://github.com/fanhao375/microduck-replica/blob/master/README.en.md#download-the-image-for-your-board) |
 
-[CAD repository releases](https://github.com/fanhao375/microduck-replica-cad/releases) · [Build log](BUILD-LOG.md)
+We also keep a version with Armature Studio preinstalled in `try-microduck-firmware`. That repository isn't public yet.
 
----
+## Where we are
 
-## 🔌 Electronics · five circuit boards
-
-This repository provides projects for the bus IMU board, servo bus hub and battery terminal board. The main board is a **Radxa ZERO 3W**, paired with Pollen Robotics' open-source **RPI Robot HAT**.
-
-<table>
-<tr>
-<th>Bus IMU board</th>
-<th>Servo bus hub</th>
-<th>Battery terminal board</th>
-<th>Main board<br>Radxa ZERO 3W</th>
-<th>Official HAT<br>RPI Robot HAT</th>
-</tr>
-<tr>
-<td align="center" valign="middle" width="170"><a href="assets/hw/imu-to-dxl-1v0a-3d.png"><img src="assets/hw/imu-to-dxl-1v0a-3d.png" alt="Bus IMU board 3D design preview" width="160"></a></td>
-<td align="center" valign="middle" width="170"><a href="assets/hw/wire-hub-1v0a-3d.png"><img src="assets/hw/wire-hub-1v0a-3d.png" alt="Servo bus hub 3D design preview" width="160"></a></td>
-<td align="center" valign="middle" width="170"><a href="assets/hw/pogo-pin-1v0a-3d.png"><img src="assets/hw/pogo-pin-1v0a-3d.png" alt="Battery terminal board 3D design preview" width="160"></a></td>
-<td align="center" valign="middle" width="170"><a href="assets/hw/radxa-zero3w-official.webp"><img src="assets/hw/radxa-zero3w-official.webp" alt="Official Radxa ZERO 3W board overview" width="160"></a></td>
-<td align="center" valign="middle" width="170"><a href="assets/hw/rpi-robot-hat-official.png"><img src="assets/hw/rpi-robot-hat-official.png" alt="Official Pollen Robotics RPI Robot HAT rendering" width="160"></a></td>
-</tr>
-<tr>
-<td align="center" valign="top"><a href="assets/hw/imu-to-dxl-1v0a-pcb.png">PCB preview</a><br><a href="hardware/revision-1v0a/imu_to_dxl_1V0A/">Project files</a></td>
-<td align="center" valign="top"><a href="assets/hw/wire-hub-1v0a-pcb.png">PCB preview</a><br><a href="hardware/revision-1v0a/wire_hub_1V0A/">Project files</a></td>
-<td align="center" valign="top"><a href="assets/hw/pogo-pin-1v0a-pcb.png">PCB preview</a><br><a href="hardware/revision-1v0a/POGO_PIN_1V0A/">Project files</a></td>
-<td align="center" valign="top"><a href="https://item.taobao.com/item.htm?id=763812025816">Buy on Taobao</a><br><a href="https://docs.radxa.com/en/zero/zero3">Documentation</a> · <a href="https://docs.radxa.com/en/zero/zero3/download#hardware-design">Design files</a></td>
-<td align="center" valign="top"><a href="https://github.com/pollen-robotics/elec_RPI_Robot_HAT">KiCad sources</a><br><a href="https://github.com/pollen-robotics/elec_RPI_Robot_HAT/tree/main/production">Production files</a></td>
-</tr>
-</table>
-
-The first three images are custom-board design previews; the Radxa and HAT images come from official resources. Click an image for full size; see [image credits](assets/hw/official-board-images.md). Radxa provides schematics, 2D dimensions and 3D models. See the custom projects for EasyEDA Pro files, STEP models and physical validation status.
-
-[All hardware projects](hardware/README.md) · [Three-board notes](hardware/revision-1v0a/README.md) · [Bus IMU firmware](hardware/imu_to_dxl/README.md)
-
----
-
-## 🧠 Actuator modelling · Feetech's official BAM
-
-[**Feetech's official HD-1910 BAM**](https://gitee.com/ftservo/ftservo-bam) provides actuator models and identified parameters as a reference for simulation training. This repository includes an open-source [training project](software/training/README.md) and [web training workbench](software/training-studio/README.md); see the [parameter notes](docs/HD-1910-M6-parameter-origins.md) for the model configuration and parameter sources used here.
-
----
-
-## 🖥️ Open-source training workbench · Microduck Training Studio
-
-We also built **Microduck Training Studio**: create training experiments on a computer, view curves, pause and resume, evaluate checkpoints and export ONNX models through a browser. It runs separately from Studio on the duck.
-
-<p align="center"><a href="software/training-studio/README.md"><img src="assets/training-studio-20261025-demo.jpg" alt="Actual Microduck Training Studio interface showing a 3D model, training controls and synthetic demo metrics" width="920"></a><br><sub>Training workbench in demo mode: the 3D view is a model preview and the curves use synthetic data</sub></p>
-
-The real-GPU short-run, evaluation-video and model-export pipeline has been verified. Long training and physical validation of our own trained policies remain pending.
-
-**[Training workbench and usage](software/training-studio/README.md)** · **[Action Lab guide](software/training-studio/web/custom-actions.md)** · **[Training engine](software/training/README.md)** · [Verification record](software/training-studio/docs/verification.md)
-
----
-
-## 🧰 Tools · flashing, debugging and references
-
-The [tool index](tools/README.en.md) groups utilities by the task you want to perform.
-
-| Task | Tools and links |
+| | Status |
 |---|---|
-| Flash an image | **[Rufus portable EXE](tools/rufus/rufus-4.15p.exe)** · [Flashing guide](tools/rufus/README.md) |
-| Serial and servo debugging | **[Feetech FD and serial utilities](tools/feetech/README.md)** · [3D servo web console](tools/servo-web/README.md) |
-| Read Feetech references or use an SDK | **[Official manuals, model specifications and SDKs](docs/feetech-reference/README.md)**, with official version checks and separate offline snapshot dates |
-| Test servos and investigate motion | [HD1910M tester](tools/FeeTech_HD1910M_Servo/README.md) · [STS3215 tester](tools/sts3215Servo_testtool/README.md) · [Gait analysis](tools/gait-analysis/README.md) |
+| Hardware | One duck assembled and wired |
+| Servo zeros and directions | Set. The neck still has to be checked, see [the 2-minute neck check](docs/from-built-to-walking.md#1-check-the-neck-first) |
+| IMU calibration | In progress |
+| Walking | Not yet on our duck |
+| Training | One zero-pose run finished in simulation (19 December 2026). Not proven on hardware |
 
----
+Anything in this repository described as "validated on real hardware" was validated by microduck-replica on their ducks, unless it says otherwise.
 
-## 🦆 Contributions from the flock
+## What's in here
 
-This repo is not one person's work. Merged code and bench-verified findings are credited here.
-
-| Who | What they contributed |
-|---|---|
-| [@yoyojacky](https://github.com/yoyojacky) | **A Rust test tool for Feetech servos** ([PR #27](https://github.com/fanhao375/microduck-replica/pull/27), merged). A minimal STS/SCS protocol implementation of his own (framing, checksum, ping, register read/write, status parsing). The CLI scans the bus with a progress bar, reads status, moves a servo to a position, and runs single or batch tests that report position error, peak current, peak load, voltage and temperature, with a PASS/FAIL verdict — one command gives you a bench acceptance table → [`tools/sts3215Servo_testtool/`](tools/sts3215Servo_testtool/) |
-| [@Abo1ish](https://github.com/Abo1ish) | **IMU board firmware + attitude view in the debug console** ([PR #32](https://github.com/fanhao375/microduck-replica/pull/32), merged). A base STM32G031 firmware for the imu_to_dxl board that Pollen never open-sourced, verified on real hardware, with host-side tests and a [`VALIDATION.md`](hardware/imu_to_dxl/firmware/VALIDATION.md) that is clear about its limits → [`hardware/imu_to_dxl/firmware/`](hardware/imu_to_dxl/firmware/). He also streams the IMU attitude over J-Link into the web debug console, so the 3D duck's body turns with the real board (`--imu-jlink`, or `--imu-demo` with no hardware) → [`tools/servo-web/`](tools/servo-web/) |
-| [@yansis2026](https://github.com/yansis2026) | **Mobile console and offline voice control** ([PR #52](https://github.com/fanhao375/microduck-replica/pull/52), merged). The `/m` console provides a phone gamepad, model management, and a camera view. The phone sends microphone audio to the duck over HTTPS for onboard Vosk recognition, which works offline over the duck's hotspot. The contributor tested the workflow on their own duck. The merged revision passed software regression tests and awaits another hardware run. See the [mobile and offline guide](software/studio/deploy/OFFLINE.md). |
-| [@Liangjin5437](https://github.com/Liangjin5437) | **Radxa Cubie A7Z port and preview image** ([PR #54](https://github.com/fanhao375/microduck-replica/pull/54), merged). Adds hotspot provisioning, UART and grouped bus reads, Studio support, thermal management, and image build tools for Feetech HD-1910 servos and a bus IMU. The contributor tested the port on their own A7Z duck. The available preview image predates the merge fixes. The updated image still needs to be built and tested on hardware. See the [A7Z port and download guide](radxa-cubie-a7z/README.md). |
-| An upstream community contributor | **Boot recipe for the Radxa Zero 3W V1.12J.** On this batch (WiFi changed to AIC8800DS2), swapping in Radxa's bootloader is not enough. He found by testing that the device tree has to come from Radxa too: **B1 bootloader + B1 DTB + Armbian 6.1.115 kernel + Trixie userland**, and got it booting → written up in the [pitfalls log](TROUBLESHOOTING.md#software) and the [image guide](tools/radxa/image-usage.md) |
-
----
-
-## Projects from the flock
-
-Some people build duck-related things in their own repos. The good ones get a shout-out here:
-
-| Project | Author | What it does |
+| Folder | What it is | Where it came from |
 |---|---|---|
-| [microduck-color-studio](https://github.com/LathamZ/microduck-color-studio) ([live demo](https://lathamz.github.io/microduck-color-studio/)) | [@LathamZ](https://github.com/LathamZ) | **A 3D color studio for the duck: settle the colors in your browser before you print.** Color each of the 70 parts, pick a material (PLA / matte / PETG / metallic / carbon fiber / TPU) and lighting to preview. Enter the filaments you already own and it recommends palettes from your stock (use what you have / add one color / acrylic accents). You can also import your own 3MF (e.g. the Feetech version) and export a **colored multi-plate 3MF** plus per-part STLs, with presets for Bambu P1S / A1 mini / H2D. Chinese and English UI, works on mobile |
-| [MICDUCK_FTHD1901_REBUILD](https://github.com/fengj4780-sudo/MICDUCK_FTHD1901_REBUILD) | [@fengj4780-sudo](https://github.com/fengj4780-sudo) | **Feetech-build structural rework with optional CNC reinforcement.** Builds on our [editable SolidWorks drawings](https://github.com/fanhao375/microduck-replica-cad): adapted to the Feetech servo (written as HD1901 in that repo; the part files are HD-1910-C001), weak parts reinforced, assembly interferences fixed and some broken models repaired. **Five leg parts can be made as CNC parts** for better load paths (still being prototyped; the author estimates about ¥45 for all five including shipping); printing them instead also works and is stronger than the original. Includes a one-click 3MF (Bambu H2D, 0.4 mm, 5 plates) and the reworked SolidWorks drawings (Chinese) |
-| [Microduck-kissqy](https://github.com/kissqy/Microduck-kissqy) | [@kissqy](https://github.com/kissqy) | **A reference for Feetech HD1910 training workflows and robot control.** Includes a training console, environment setup and job management guides, ONNX model export, a robot control console, firmware and demo videos. Recommended in the algorithms section for the practical training workflow |
+| [docs/](docs/README.en.md) | Guides, test records, research notes | microduck-replica, translated, plus our guides |
+| [BOM/](BOM/README.md) | Shopping lists | 机械行者Robo; electronics list by us |
+| [hardware/](hardware/README.md) | Board projects and IMU firmware | microduck-replica and its contributors |
+| [hardware/imu-calibration-stand/](hardware/imu-calibration-stand/README.md) | Printable stand for calibrating the IMU | Ours, cut from 机械行者Robo's CAD |
+| [software/studio/](software/studio/README.md) | Armature Studio, the web page for setting up and driving the duck | microduck-replica's Microduck Studio, extended by us |
+| [software/desktop/](docs/studio-chat-and-desktop-app.md) | Desktop app for Studio | Ours |
+| [software/training/](software/training/README.md) | Simulation training | Pollen Robotics, adapted by microduck-replica, plus our zero-pose task |
+| [software/training-studio/](software/training-studio/README.md) | Web page for managing training runs | microduck-replica |
+| [tools/](tools/README.en.md) | Flashing, servo and debugging tools | microduck-replica, Feetech and others, plus ours |
 
-Built something for the duck (a tool, tutorial, mod, policy…)? Open an issue with the link and we'll add it.
+CAD and print files live in [microduck-replica-cad](https://github.com/fanhao375/microduck-replica-cad).
 
-Want to join in: open an [issue](https://github.com/fanhao375/microduck-replica/issues) or send a PR.
-Hardware, firmware, algorithms, documentation, measured data — all of it counts. **Measured data especially**: the rule in this repo is that results get recorded honestly, positive or negative.
+Working on this with an AI agent? Start at [AGENTS.md](AGENTS.md). Setting up a new computer? See [RESUME_GUIDE.md](RESUME_GUIDE.md).
 
----
+## License: for learning, not for selling
 
-## Documentation
+- **3D models, CAD and documentation:** [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Credit the authors, share changes under the same license, **no commercial use**.
+- **Code:** mostly Apache-2.0.
+- **Walking and motion policies in the SD card image:** kissqy's [personal non-commercial license](software/image/overlay/usr/share/doc/microduck/model-notes.txt). Companies and organizations need the author's written permission. They can't be shipped with a kit or product.
 
-[English localization coverage and compatibility exceptions](docs/LOCALIZATION.md).
+Details for every folder: [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md). Microduck is Pollen Robotics' product name; we use it only to say what this project is about.
 
-Paths are relative to this repository's root. Mechanical CAD is maintained in a separate repository.
+## Help and contributing
 
-| Project | Repository location | Description and links |
-|---|---|---|
-| First use and assembly | [CAD repository](https://github.com/fanhao375/microduck-replica-cad) · [BOM/](BOM/README.md) | [First-use guide](docs/first-use-guide/README.md) · [Shopping list](BOM/README.md) |
-| Software and image | [software/](software/README.md) | [Studio](software/studio/README.md) · [Image build](software/image/README.md) |
-| Training workbench and project | [software/training-studio/](software/training-studio/README.md)<br>[software/training/](software/training/README.md) | Browser workbench, simulation environment and model export |
-| Electronics and firmware | [hardware/](hardware/README.md) | [Board projects](hardware/README.md) · [IMU firmware](hardware/imu_to_dxl/README.md) |
-| Debug and analysis tools | [tools/](tools/README.en.md) | [Tool index](tools/README.en.md) · Flashing, serial debugging, Feetech references and analysis |
-| Documentation and records | [docs/](docs/README.en.md) | [All documentation](docs/README.en.md) · [Pitfalls](TROUBLESHOOTING.md) · [Debug log](DEBUG-LOG.md) · [Build log](BUILD-LOG.md) |
-| History and community | [docs/](docs/README.en.md#research-and-archives) | [Upstream updates](docs/upstream-update-tracker.md) · [Update history](docs/update-history.en.md) · [Community contributions](docs/community-contributions.en.md) |
+Questions, build stories and fixes to the English guides are welcome in [issues](https://github.com/armature-ai-labs/try-microduck/issues). If you find a bug that is also in microduck-replica, please report it [there](https://github.com/fanhao375/microduck-replica/issues) so everyone gets the fix.
 
----
-
-## Licence and sources
-
-Code, simulation assets and bundled models have separate licences. See [licensing and attribution](NOTICE.md) and the [model terms](software/image/overlay/usr/share/doc/microduck/model-notes.txt); **the replica image is for personal non-commercial builds and must not be distributed with paid products**.
-
-This third-party project is not affiliated with or endorsed by Pollen Robotics.
-
----
-
-## Author & Lead Maintainer
-
-**Armature Duck 2.0 (Indie Duck)** is developed and maintained by:
-
-- **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))
-  *Lead Systems Developer, Hardware Architecture, Internationalization & Systems Integration*
-  Email: [roniejosephv@gmail.com](mailto:roniejosephv@gmail.com) · GitHub: [roniejosephv-star](https://github.com/roniejosephv-star)
-- Published under **[Armature AI Labs](https://github.com/armature-ai-labs)**
-  Website: [https://armatureailabs.com](https://armatureailabs.com) · Organization: [armature-ai-labs](https://github.com/armature-ai-labs)
-
-### Contribute
-
-Stars, bug reports, pull requests and build stories are welcome. For help or to share a build, use this project's [GitHub issues](https://github.com/armature-ai-labs/Armature-Duck-2.0/issues).
+Maintained by Ronie Joseph and contributors at [Armature AI Labs](https://armatureailabs.com). See [AUTHORS.md](AUTHORS.md).

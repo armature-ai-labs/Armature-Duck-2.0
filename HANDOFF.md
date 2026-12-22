@@ -1,21 +1,21 @@
-# Armature Duck 2.0 (Indie Duck) — AI Agent & Developer Handoff Document
+# Try Microduck — AI Agent & Developer Handoff Document
 
 > **FOR ANY CLOUD LLM / AI AGENT (Claude, ChatGPT, Gemini, Antigravity, Cursor, etc.):**
-> Read this document first! It provides the complete context, architectural ground truth, hardware inventory, network coordinates, and immediate next tasks for the **Armature Duck 2.0** project. You can immediately continue development and testing without asking introductory questions.
+> Read this document first! It provides the complete context, architectural ground truth, hardware inventory, network coordinates, and immediate next tasks for the **Try Microduck** project. You can immediately continue development and testing without asking introductory questions.
 
 ---
 
 ## 1. Project Overview & Attribution
 
-- **Project Name**: Armature Duck 2.0 (Indie Duck)
-- **GitHub Repository**: [`https://github.com/armature-ai-labs/Armature-Duck-2.0`](https://github.com/armature-ai-labs/Armature-Duck-2.0)
-- **Official Firmware Repository**: [`https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware`](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware)
-- **Official Release (v2.0.0)**: [`v2.0.0 Release with 795MB Image`](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware/releases/tag/v2.0.0)
-- **Author & Creator**: **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))
+- **Project Name**: Try Microduck
+- **GitHub Repository**: [`https://github.com/armature-ai-labs/try-microduck`](https://github.com/armature-ai-labs/try-microduck)
+- **Official Firmware Repository**: [`https://github.com/armature-ai-labs/try-microduck-firmware`](https://github.com/armature-ai-labs/try-microduck-firmware)
+- **Official Release (v2.0.0)**: [`v2.0.0 Release with 795MB Image`](https://github.com/armature-ai-labs/try-microduck-firmware/releases/tag/v2.0.0)
+- **Lead maintainer of this copy**: **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))
   Email: `roniejosephv@gmail.com`
 - **Publishing Organization**: **[Armature AI Labs](https://github.com/armature-ai-labs)** (`armature-ai-labs`)
   Website: [https://armatureailabs.com](https://armatureailabs.com)
-- **Upstream Origin**: Open-source [Microduck](https://pollen-robotics.com/microduck/) replica project originally initiated by [fanhao375](https://github.com/fanhao375/microduck-replica).
+- **Where it comes from**: a learning copy of [fanhao375/microduck-replica](https://github.com/fanhao375/microduck-replica), a replica of [Pollen Robotics' Microduck](https://pollen-robotics.com/microduck/). See [CREDITS.md](CREDITS.md).
 
 ---
 
@@ -46,7 +46,7 @@ The hardware components are purchased, custom PCBs assembled, and verified in ha
       (I2C3: Pins 3 & 5, I2S Audio Codec)                           ▼               ▼               ▼
                     │                                          [Left Leg]      [Right Leg]     [Head/Neck]
        ┌────────────┴────────────┐                             (5x Servos)     (5x Servos)     (5x Servos)
-       ▼                         ▼                              (IDs 1..5)      (IDs 6..10)    (IDs 11..15)
+       ▼                         ▼                              (IDs 20..24)    (IDs 10..14)   (IDs 30..34)
 [Sony IMX219 Cam]      [SparkFun ToF VL53L5CX]                                      │
 (22-Pin FPC CSI)       (Qwiic J5..J8 JST-SH 4P)                             (CBL-08, 1.2mm ACH)
                                                                                     ▼
@@ -118,12 +118,13 @@ The hardware components are purchased, custom PCBs assembled, and verified in ha
 ## 5. Repository Directory Map
 
 ```
-Armature-Duck-2.0/
+try-microduck/
 ├── AGENTS.md                                     # Primary AI agent onboarding & MCP map
 ├── HANDOFF.md                                    # THIS FILE (Comprehensive AI & dev handoff)
 ├── RESUME_GUIDE.md                               # Step-by-step cross-machine resume checklist
 ├── GETTING_STARTED.md                            # End-to-end builder quickstart
-├── AUTHORS.md                                    # Ronie Joseph & Armature AI Labs attribution
+├── AUTHORS.md                                    # People behind this copy
+├── CREDITS.md                                    # Pollen Robotics, microduck-replica and contributors
 ├── README.md                                     # English repository overview
 ├── README.reference.md                               # Translated reference
 ├── BOM.md                                        # English Bill of Materials

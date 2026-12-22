@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/armature-ai-labs/Armature-Duck-2.0-Firmware/releases/latest"
+GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/armature-ai-labs/try-microduck-firmware/releases/latest"
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "armature" / "images"
 ALLOWED_FETCH_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
 
@@ -494,7 +494,7 @@ class HostFlasher:
         return keys
 
     def generate_ssh_key(self, comment: str = "") -> dict:
-        """Create a dedicated ed25519 SSH keypair for Armature Duck access."""
+        """Create a dedicated ed25519 SSH keypair for access to the duck."""
         self.ssh_dir.mkdir(parents=True, exist_ok=True)
         try:
             os.chmod(self.ssh_dir, 0o700)
@@ -1367,7 +1367,7 @@ class HostFlasher:
                                 continue
                             lines.append(line)
                     else:
-                        lines.append("# Checksums for Armature Duck 2.0 Official Releases")
+                        lines.append("# Checksums for Try Microduck Official Releases")
                     lines.append(f"{img_sha}  {out_xz.name}")
                     lines.append(f"{tar_sha}  {tar_path.name}")
                     sums_file.write_text("\n".join(lines) + "\n", encoding="utf-8")

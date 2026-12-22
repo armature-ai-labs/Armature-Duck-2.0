@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch base Rockchip/Armbian Microduck raw disk image into Armature Duck 2.0 (English-only).
+"""Patch base Rockchip/Armbian Microduck raw disk image into Try Microduck (English-only).
 
 Runs cleanly on macOS using e2fsprogs (`e2fsck`, `debugfs`), `/sbin/newfs_msdos`, `hdiutil`,
 and `xz` without needing Linux root or ext4 loopback mounts.
@@ -627,7 +627,7 @@ def compress_xz(src_img: Path, out_xz: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build patched Armature Duck 2.0 OS image (.img.xz).")
+    parser = argparse.ArgumentParser(description="Build patched Try Microduck OS image (.img.xz).")
     parser.add_argument("--base-img", type=Path, default=DEFAULT_BASE_IMG)
     parser.add_argument("--vosk-zip", type=Path, default=DEFAULT_VOSK_ZIP)
     parser.add_argument("--work-img", type=Path, default=DEFAULT_WORK_IMG)

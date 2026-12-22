@@ -1,6 +1,6 @@
-# Armature Duck 2.0 — Resumption Guide
+# Try Microduck — Resumption Guide
 
-This guide enables you or any collaborator to immediately resume the Armature Duck 2.0 (Indie Duck) build on a new computer (macOS, Windows, or Linux) with zero lost context.
+This guide enables you or any collaborator to immediately resume the Try Microduck build on a new computer (macOS, Windows, or Linux) with zero lost context.
 
 ---
 
@@ -8,8 +8,8 @@ This guide enables you or any collaborator to immediately resume the Armature Du
 
 ### 1.1 Clone the Repository
 ```bash
-git clone https://github.com/armature-ai-labs/Armature-Duck-2.0.git
-cd Armature-Duck-2.0
+git clone https://github.com/armature-ai-labs/try-microduck.git
+cd try-microduck
 ```
 
 ### 1.2 Zero-Config Workstation Bootstrap (Mac / Linux / Windows)
@@ -131,9 +131,5 @@ For full details on the wiring harness, bench bring-up, and architecture:
 
 ---
 
-## Author & Lead Maintainer
-
-- **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))
-  *Lead Developer & Creator* · [roniejosephv@gmail.com](mailto:roniejosephv@gmail.com)
-- Published under **[Armature AI Labs](https://github.com/armature-ai-labs)** ([armature-ai-labs](https://github.com/armature-ai-labs))
+The robot is by Pollen Robotics and the replica by fanhao375 and contributors: [CREDITS.md](CREDITS.md). This copy is maintained by the people in [AUTHORS.md](AUTHORS.md).
 

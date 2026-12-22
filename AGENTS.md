@@ -1,6 +1,6 @@
-# Armature Duck 2.0 — AI Agent & Cross-Machine Guide
+# Try Microduck — AI Agent & Cross-Machine Guide
 
-Read this file first when resuming **Armature Duck 2.0** (`Armature-Duck-2.0`) on any workstation or inside Antigravity / Cursor / Claude Code.
+Read this file first when resuming **Try Microduck** (`try-microduck`) on any workstation or inside Antigravity / Cursor / Claude Code.
 
 ## 1. Workstation Bootstrap (Any New Mac / Linux)
 1. macOS `/usr/bin/python3` is `3.9.x`, which cannot run Studio's Python `3.10+` syntax. Always run the zero-dependency bootstrapper first:

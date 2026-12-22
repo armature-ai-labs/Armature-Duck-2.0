@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Radxa-side hardware diagnostics and Feetech servo bus CLI for Armature Duck 2.0.
+"""Radxa-side hardware diagnostics and Feetech servo bus CLI for Try Microduck.
 
 Outputs structured JSON for both direct SSH/local use and Antigravity 2.0 MCP calls.
 """
