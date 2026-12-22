@@ -95,7 +95,9 @@ The IMU board is ID **200** on the same bus.
 | ToF distance sensor | 1 | VL53L5CX or VL53L5X-V2 time-of-flight module, 3.3 V, with cover | Head |
 | Speaker | 1 | Small speaker, 8 Ω, 2 W, about 35 × 25 × 7 mm | Head |
 | Cooling fan | 1 | 5 V DC fan, about 25 × 25 × 5 mm (optional, not on the original parts list) | Head |
-| Power switch | 1 | SS12D11 slide switch, G5 lever | Trunk |
+| Power switch | 1 | SS12D11 slide switch, G5 lever. It only carries the signal | Trunk |
+| Power switch board | 1 | MOSFET slide switch board with reverse voltage protection, 4.5 to 40 V, **6 A continuous or more**, up to 26 × 21 × 5 mm. For example [Pololu 2815](https://www.pololu.com/product/2815) | Trunk |
+| Fuse | 1, plus spares | **5 A** mini blade fuse, 32 V DC, with two crimp sockets. A fuse holder doesn't fit | Trunk |
 
 ### Bearings
 
@@ -126,20 +128,24 @@ The shopping list also has M2.5 × 6 and M2.5 × 8 self-tapping screws. The manu
 - **Camera ribbon for a Pi Zero size socket**: As short as will reach
 - **3-wire servo cables, AMP 2.0 mm**: To link the chains. Measure before you order
 - **3-wire 1.2 mm ACH cable**: Hub to IMU, if your boards use that socket
-- **Silicone wire, 18 to 20 AWG, red and black**: Battery contacts to hub and switch
+- **Silicone wire, 18 AWG, red and black**: Battery contacts, fuse, power board and hub
+- **Thin wire, 26 to 28 AWG**: For the 3 slide switch wires
+- **Heat-shrink tubing and polyimide tape**: For every bare joint and around the power board
 - **Feetech URT-2 board**: To set servo IDs
 - **AMP 2.0 to 5264 cable, same direction**: Connects a servo to the URT-2
 - **NP-F battery charger**: Not on the parts list
 - **Bluetooth gamepad**: The list has a GameSir
 - **Anti-slip rubber sheet**: Black, 10 × 27 cm, for under the soles
 
-**Tools:** Small Phillips and hex screwdrivers, tweezers, soldering iron, multimeter, computer with a USB port.
+**Tools:** Small Phillips and hex screwdrivers, tweezers, soldering iron, multimeter, wire crimper, computer with a USB port.
 
 Prices and shop links are in the [shopping list](../BOM/README.md) (Taobao, October 2026; the hub, servos and boards have a [newer link upstream](https://github.com/fanhao375/microduck-replica/blob/master/BOM/README.md)). The author's total is about ¥2,970.
 
 ## Before you start
 
-- **Battery out until the last step.** Lithium packs can start a fire if they are shorted. Check every power wire with a meter first.
+- **Keep the battery out unless a step says to put it in.** Lithium packs can start a fire if they are shorted.
+- **Buy a good battery and charge it with care.** Choose an NP-F550 from a known brand that states built-in short-circuit protection. Charge it out of the duck, on a surface that won't burn, and stay with it. Never use a swollen, dented or wet pack.
+- **Keep fingers clear, and children too.** The joints can pinch hard, above all at the knees, hips and jaw, and they can move without warning. This is not a toy for young children.
 - **Center the servos before you screw anything on.** If you don't, a leg can swing the wrong way the first time it gets power.
 - **Keep left and right apart.** Hips, thighs, shins, ankles and feet are mirrored. Label them.
 - Tighten screws in a cross pattern, a little at a time. Self-tapping screws strip plastic easily.
@@ -150,9 +156,9 @@ Prices and shop links are in the [shopping list](../BOM/README.md) (Taobao, Octo
 
 ### Prepare the servos
 
-**1. Set IDs and center every servo**
+**1. Set up every servo**
 
-Do this before anything is screwed on. Plug one servo at a time into the URT-2 board. Give it the ID in its name here: right leg 10 to 14, left leg 20 to 24, neck and head 30 to 34. Move it to its center, then label it.
+Do this before anything is screwed on, one servo at a time, on the URT-2 board with Feetech's FD software. Give it the ID in its name here: right leg 10 to 14, left leg 20 to 24, neck and head 30 to 34. Turn on over-current and over-voltage protection. Both ship off, and without them a jammed servo can burn out. Save, read the settings back, move the servo to its center, and label it.
 
 <sub>[video 11](https://www.bilibili.com/video/BV1Eih46HE8C/)</sub>
 
@@ -264,69 +270,77 @@ Press a large bearing over each hip roll horn at the front, then bolt the hip ar
 
 ### Trunk wiring
 
-**19. Fit the contact board and the hub**
+**19. Find plus, then fit the boards**
 
-The contact board drops into the top of the battery holder and the clip holds it. The hub sits above the two hip yaw servos. The manual has no page or screw list for this, so check the video.
+Contact boards differ: the same solder pad is plus on one version and ground on another. So before you solder, seat the board in the holder, slide the battery in and read the two solder pads with a meter. Don't let the probes touch each other. Mark plus, then take the battery out. The clip holds the contact board. Cover the power switch board in heat-shrink or polyimide tape, with its wires already on, and stand it between the two hip yaw servos. The hub goes above it.
 
 <sub>**Not in the manual** · [video 7](https://www.bilibili.com/video/BV1qpCyz7E2p/) and [video 10](https://www.bilibili.com/video/BV1YZWg62Eq8/)</sub>
 
-**20. Wire the battery contacts and switch**
+**20. Wire the battery, fuse and switch board**
 
-Battery out. Lead both wires through the slot at the top of the holder. Red goes from the contact board straight to the hub's battery plus pad. Black goes through the slide switch, then to the hub's minus pad. The replica has no fuse. We suggest a 10 to 15 A inline fuse in the red wire, close to the contact board, meant to limit the damage from a short. Check plus and minus with a meter before you connect any servo.
+Battery out. Red: contact board plus, to the 5 A fuse, to VIN on the switch board, then from VOUT to the hub's plus pad. Black: contact board minus to the hub's minus pad, with a branch to GND on the switch board. Keep the fuse close to the contact board, and put heat-shrink on every bare joint. The fuse protects the wires and the 4 A servo sockets. If it blows, find out why. Never fit a bigger one.
+
+Our change: the replica has no fuse and runs all the current through a slide switch rated for 3 A. We have not tried this version on a duck yet.
 
 <sub>**Not in the manual** · [video 10](https://www.bilibili.com/video/BV1YZWg62Eq8/)</sub>
 
-**21. Wire the legs and the IMU**
+**21. Test the power before you go on**
 
-One 3-wire chain runs down each leg: hub, 10, 11, 12, 13, 14 on the right, and hub, 20, 21, 22, 23, 24 on the left. The IMU has its own cable to the hub. Compare the plug order at both ends: the 1.2 mm and 2.0 mm sockets are numbered opposite ways.
+Only the battery parts are connected now: no servo, IMU or HAT. Battery out: put the meter across the hub's plus and minus pads. It shouldn't stay near zero ohms (a hub with a capacitor starts low, then climbs). Then slide the battery in and turn on the small switch on the power board. The hub should read about +7 to +8.4 V with the red probe on plus. A minus sign means it's reversed: stop and rewire. Turn it off and take the battery out again.
+
+<sub>**Not in the manual**</sub>
+
+**22. Wire the legs and the IMU**
+
+Battery out. One 3-wire chain runs down each leg: hub, 10, 11, 12, 13, 14 on the right, and hub, 20, 21, 22, 23, 24 on the left. The IMU has its own cable to the hub. Before you plug any cable in, check each of its 3 wires with a meter: plus to plus, ground to ground. The 1.2 mm and 2.0 mm sockets are numbered opposite ways, and a reversed cable puts battery ground on the data line.
 
 <sub>**Not in the manual** · [video 10](https://www.bilibili.com/video/BV1YZWg62Eq8/)</sub>
 
 ### Head
 
-**22. Build the head turning unit**
+**23. Build the head turning unit**
 
 Press the two large bearings onto the round ends of the bracket. Screw the bracket to the horn of servo 33 with the M2 × 5 screws. Then fit servo 32 into the bracket with the M2 × 8 screws, horn down.
 
 <sub>Screws: 4 × M2 × 5 self-tapping, 4 × M2 × 8 self-tapping · manual step 14 · [video 6](https://www.bilibili.com/video/BV1aKpE6hEzj/)</sub>
 
-**23. Set the servos in the bottom head shell**
+**24. Set the servos in the bottom head shell**
 
 Plug in the cables that chain servos 34, 32 and 33 first. Lay the turning unit and jaw servo 34 in the shell, put the frame over them, and screw it down. The manual does not mention the jaw servo, but the frame holds it.
 
 <sub>Screws: 4 × M2 × 8 self-tapping · manual step 15 · [video 6](https://www.bilibili.com/video/BV1aKpE6hEzj/)</sub>
 
-**24. Fit the jaw**
+**25. Fit the jaw**
 
 Press the small bearing into the jaw's right arm. Spread the arms over the head, hang the bearing side first, then screw the left arm to servo 34. Fit the soft jaw pad and the soft upper lip.
 
 <sub>Screws: 4 × M2 × 6 · manual step 16 · [video 6](https://www.bilibili.com/video/BV1aKpE6hEzj/)</sub>
 
-**25. Bolt the neck bracket to the head**
+**26. Bolt the neck bracket to the head**
 
 Press the last large bearing over its round end, then bolt it to servo 32's horn from below. The manual has no page for this joint. The bracket has 4 holes for M2 screws.
 
 <sub>**Not in the manual** · [video 7](https://www.bilibili.com/video/BV1qpCyz7E2p/)</sub>
 
-**26. Fit the camera and distance sensor**
+**27. Fit the camera and distance sensor**
 
 Both go behind the face plate: the camera at the round hole, the sensor at the oval one. The yellow eye ring goes on the front.
 
 <sub>manual step 17 · [video 9](https://www.bilibili.com/video/BV13BkSzUEjB/)</sub>
 
-**27. Stack the fan and both boards**
+**28. Stack the fan and both boards**
 
 Battery out. Plug the camera ribbon into the Radxa. Seat the Radxa on the face plate's posts, then push the HAT onto its 40-pin header. The fan is optional: red to pin 2 (5 V), black to pin 6 (ground), skipping pin 4.
 
 <sub>manual step 18 · [video 9](https://www.bilibili.com/video/BV13BkSzUEjB/)</sub>
 
-**28. Plug the wires into the HAT**
+**29. Plug the wires into the HAT**
 
 Sensor to socket J5: 1 GND, 2 3.3 V, 3 SDA, 4 SCL. Match the names printed on your sensor, not the wire colors or order. Speaker to the green J1 terminal. The cable from servo 33 goes to J14, and it also powers the head.
 
 <sub>manual step 17 and 19 · [video 9](https://www.bilibili.com/video/BV13BkSzUEjB/)</sub>
 
-**29. Set the face and speaker in the head**
+**30. Set the face and speaker in the head**
 
 Stand the face plate in the front of the bottom shell. Rest the speaker over servo 33. Look from the side: nothing should press on the boards.
 
@@ -334,33 +348,33 @@ Stand the face plate in the front of the bottom shell. Rest the speaker over ser
 
 ### Join everything
 
-**30. Join the neck to the head**
+**31. Join the neck to the head**
 
 Slide the top of servo 31 between the arms of the neck bracket and screw both of its horns on. Plug the cable from servo 31 into jaw servo 34, with slack for the neck to nod. The manual has no page for this joint.
 
 <sub>**Not in the manual** · [video 7](https://www.bilibili.com/video/BV1qpCyz7E2p/)</sub>
 
-**31. Close the trunk around the neck**
+**32. Close the trunk around the neck**
 
-Fit the switch in the right shell and check that its lever moves. Set servo 30 between the ears of the two shells, bring the hub's neck cable to it, and close them. The ears screw to its horns. The manual has no page or screw list for this.
+Solder three thin wires to the slide switch's pins first. Fit it in the right shell and check that its lever moves. Solder the other ends to the three control holes in the middle of the power board, as on the maker's diagram, and set the board's own switch to off. Set servo 30 between the ears of the two shells and bring the hub's neck cable to it. Everything is connected now, so check again before you close: battery out, meter across the hub's plus and minus pads, not staying near zero. Then close the shells. The ears screw to its horns.
 
 <sub>**Not in the manual** · [video 8](https://www.bilibili.com/video/BV167CyzDEyK/)</sub>
 
-**32. Fit the thigh covers**
+**33. Fit the thigh covers**
 
 They slip over the outside of the hip pitch and knee servos. Each has 2 screw holes. The manual never shows them.
 
 <sub>**Not in the manual** · [video 8](https://www.bilibili.com/video/BV167CyzDEyK/)</sub>
 
-**33. Close the head**
+**34. Close the head**
 
 Tuck the wires clear of the servos, then lower the top shell. Turn the head by hand and check that no wire is pinched.
 
 <sub>**Not in the manual** · [video 9](https://www.bilibili.com/video/BV13BkSzUEjB/)</sub>
 
-**34. Check, then slide in the battery**
+**35. First power-up**
 
-Switch off. Move every joint by hand first. Check with a meter that battery plus and minus are not shorted. Slide the NP-F550 up onto its contacts. Hold the duck off the table for its first power-up, with a hand near the switch.
+Move every joint by hand first. Use a battery that is charged but not fresh off the charger. Switch off, hold the duck off the table with your fingers clear of the knees, hips and jaw, and slide the battery up onto its contacts. Switch on and wait 10 seconds. If anything smells, smokes or gets hot, pull the battery out. That's the surest way to cut power, since an electronic switch can fail on. Always take the battery out when you put the duck away.
 
 Next: [flash the SD card](../GETTING_STARTED.md#3-flashing-the-os-disk-image), then [from built to walking](from-built-to-walking.md).
 
@@ -386,8 +400,8 @@ Next: [flash the SD card](../GETTING_STARTED.md#3-flashing-the-os-disk-image), t
 
 | | The replica (this page) | Our wiring guide |
 |---|---|---|
-| Power path | Battery to contact board to hub. The head chain powers the HAT through J14 | Battery to switch and fuse to HAT terminal, then to the hub |
-| Switch | In the black wire | In the red wire |
+| Power path | Battery to contact board, fuse, switch board, then hub. The head chain powers the HAT through J14 | Battery to switch and fuse to HAT terminal, then to the hub |
+| Switch | A power switch board in the red wire, told to turn on by the slide switch. The original replica puts the slide switch in the black wire | A rocker switch in the red wire |
 | Speaker | 8 Ω, 2 W | 4 Ω, 3 W |
 
 Pick one and follow it all the way through. Don't mix them.
@@ -402,6 +416,7 @@ Pick one and follow it all the way through. Don't mix them.
 - The manual has no page for: hub, contact board, clip and standoff; neck bracket to head; neck to bracket; trunk shells and switch; thigh covers; top head shell; jaw servo 34; battery. No screw counts exist for these.
 - The BOM lists only self-tapping screws. The manual calls the M2 × 5 screws into the horns in steps 6, 7, 8 and 13 plain screws with threadlocker (32 of them), and metal horns need a machine thread.
 - The BOM lists M2.5 × 6 and M2.5 × 8 self-tapping screws. The manual never uses them.
+- The contact boards disagree. On `banana_pcb 0.2`, in the author's photo, the solder pad nearer its end of the board is plus. On `POGO_PIN 1V0A` that same pad is ground. Measure yours (step 19).
 - Not in the BOM but needed or shown: threadlocker, metal servo horns, M2 standoff, SS12D11 slide switch, 5 V fan, battery charger, camera ribbon.
 - The BOM lists one hip yaw bracket (`yaw2roll`). The CAD uses two, one per leg. Print two.
 - Neck plates, trunk base, hip roll plates and thigh plates are PLA 'printed parts' in the BOM (with a note to use aluminum), but the 16 Dec 2026 print project leaves all 7 out. Buy the metal set.

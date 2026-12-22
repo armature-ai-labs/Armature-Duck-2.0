@@ -13,7 +13,8 @@ Each step tells you whether the one before it really worked. **Don't skip to tra
 ## Before you start
 
 - Hold the duck, or use a stand or a loose tether, every time torque comes on. A reversed servo moves the wrong way quickly.
-- Know where the emergency stop is: **Disable** in Studio, **Select** on the gamepad.
+- **Turn on the servos' stall protection.** It ships off, and a jammed servo can burn out. In Studio, open the evaluation page (`#/eval`) and press **Harden Servo Protection**. If a joint goes limp while standing, its current limit may be too low. Raise the limit with the duck supported. Don't switch the protection off.
+- Know where the emergency stop is: **Disable** in Studio, **Select** on the gamepad. If something smells or smokes, pull the battery out.
 - Use a charged battery, or a bench supply set to 8 V that can deliver 10 A, on short thick wires. All 15 servos pulling at once can drop a weak supply to 5 V and restart the board. [replica]
 
 ## 1. Check the neck first
