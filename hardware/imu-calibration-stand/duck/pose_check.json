@@ -1,0 +1,113 @@
+{
+ "hip_plate_pitch_deg": -0.0,
+ "hip_plate_roll_deg": -0.0,
+ "sole_height_difference_mm": 0.001,
+ "left_sole_vs_mirrored_right_max_mm": 0.115,
+ "links": [
+  {
+   "link": "trunk_base",
+   "fitted_on": "trunk_base",
+   "surface_within_0.05mm": 1.0,
+   "rotated_deg": 1.0,
+   "moved_mm": 0.46
+  },
+  {
+   "link": "yaw2roll",
+   "fitted_on": "yaw2roll",
+   "surface_within_0.05mm": 0.99,
+   "rotated_deg": 1.0,
+   "moved_mm": 1.06
+  },
+  {
+   "link": "hip_l",
+   "fitted_on": "hip_l",
+   "surface_within_0.05mm": 0.99,
+   "rotated_deg": 2.05,
+   "moved_mm": 0.38
+  },
+  {
+   "link": "upper_leg_left",
+   "fitted_on": "upper_leg_left",
+   "surface_within_0.05mm": 0.94,
+   "rotated_deg": 2.59,
+   "moved_mm": 1.62
+  },
+  {
+   "link": "leg",
+   "fitted_on": "leg",
+   "surface_within_0.05mm": 0.96,
+   "rotated_deg": 1.99,
+   "moved_mm": 2.76
+  },
+  {
+   "link": "ankle_left",
+   "fitted_on": "foot_left",
+   "surface_within_0.05mm": 0.98,
+   "rotated_deg": 2.0,
+   "moved_mm": 5.6
+  },
+  {
+   "link": "neck",
+   "fitted_on": "neck",
+   "surface_within_0.05mm": 0.37,
+   "rotated_deg": 1.03,
+   "moved_mm": 1.03
+  },
+  {
+   "link": "neck_pitch",
+   "fitted_on": "neck_pitch",
+   "surface_within_0.05mm": 0.77,
+   "rotated_deg": 1.02,
+   "moved_mm": 1.14
+  },
+  {
+   "link": "yaw_roll_motion",
+   "fitted_on": "yaw_roll_motion",
+   "surface_within_0.05mm": 0.84,
+   "rotated_deg": 1.01,
+   "moved_mm": 1.5
+  },
+  {
+   "link": "jaw_soft",
+   "fitted_on": "bottom_head_shell",
+   "surface_within_0.05mm": 0.95,
+   "rotated_deg": 2.24,
+   "moved_mm": 1.67
+  },
+  {
+   "link": "bearing_roll",
+   "fitted_on": "yaw2roll",
+   "surface_within_0.05mm": 0.99,
+   "rotated_deg": 1.0,
+   "moved_mm": 1.04
+  },
+  {
+   "link": "hip_l_2",
+   "fitted_on": "hip_l",
+   "surface_within_0.05mm": 0.99,
+   "rotated_deg": 1.0,
+   "moved_mm": 0.73
+  },
+  {
+   "link": "upper_leg_right",
+   "fitted_on": "upper_leg_right",
+   "surface_within_0.05mm": 0.99,
+   "rotated_deg": 0.18,
+   "moved_mm": 0.91
+  },
+  {
+   "link": "leg_2",
+   "fitted_on": "leg",
+   "surface_within_0.05mm": 0.96,
+   "rotated_deg": 2.35,
+   "moved_mm": 0.71
+  },
+  {
+   "link": "ankle_right",
+   "fitted_on": "foot_right",
+   "surface_within_0.05mm": 0.98,
+   "rotated_deg": 3.32,
+   "moved_mm": 1.2
+  }
+ ]
+}

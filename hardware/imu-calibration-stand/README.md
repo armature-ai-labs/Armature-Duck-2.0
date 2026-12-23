@@ -1,6 +1,6 @@
 # microDuck IMU calibration stand and HOME fixture
 
-**Status:** CAD ready for review and print-ready: STEP and STL files for every part, already turned to their print orientation, none needing supports (see [Printing](#printing)). Comments and changes are welcome; see [How to give feedback](#how-to-give-feedback).
+**Status:** not printed or tried on a duck yet. CAD ready for review and print-ready: STEP and STL files for every part, already turned to their print orientation, none needing supports (see [Printing](#printing)). Comments and changes are welcome; see [How to give feedback](#how-to-give-feedback).
 
 ![The stand with the microDuck strapped into the HOME fixture](docs/overview.png)
 
@@ -14,6 +14,10 @@ Studio's [IMU Setup](../../docs/imu-setup.md) walks through the calibration. It 
 2. **Repeatable tilts** (forward, back, left, right) so the steps can be repeated on every duck.
 
 This folder is the hardware for both.
+
+**What it can't do:**
+- **It doesn't set servo zeros.** Studio's **Calibrate All (2048)** needs Zero Pose (straight legs). Never press it with the duck in the fixture: it would save zeros up to 26° off. The fixture can only show you whether the leg zeros are right.
+- **It doesn't hold the head up.** The head pad only checks the head's position.
 
 ## What it is
 
@@ -51,7 +55,7 @@ The duck in the pictures is the CAD assembly by 机械行者Robo (see [How the d
    Is this the pose we calibrate at?
 2. **Where the IMU board sits.** Per the CAD, it is upright at the back of the trunk, with the chip facing forward and the connector edge pointing up. Does that match your duck? Photos welcome.
 3. **The trunk contacts.** The pads and seats press on the trunk shell beside the battery, never on the battery, because it is removable. Is the shell stiff enough there?
-4. **The soles.** The nests follow the CAD soles, whose rims are rounded with a radius of about 8 mm. In the CAD the right sole sits 0.45 mm higher than the left. Do your printed soles match?
+4. **The soles.** The nests follow the CAD soles, whose rims are rounded with a radius of about 8 mm. Do your printed soles match?
 5. **Gaps and tolerances.** 0.2 mm on the firm contacts and 0.5 mm on the check pads. Is that right for our printers?
 6. **The head pad.** Is it useful, or is it one constraint too many?
 7. **Anything you would print differently:** orientation, infill, material, splitting. The current choices and the
@@ -74,8 +78,8 @@ The duck in the pictures is the CAD assembly by 机械行者Robo (see [How the d
 ## Plan to print
 
 1. **Test pieces first:** one sole nest and one trunk pad, cut out of `fixture_lower` in your slicer. Check them against a real duck.
-2. **Then the full fixture,** and then the table (print list below).
-3. **Then levelling and the first IMU calibration** on a real duck.
+2. **Then the full fixture:** `fixture_lower`, `fixture_head` and 4 × `peg_6x13`. That is enough for a first IMU calibration on a level surface: see [Without the tilt table](#without-the-tilt-table).
+3. **Leave the tilt table for later.** It is about three quarters of the plastic, and its pins have more play than the levelling needs (see [Open points](#open-points)).
 
 ## Files
 
@@ -108,9 +112,10 @@ With the trunk and both feet fixed, every leg joint has only one possible angle,
 **Source.** The v2.2 Feetech (HD-1910) CAD assembly from [fanhao375/microduck-replica-cad](https://github.com/fanhao375/microduck-replica-cad), modelled by 机械行者Robo. It has 72 parts, including the IMU, HUB, POGO, HAT and Zero boards. That assembly is in the joint-zero pose, so `duck/pose_duck.py` does three things:
 1. It aligns the assembly to the training MJCF and assigns each part to its link.
 2. It moves each link to the STAND keyframe.
-3. It fits each link, by rotation and translation, onto that link's own MJCF meshes. The median error is 0.2 to 0.6 mm per link.
+3. It snaps each link onto the MJCF mesh of a part that both models share. This matters because the CAD assembly is pitched 1.00° beak-up and its leg joints are up to about 3° from zero.
+4. It checks the result (`duck/pose_check.json`) and stops if the hip plate isn't level or the soles aren't flat, equal and mirrored.
 
-A translation-only fit had left some links 1 to 3° off, which is too much for 0.5 mm gaps. The posed duck is 272.6 mm tall; the MJCF gives 272.
+**Corrected on 23 December 2026.** The first version fitted all parts of a link at once and stopped early. The trunk stayed 0.25° beak-up, and the left sole was about 1.4° off flat and 0.45 mm low. Don't use fixture files from before this date.
 
 **How the pads are made.** `fixture.py` rasterises the duck's back surface at 0.1 mm and sweeps it over the 5 mm lowering. It then offsets that surface by each pad's gap and turns it into a printable solid.
 
@@ -118,13 +123,13 @@ A translation-only fit had left some links 1 to 3° off, which is too much for 0
 
 | | Design | Measured |
 |---|---|---|
-| Trunk back pads, trunk seats | 0.2 mm | 0.23 to 0.25 mm |
+| Hip plate (`duck/pose_check.json`) | Level | 0.00° pitch and roll |
+| Soles (`duck/pose_check.json`) | Flat, same height, mirrored | Heights within 0.001 mm |
+| Trunk back pads, trunk seats | 0.2 mm | 0.25 to 0.34 mm |
 | Check pads (heels, shins, knees, thighs, head) | 0.5 mm | 0.40 to 0.55 mm closest; the gap opens to about 1.2 mm across each pad's face |
 | Sole nests | Resting | Both soles rest on their nests and lift clear by 0.02 mm |
-| Loading path (5 mm up, slide back 40 mm, lower) | No contact | Touches nothing; closest 0.23 mm |
+| Loading path (5 mm up, slide back 40 mm, lower) | No contact | Touches nothing; closest 0.25 mm |
 | Tilt table, all 49 detent combinations | | Duck and fixture clear the stand by at least 7.0 mm |
-
-**A note on the soles.** In the posed CAD, the right sole sits 0.45 mm higher than the left, and the left sole is tilted about 0.5°. The MJCF has both soles flat. The nests follow the CAD, foot by foot. If a printed duck rocks in its nests, this is the first thing to look at.
 
 **Licensing.** The posed duck mesh is not committed, because the CAD repository has no license file. To regenerate everything:
 ```
@@ -150,7 +155,7 @@ fine B-spline surfaces, and a slicer that meshes STEP itself can make those very
 
 | Part | Qty | How it lies on the bed | Settings |
 |---|---|---|---|
-| `fixture_lower` | 1 | On the wall's back face, pads and nests up. 193 × 148 mm, 101 mm tall | 4 walls, 25% infill |
+| `fixture_lower` | 1 | On the wall's back face, pads and nests up. 193 × 148 mm, 100 mm tall | 4 walls, 25% infill |
 | `fixture_head` | 1 | On its back face, head pad up | 4 walls, 25% infill |
 | `base_left`, `base_right` | 1 each | Top face up | 4 walls, 25% infill |
 | `base_tail` | 1 | Top face up, column socket up | 4 walls, 25% infill |
@@ -233,24 +238,43 @@ So the pads are never closer to the duck than the raster says, and the checks be
 
 ## Loading the duck and checking HOME
 
-1. In Studio, put the duck at HOME with torque on.
+1. Fit the battery first, then turn torque off and support the duck. With torque on, a joint that is off its zero would push against the fixture, and a stalled servo can burn out.
 2. Hold the duck about 5 mm up and slide it straight back until the trunk meets the wall. Then lower it into the sole nests. The pads are shaped for this path; tipping it in at an angle may catch a pad.
 3. Pass the strap through the two wall slots and close it round the trunk.
 4. Check the firm contacts:
    - the trunk touches its back pads and seats;
    - both soles sit flat in their nests and do not rock.
-5. Check the gaps. A 0.4 mm feeler (or two layers of printer paper) should pass behind every check pad, and no gap should be more than about 2 mm. If a pad touches or a gap is large, that leg or neck joint is off HOME: fix its servo zero before calibrating the IMU.
+5. Check the gaps. A 0.4 mm feeler (or two layers of printer paper) should pass behind every check pad, and no gap should be more than about 2 mm. If a pad touches or a gap is large, that part isn't at HOME. Find out why before you calibrate the IMU.
+6. Read the 10 leg joint angles in Studio and compare them with HOME (hip pitch ±26.2°, hip roll ±5°, knee ±0.3°, ankle ±26.0°). Expect the fixture to be good to about 1 to 1.5° per joint (an estimate, not measured). If one is more than about 3° off, take the duck out and redo that servo's zero in Zero Pose. Keep torque off until they agree.
 
 Because the trunk is fixed in x (pads), z (seats) and by the strap, and each foot is fixed by its nest, the duck holds HOME even with torque off. You can use this to read the joint positions at a known pose.
 
 ## Using it with Studio's IMU Setup
 
+### Without the tilt table
+
+The fixture stands on its own, and Studio accepts hand tilts of 12 to 30°.
+
+1. Find a flat, level surface. Check it with a phone level app, then turn the phone 180° and check again: both readings should be within 0.2° of level.
+2. Put the fixture on it and load the duck as above, torque off.
+3. On Studio's IMU page, use **Recalibrate Mount** (Upright and Forward-Lean). Capture **Still** with your hands off.
+4. Tilt the whole fixture beak down about 20° (stay between 15 and 30°), without rolling it, and capture **Forward**. **Keep hold of it: with the duck in, it tips over by itself at about 21°.**
+5. Set it level again, click **Verify with robotd**, then tilt it beak down 15 to 30° within 20 seconds.
+6. Take the duck out and run the 30-second acceptance test with it standing at HOME on a flat floor.
+
+By Studio's code, steps 2 to 5 work with torque off, so the neck doesn't have to hold HOME. The acceptance test, Standing Calibration and walking do need all 15 joints at HOME with torque on.
+
+**Don't run the acceptance test in the fixture.** If the fixture or the stand leans, the test leans with it and passes anyway.
+
+### With the tilt table
+
 | Studio step | Stand position |
 |---|---|
-| Still / HOME zero, acceptance test | Pitch 0, roll 0. Duck strapped in the fixture, hands off |
+| Still / HOME zero | Pitch 0, roll 0. Duck strapped in the fixture, hands off |
 | Tilt forward / back | Pitch pin at `dn20` / `up20` (pedestal) |
 | Tilt left / right | Roll pin at `L20` / `R20` (front wall of the frame) |
 | Tip check (beak down) | Pitch `dn20` |
+| Acceptance test | Not on the stand: on a flat floor |
 
 How the engraved labels map to tilts:
 - **Pitch** (on the pedestals): `dn` = beak down, `up` = beak up.
@@ -262,6 +286,7 @@ The tether is optional now that the strap holds the duck to the fixture. If you 
 
 ## Open points
 
+- **The tilt table's pins are loose.** As drawn, a 5.7 mm pin in 6.4 mm holes, 55 mm from the axis, leaves about 0.7° of play each way at 0. In roll the weight is balanced over the axis, so the table can settle either way. Level it with the duck loaded, or take the Still step without the table.
 - Confirm on each duck that the IMU board sits where the CAD puts it.
 - Test-fit one sole nest and one trunk pad against a real duck before printing the whole fixture. The pads follow the CAD, and a real duck may differ from it.
 - Test-fit the pivot and detent pins on one printer before printing a batch.

@@ -121,7 +121,7 @@
    104.0,
    60.0
   ],
-  "height_mm": 24.4,
+  "height_mm": 24.7,
   "fits_200_bed": true,
   "on_bed": true,
   "bed_contact_mm2": 6111,
@@ -134,11 +134,11 @@
    193.0,
    148.0
   ],
-  "height_mm": 101.0,
+  "height_mm": 100.0,
   "fits_200_bed": true,
   "on_bed": true,
   "bed_contact_mm2": 23341,
-  "overhang_mm2_bridged": 137,
+  "overhang_mm2_bridged": 175,
   "widest_bridge_mm": 4.4,
   "needs_support": []
  },
