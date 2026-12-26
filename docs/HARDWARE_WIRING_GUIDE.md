@@ -2,6 +2,13 @@
 
 This guide details the complete 17-cable wiring harness (`CBL-01` through `CBL-17`), connector pinouts, wire gauges, and interconnect specifications for the Try Microduck.
 
+> [!WARNING]
+> **Don't make or plug in a servo cable by pin number.** The two ends are numbered in opposite orders, so
+> joining pin 1 to pin 1 can put battery ground on the data line and damage servos or boards. With the
+> battery out, check each wire with a meter: ground to ground, power to power, data to data.
+> See [section 3.2](#32-feetech-serial-bus-connector-jst-eh-3-pin). This guide has not yet been checked
+> against real plugs.
+
 ---
 
 ## 1. System Power & Interconnect Architecture
@@ -90,6 +97,21 @@ This guide details the complete 17-cable wiring harness (`CBL-01` through `CBL-1
 | **Pins 12, 35, 38, 40** | `I2S_AUDIO` | 3.3 V | Bidirectional | BCLK, LRCK, DIN, DOUT to TLV320AIC3104 audio codec |
 
 ### 3.2 Feetech Serial Bus Connector (JST-EH 3-Pin)
+
+> [!WARNING]
+> The table below matches the **HAT end only** (J13 and J14). The HD-1910 servo plug and the 2.0 mm hub
+> sockets are numbered the other way round:
+>
+> | End of the cable | Pin 1 | Pin 2 | Pin 3 | Source |
+> | :--- | :--- | :--- | :--- | :--- |
+> | HAT J13, J14 | GND | Power | Data | [HAT schematic check](../tools/radxa/HAT_SERVO_TIMEOUT_DEBUG-20260928.md) |
+> | 1.2 mm ACH sockets (hub J1, J2; IMU J2) | GND | Power | Data | [Build guide](parts-and-assembly.md) |
+> | 2.0 mm sockets (hub J3 to J6; IMU J1) | **Data** | Power | **GND** | [Build guide](parts-and-assembly.md) |
+> | HD-1910 servo plug | **Data** | Power | **GND** | [Servo tutorial](../tools/FeeTech_HD1910M_Servo/TUTORIAL.md#1-hardware-connection) |
+>
+> Go by what each wire does, never by its number or color: Feetech cables can have three black wires.
+> Put together from this repository's own documents, not yet measured on real plugs.
+
 | Pin # | Wire Color | Signal Name | Voltage | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | **1** | Black | `GND` | 0 V | High-current power and signal ground return |
