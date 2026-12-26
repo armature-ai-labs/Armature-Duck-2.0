@@ -1,6 +1,6 @@
-# Getting Started with Armature Duck 2.0 (Indie Duck)
+# Getting Started with Try Microduck
 
-Welcome to **Armature Duck 2.0 (Indie Duck)**! This repository contains everything needed to source, 3D-print, assemble, calibrate, and program your own autonomous bipedal robot duck.
+Welcome to **Try Microduck**! This repository contains everything needed to source, 3D-print, assemble, calibrate, and program your own autonomous bipedal robot duck.
 
 Whether you are starting from scratch or resuming an existing build, follow this guide step-by-step.
 
@@ -45,7 +45,7 @@ Whether you are starting from scratch or resuming an existing build, follow this
 
 All components are standard, open, and readily procurable:
 - **Comprehensive Spreadsheet**: See [`BOM/Microduck_Replica_Electronics_BOM.xlsx`](BOM/Microduck_Replica_Electronics_BOM.xlsx) for exact part numbers, electrical ratings, pinouts, and supplier links.
-- **Detailed Component Reference**: See [`BOM.en.md`](BOM.en.md) (or [`BOM.md`](BOM.md) for Chinese).
+- **Detailed Component Reference**: See [`BOM.md`](BOM.md), and the [full parts and assembly guide](docs/parts-and-assembly.md).
 
 ### Summary of Key Parts
 | Category | Component | Specification | Quantity |
@@ -54,9 +54,9 @@ All components are standard, open, and readily procurable:
 | **Carrier HAT** | RPI Robot HAT | Official Pollen Robotics 4-layer board (5V buck, TTL bus, audio codec) | 1 |
 | **Actuators** | Feetech HD-1910 | High-torque serial bus digital servos (1000000 baud TTL) | 15 |
 | **IMU** | BNO08x / LSM6DSV16X | Low-drift 6-axis / 9-axis IMU (bus ID 200 or I2C) | 1 |
-| **Battery** | 2S LiPo / Li-ion | 7.4 V nominal (6.0 V – 8.4 V range), 1500–2200 mAh, XT30 / JST | 1 |
+| **Battery** | 2S Li-ion | The replica uses an **NP-F550** (7.4 V nominal), which fits the printed holder. Armature's own duck uses a 2S1P 18650 pack with an XT30 plug | 1 |
 | **Speaker & Mic** | Micro dynamic speaker + MEMS | 8 Ohm 1W micro speaker + onboard I2S microphone | 1 ea |
-| **Fasteners** | Metric hardware | M2, M2.5, and M3 socket head screws, brass heat-set inserts | 1 set |
+| **Fasteners** | Self-tapping screws and M2 screws | M2×5, M2×6, M2×8, M2.5×6 and M2.5×8, see the [screw table](docs/parts-and-assembly.md#screws) | 1 bag each |
 
 ---
 
@@ -67,7 +67,6 @@ All components are standard, open, and readily procurable:
    - Recommended Material: **PETG** or **PLA-CF** for structural strength and thermal stability.
 2. **Mechanical Assembly**:
    - Follow the step-by-step [Assembly Manual](https://github.com/fanhao375/microduck-replica-cad/blob/master/%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6/microduck%E8%A3%85%E9%85%8D%E5%AE%89%E8%A3%85%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf) and assembly drawings in [`assembly-drawings/`](assembly-drawings/).
-   - Install brass heat-set threaded inserts using a soldering iron with a clean tip.
    - Assemble the kinematic leg linkages, ensuring smooth, unbinding rotation at every joint.
 
 ---
@@ -114,7 +113,7 @@ When booting for the first time without configured Wi-Fi:
 Before walking, the 15 servos and IMU must be zeroed:
 1. **Bus Scan**:
    - Open the **Servos** tab in Microduck Studio.
-   - Studio automatically pings the serial bus (`/dev/ttyS2`) and lists all detected servo IDs (1 through 15).
+   - Studio automatically pings the serial bus (`/dev/ttyS2`) and lists all detected servo IDs: right leg `10` to `14`, left leg `20` to `24`, neck and head `30` to `34`.
 2. **Zero Position Calibration**:
    - Position the duck into its standard zero jig posture (legs straight, feet parallel).
    - Click **Calibrate All to Center (2048)** or calibrate individual joints.
@@ -160,13 +159,9 @@ python3 -I run_tests.py
 
 ## Need Help?
 - Browse technical guides in [`docs/`](docs/).
-- Open an Issue or Discussion on the [Armature Duck 2.0 GitHub repository](https://github.com/armature-ai-labs/Armature-Duck-2.0).
+- Open an Issue or Discussion on the [Try Microduck GitHub repository](https://github.com/armature-ai-labs/try-microduck).
 
 ---
 
-## Author & Lead Maintainer
-
-- **Ronie Joseph** ([@roniejosephv-star](https://github.com/roniejosephv-star))
-  *Lead Systems Developer & Creator* · [roniejosephv@gmail.com](mailto:roniejosephv@gmail.com)
-- Published under **[Armature AI Labs](https://github.com/armature-ai-labs)** ([armature-ai-labs](https://github.com/armature-ai-labs))
+The robot is by Pollen Robotics and the replica by fanhao375 and contributors: [CREDITS.md](CREDITS.md). This copy is maintained by the people in [AUTHORS.md](AUTHORS.md).
 

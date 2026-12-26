@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform deployment tool for Armature Duck 2.0.
+"""Cross-platform deployment tool for Try Microduck.
 
 Synchronizes local Microduck Studio modifications to the robot,
 executes remote self-checks, and restarts the microduck-studio service.

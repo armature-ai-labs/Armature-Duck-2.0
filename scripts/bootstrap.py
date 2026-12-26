@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-machine workstation bootstrapper for Armature Duck 2.0.
+"""Cross-machine workstation bootstrapper for Try Microduck.
 
 Zero external dependencies and compatible with Python 3.9+ (including macOS
 system /usr/bin/python3) so a fresh clone can locate or provision Python 3.12,
@@ -262,7 +262,7 @@ def check_robot_ssh(host: str, user: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Bootstrap Armature Duck 2.0 on any workstation.")
+    parser = argparse.ArgumentParser(description="Bootstrap Try Microduck on any workstation.")
     parser.add_argument("--python", help="Explicit Python >= 3.10 executable path")
     parser.add_argument("--host", default=os.environ.get("ARMATURE_RADXA_HOST", DEFAULT_HOST), help="Robot hostname or IP")
     parser.add_argument("--user", default=os.environ.get("ARMATURE_RADXA_USER", DEFAULT_USER), help="Robot SSH user")

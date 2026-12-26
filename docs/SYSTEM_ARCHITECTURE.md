@@ -1,6 +1,6 @@
-# Armature Duck 2.0 — System Architecture
+# Try Microduck — System Architecture
 
-Comprehensive architectural documentation of the Armature Duck 2.0 (Indie Duck) hardware, embedded daemons, real-time control loops, and Microduck Studio web stack.
+Comprehensive architectural documentation of the Try Microduck hardware, embedded daemons, real-time control loops, and Microduck Studio web stack.
 
 ---
 

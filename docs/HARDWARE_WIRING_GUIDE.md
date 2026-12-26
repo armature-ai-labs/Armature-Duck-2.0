@@ -1,6 +1,6 @@
-# Armature Duck 2.0 — Complete Hardware Wiring & Harness Guide
+# Try Microduck — Complete Hardware Wiring & Harness Guide
 
-This guide details the complete 17-cable wiring harness (`CBL-01` through `CBL-17`), connector pinouts, wire gauges, and interconnect specifications for the Armature Duck 2.0.
+This guide details the complete 17-cable wiring harness (`CBL-01` through `CBL-17`), connector pinouts, wire gauges, and interconnect specifications for the Try Microduck.
 
 ---
 

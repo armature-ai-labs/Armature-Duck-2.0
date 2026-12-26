@@ -1,7 +1,7 @@
 # Attribution and Sources
 
-This repository is a **third-party replica research project based on Microduck**.
-It is not affiliated with or endorsed by Pollen Robotics.
+Try Microduck is a **learning copy of [fanhao375/microduck-replica](https://github.com/fanhao375/microduck-replica)**, a third-party replica research project based on Pollen Robotics' Microduck.
+It is not affiliated with or endorsed by Pollen Robotics or microduck-replica. Where this notice says "this project" about work dated before 26 November 2026, that work was done by microduck-replica and its contributors. [CREDITS.md](CREDITS.md) lists them.
 
 ## Upstream sources
 
@@ -98,7 +98,7 @@ These editable parametric models were reconstructed from public upstream STL mes
 
 The canonical name is **CC BY-NC-SA 4.0**: Attribution–NonCommercial–ShareAlike. The upstream README uses "BY-SA-NC"; this repository treats that as the same license.
 
-> The upstream `microduck_rl/LICENSE` contains only Apache-2.0; the CC statement appears in one line of its README. Applying CC BY-NC-SA to the 3D models is the conservative interpretation used here. If upstream clarifies that those models are entirely Apache-2.0, this repository will adjust accordingly.
+> Pollen Robotics has since confirmed this in [`LICENSE-MODELS.md`](https://github.com/pollen-robotics/microduck_rl/blob/main/LICENSE-MODELS.md): the `.stl` model files are CC BY-NC-SA 4.0, and everything else in `microduck_rl`, including the MJCF robot descriptions, is Apache-2.0.
 
 ## Source and compliance statement
 
@@ -120,4 +120,6 @@ The upstream 3D models use **CC BY-NC-SA**, so their derivatives **must not be u
 
 > Based on Pollen Robotics' Microduck models (CC BY-NC-SA).
 > https://github.com/pollen-robotics/microduck_rl
-> Replica research and derived documentation by the contributors to this project.
+> Replica: fanhao375 and contributors, https://github.com/fanhao375/microduck-replica
+> Mechanical CAD: 机械行者Robo, https://github.com/fanhao375/microduck-replica-cad
+> English guides and adaptations: Armature AI Labs, https://github.com/armature-ai-labs/try-microduck
