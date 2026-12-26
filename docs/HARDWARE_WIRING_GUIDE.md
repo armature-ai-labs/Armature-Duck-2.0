@@ -2,13 +2,6 @@
 
 This guide details the complete 17-cable wiring harness (`CBL-01` through `CBL-17`), connector pinouts, wire gauges, and interconnect specifications for the Try Microduck.
 
-> [!WARNING]
-> **Don't make or plug in a servo cable by pin number.** The two ends are numbered in opposite orders, so
-> joining pin 1 to pin 1 can put battery ground on the data line and damage servos or boards. With the
-> battery out, check each wire with a meter: ground to ground, power to power, data to data.
-> See [section 3.2](#32-feetech-serial-bus-connector-jst-eh-3-pin). This guide has not yet been checked
-> against real plugs.
-
 ---
 
 ## 1. System Power & Interconnect Architecture
@@ -96,27 +89,28 @@ This guide details the complete 17-cable wiring harness (`CBL-01` through `CBL-1
 | **Pin 5** | `I2C3_SCL` | 3.3 V | Radxa $\rightarrow$ HAT | Hardware I2C3 clock line (400 kHz Fast-Mode) |
 | **Pins 12, 35, 38, 40** | `I2S_AUDIO` | 3.3 V | Bidirectional | BCLK, LRCK, DIN, DOUT to TLV320AIC3104 audio codec |
 
-### 3.2 Feetech Serial Bus Connector (JST-EH 3-Pin)
+### 3.2 Servo Bus Connectors (3-Pin)
 
-> [!WARNING]
-> The table below matches the **HAT end only** (J13 and J14). The HD-1910 servo plug and the 2.0 mm hub
-> sockets are numbered the other way round:
->
-> | End of the cable | Pin 1 | Pin 2 | Pin 3 | Source |
-> | :--- | :--- | :--- | :--- | :--- |
-> | HAT J13, J14 | GND | Power | Data | [HAT schematic check](../tools/radxa/HAT_SERVO_TIMEOUT_DEBUG-20260928.md) |
-> | 1.2 mm ACH sockets (hub J1, J2; IMU J2) | GND | Power | Data | [Build guide](parts-and-assembly.md) |
-> | 2.0 mm sockets (hub J3 to J6; IMU J1) | **Data** | Power | **GND** | [Build guide](parts-and-assembly.md) |
-> | HD-1910 servo plug | **Data** | Power | **GND** | [Servo tutorial](../tools/FeeTech_HD1910M_Servo/TUTORIAL.md#1-hardware-connection) |
->
-> Go by what each wire does, never by its number or color: Feetech cables can have three black wires.
-> Put together from this repository's own documents, not yet measured on real plugs.
+The HAT and the servo number their pins in opposite orders. Pin 2 is power at both ends; pins 1 and 3 swap.
 
-| Pin # | Wire Color | Signal Name | Voltage | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| **1** | Black | `GND` | 0 V | High-current power and signal ground return |
-| **2** | Red | `V_BAT` | 6.0 V – 8.4 V | Unregulated 2S battery bus power (up to 7A peak) |
-| **3** | White / Yellow | `DATA` | 3.3V / 5V TTL | Half-duplex bidirectional single-wire UART (1,000,000 baud) |
+| Connector | Pin 1 | Pin 2 | Pin 3 |
+| :--- | :--- | :--- | :--- |
+| HAT J13, J14 | `GND` | `V_BAT` | `DATA` |
+| 1.2 mm ACH sockets (hub J1, J2; IMU J2) | `GND` | `V_BAT` | `DATA` |
+| 2.0 mm sockets (hub J3 to J6; IMU J1) | `DATA` | `V_BAT` | `GND` |
+| HD-1910 servo plug | `DATA` | `V_BAT` | `GND` |
+
+- **Same order at both ends:** wire straight through, 1 to 1, 2 to 2, 3 to 3.
+- **Different order, such as a servo plugged straight into the HAT:** swap the outer wires, 1 to 3, 2 to 2, 3 to 1.
+  A standard servo cable does not do this. On our duck, using one here shut down the HAT and the Radxa,
+  so we made a cable to match the two ends.
+- Feetech cables can have three black wires, so check each wire with a meter, battery out, before first use.
+
+| Signal | Voltage | Description |
+| :--- | :--- | :--- |
+| `GND` | 0 V | High-current power and signal ground return |
+| `V_BAT` | 6.0 V – 8.4 V | Unregulated 2S battery bus power (up to 7A peak) |
+| `DATA` | 3.3V / 5V TTL | Half-duplex bidirectional single-wire UART (1,000,000 baud) |
 
 ### 3.3 SparkFun Qwiic Connector (JST-SH 4-Pin)
 | Pin # | Wire Color | Signal Name | Voltage | Description |
